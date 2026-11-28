@@ -1,0 +1,2 @@
+ALTER TABLE "financer_user_settings" ADD COLUMN "fi_withdrawal_rate" numeric(6, 4) DEFAULT '0.04' NOT NULL;--> statement-breakpoint
+ALTER TABLE "financer_user_settings" ADD COLUMN "fi_real_return" numeric(6, 4) DEFAULT '0.05' NOT NULL;

@@ -336,6 +336,34 @@ export async function setHomeCurrency(currency: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Saves Insights' FI assumptions, given as fractions: a withdrawal rate above 0 and up to 20%,
+ * and a real return between −10% and 20%.
+ */
+export async function setFiAssumptions(data: {
+  withdrawalRate: number;
+  realReturn: number;
+}): Promise<void> {
+  const { withdrawalRate, realReturn } = data;
+  if (!Number.isFinite(withdrawalRate) || withdrawalRate <= 0 || withdrawalRate > 0.2) {
+    throw new Error("The withdrawal rate must be above 0% and at most 20%");
+  }
+  if (!Number.isFinite(realReturn) || realReturn < -0.1 || realReturn > 0.2) {
+    throw new Error("The return must be between −10% and 20%");
+  }
+  const userId = await getAuthUserId();
+  const values = {
+    fiWithdrawalRate: withdrawalRate.toFixed(4),
+    fiRealReturn: realReturn.toFixed(4),
+    updatedAt: new Date(),
+  };
+  await db
+    .insert(financerUserSettings)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: financerUserSettings.userId, set: values });
+  revalidatePath("/", "layout");
+}
+
 // ─── Combine ──────────────────────────────────────────────────────────────────
 // Merge the viewed month's entries that belong together into one entry each, in one
 // transaction: insert the merged entries, delete the originals, then check that every

@@ -10,6 +10,7 @@ import {
   getMonthExchangeRates,
 } from "@jf/db";
 import { and, eq, inArray } from "drizzle-orm";
+import { FI_DEFAULTS } from "./constants";
 import type { InsightsInput, InsightsRange } from "./insights";
 import { monthConverter } from "./month-rates";
 
@@ -354,6 +355,22 @@ export async function getHomeCurrency(userId: string): Promise<string> {
   return row?.homeCurrency ?? "USD";
 }
 
+/** Insights' FI assumptions, as fractions: the user's own, or the defaults. */
+export async function getFiAssumptions(
+  userId: string
+): Promise<{ withdrawalRate: number; realReturn: number }> {
+  const [row] = await db
+    .select({
+      withdrawalRate: financerUserSettings.fiWithdrawalRate,
+      realReturn: financerUserSettings.fiRealReturn,
+    })
+    .from(financerUserSettings)
+    .where(eq(financerUserSettings.userId, userId));
+  return row
+    ? { withdrawalRate: Number(row.withdrawalRate), realReturn: Number(row.realReturn) }
+    : { withdrawalRate: FI_DEFAULTS.withdrawalRate, realReturn: FI_DEFAULTS.realReturn };
+}
+
 export async function getMonthlyTotals(userId: string, months: string[]): Promise<MonthlyTotals[]> {
   if (months.length === 0) return [];
 
@@ -482,11 +499,12 @@ export async function getInsightsInput(
       .where(eq(financerAssetEntries.userId, userId)),
     getHomeCurrency(userId),
   ]);
+  const fi = await getFiAssumptions(userId);
 
   const months = [
     ...new Set([...spending, ...income, ...assets].map((row) => row.month).concat(currentMonth)),
   ];
   const monthRates = await getMonthExchangeRates(months);
 
-  return { spending, income, assets, monthRates, homeCurrency, range, currentMonth };
+  return { spending, income, assets, monthRates, homeCurrency, range, currentMonth, fi };
 }

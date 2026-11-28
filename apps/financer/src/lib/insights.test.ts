@@ -375,3 +375,95 @@ describe("buildInsights: category trends", () => {
     expect(buildInsights(input()).categoryTrends.status).toBe("waiting");
   });
 });
+
+describe("buildInsights: FI progress", () => {
+  const twelveMonths = Array.from(
+    { length: 12 },
+    (_, i) => `${i < 1 ? "2025" : "2026"}-${String(i < 1 ? 12 : i).padStart(2, "0")}`
+  );
+
+  function fiOf(overrides: Partial<InsightsInput>) {
+    const result = buildInsights(input(overrides)).fiProgress;
+    if (result.status !== "ready") throw new Error(result.reason);
+    return result;
+  }
+
+  it("is a year of spending ÷ the withdrawal rate: 25× at 4%", () => {
+    const fi = fiOf({
+      assets: [held("2026-11", 100000)],
+      spending: twelveMonths.map((m) => spent(m, 20000)),
+    });
+    expect(fi.fiNumber).toBeCloseTo(6000000);
+    expect(fi.withdrawalRate).toBe(0.04);
+  });
+
+  it("takes the withdrawal rate it's given", () => {
+    const fi = fiOf({
+      assets: [held("2026-11", 100000)],
+      spending: [spent("2026-11", 10000)],
+      fi: { withdrawalRate: 0.03, realReturn: 0.05 },
+    });
+    expect(fi.fiNumber).toBeCloseTo(4000000);
+  });
+
+  it("counts locked sources in the progress", () => {
+    const fi = fiOf({
+      assets: [held("2026-11", 100000), held("2026-11", 200000, { locked: true })],
+      spending: [spent("2026-11", 10000)],
+    });
+    expect(fi.netWorth).toBeCloseTo(300000);
+    expect(fi.progress).toBeCloseTo(300000 / 3000000);
+  });
+
+  it("projects the years to FI from today's net worth and the yearly savings", () => {
+    // Hand-checked at a 0% return: 5000 a month spent makes an FI number of 1 500 000;
+    // 8500 a month saved is 102 000 a year, so 1 000 000 passes it in year 5 (1 510 000).
+    const fi = fiOf({
+      assets: [held("2026-11", 1000000)],
+      income: twelveMonths.map((m) => earned(m, 13500)),
+      spending: twelveMonths.map((m) => spent(m, 5000)),
+      fi: { withdrawalRate: 0.04, realReturn: 0 },
+    });
+    expect(fi.fiNumber).toBeCloseTo(1500000);
+    expect(fi.yearlySavings).toBeCloseTo(102000);
+    expect(fi.yearsToFi).toBe(5);
+    expect(fi.path[4]?.value).toBeCloseTo(1408000);
+    expect(fi.path.at(-1)?.year).toBe(5);
+  });
+
+  it("grows the path at the real return", () => {
+    const fi = fiOf({
+      assets: [held("2026-11", 100000)],
+      spending: [spent("2026-11", 100000)],
+      fi: { withdrawalRate: 0.04, realReturn: 0.1 },
+    });
+    expect(fi.path[1]?.value).toBeCloseTo(110000);
+    expect(fi.path[2]?.value).toBeCloseTo(121000);
+  });
+
+  it("is 0 years when the FI number is already reached", () => {
+    const fi = fiOf({ assets: [held("2026-11", 5000000)], spending: [spent("2026-11", 10000)] });
+    expect(fi.yearsToFi).toBe(0);
+    expect(fi.path).toHaveLength(1);
+  });
+
+  it("stops at 50 years when the projection doesn't get there", () => {
+    const fi = fiOf({
+      assets: [held("2026-11", 1000)],
+      spending: [spent("2026-11", 30000)],
+      income: [earned("2026-11", 30000)],
+      fi: { withdrawalRate: 0.04, realReturn: 0 },
+    });
+    expect(fi.yearsToFi).toBeNull();
+    expect(fi.path.at(-1)?.year).toBe(50);
+  });
+
+  it("waits for assets and for spending", () => {
+    expect(buildInsights(input({ spending: [spent("2026-11", 1)] })).fiProgress.status).toBe(
+      "waiting"
+    );
+    expect(buildInsights(input({ assets: [held("2026-11", 1)] })).fiProgress.status).toBe(
+      "waiting"
+    );
+  });
+});

@@ -1,4 +1,4 @@
-import { DRIFT_THRESHOLDS } from "./constants";
+import { DRIFT_THRESHOLDS, FI_DEFAULTS } from "./constants";
 import { type Rates, monthConverter } from "./month-rates";
 
 /**
@@ -32,6 +32,8 @@ export interface InsightsInput {
   currentMonth: string;
   /** When a category counts as drifting. Defaults to `DRIFT_THRESHOLDS`. */
   drift?: { percent: number; minimum: number; minMonths: number };
+  /** The FI assumptions, as fractions. Default to `FI_DEFAULTS`. */
+  fi?: { withdrawalRate: number; realReturn: number };
 }
 
 /** A chart that lacks data says what it's waiting for instead of drawing. */
@@ -101,6 +103,29 @@ export interface CategoryTrend {
 /** Categories that drifted in the range come first (most flags first), then by total spent. */
 export type CategoryTrends = { status: "ready"; categories: CategoryTrend[] } | Waiting;
 
+export type FiProgress =
+  | {
+      status: "ready";
+      /** A year of spending (the 12-month monthly average × 12) ÷ the withdrawal rate. */
+      fiNumber: number;
+      /** Every asset, locked ones included, in the latest month logged up to the range's end. */
+      netWorth: number;
+      /** netWorth ÷ fiNumber. */
+      progress: number;
+      /** Whole years until the projection reaches the FI number: 0 when it already has, null
+       * when it doesn't within the cap. */
+      yearsToFi: number | null;
+      /** The projection, a point a year from today's net worth, up to FI or the cap. */
+      path: { year: number; value: number }[];
+      monthlySpending: number;
+      /** The average of income − spending over the same 12 months, × 12. */
+      yearlySavings: number;
+      withdrawalRate: number;
+      realReturn: number;
+      maxYears: number;
+    }
+  | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
@@ -108,6 +133,7 @@ export interface Insights {
   runway: Runway;
   netWorth: NetWorth;
   categoryTrends: CategoryTrends;
+  fiProgress: FiProgress;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -174,6 +200,7 @@ export function buildInsights(input: InsightsInput): Insights {
     savingsRate: buildSavingsRate(months, spending, income),
     runway: buildRunway(months, spending, usableAssets, assetMonths),
     netWorth: buildNetWorth(months, spending, income, allAssets),
+    fiProgress: buildFiProgress(months, spending, income, allAssets, input.fi ?? FI_DEFAULTS),
     categoryTrends: buildCategoryTrends(
       months,
       spending,
@@ -275,6 +302,30 @@ function buildSavingsRate(
   return { status: "ready", points };
 }
 
+/** The latest month in `months` up to `end`. */
+function latestUpTo(months: Iterable<string>, end: string): string | undefined {
+  return [...months]
+    .filter((m) => m <= end)
+    .sort()
+    .pop();
+}
+
+/** The 12 months up to the last one with spending logged by `end`, oldest first. */
+function spendingWindow(spending: Map<string, number>, end: string): string[] | null {
+  const lastSpent = latestUpTo(spending.keys(), end);
+  if (!lastSpent) return null;
+  return Array.from({ length: 12 }, (_, i) => addMonths(lastSpent, -11 + i)).filter((m) =>
+    spending.has(m)
+  );
+}
+
+/** The average monthly spending over `spendingWindow`; null without spending. */
+function averageMonthlySpending(spending: Map<string, number>, end: string): number | null {
+  const window = spendingWindow(spending, end);
+  const value = window ? average(window.map((m) => spending.get(m) as number)) : null;
+  return value !== null && value > 0 ? value : null;
+}
+
 function buildRunway(
   months: string[],
   spending: Map<string, number>,
@@ -283,26 +334,13 @@ function buildRunway(
 ): Runway {
   const end = months[months.length - 1] as string;
 
-  const assetsMonth = [...assetMonths]
-    .filter((m) => m <= end)
-    .sort()
-    .pop();
+  const assetsMonth = latestUpTo(assetMonths, end);
   if (!assetsMonth) {
     return { status: "waiting", reason: "Runway needs an asset value logged." };
   }
 
-  const lastSpent = [...spending.keys()]
-    .filter((m) => m <= end)
-    .sort()
-    .pop();
-  if (!lastSpent) {
-    return { status: "waiting", reason: "Runway needs a month of spending logged." };
-  }
-  const window = Array.from({ length: 12 }, (_, i) => addMonths(lastSpent, -i));
-  const monthlySpending = average(
-    window.map((m) => spending.get(m)).filter((v): v is number => v !== undefined)
-  ) as number;
-  if (monthlySpending <= 0) {
+  const monthlySpending = averageMonthlySpending(spending, end);
+  if (monthlySpending === null) {
     return { status: "waiting", reason: "Runway needs a month of spending logged." };
   }
 
@@ -313,5 +351,55 @@ function buildRunway(
     usableAssets: usable,
     assetsMonth,
     monthlySpending,
+  };
+}
+
+function buildFiProgress(
+  months: string[],
+  spending: Map<string, number>,
+  income: Map<string, number>,
+  allAssets: Map<string, number>,
+  fi: { withdrawalRate: number; realReturn: number }
+): FiProgress {
+  const end = months[months.length - 1] as string;
+  const assetsMonth = latestUpTo(allAssets.keys(), end);
+  if (!assetsMonth) {
+    return { status: "waiting", reason: "FI progress needs an asset value logged." };
+  }
+  const monthlySpending = averageMonthlySpending(spending, end);
+  const window = spendingWindow(spending, end);
+  if (monthlySpending === null || !window) {
+    return { status: "waiting", reason: "FI progress needs a month of spending logged." };
+  }
+
+  const fiNumber = (monthlySpending * 12) / fi.withdrawalRate;
+  const netWorth = allAssets.get(assetsMonth) as number;
+  // Saved in the window's months that also have income logged, as the savings rate counts.
+  const saved = window
+    .filter((m) => income.has(m))
+    .map((m) => (income.get(m) as number) - (spending.get(m) as number));
+  const yearlySavings = (average(saved) ?? 0) * 12;
+
+  const maxYears = FI_DEFAULTS.maxYears;
+  const path = [{ year: 0, value: netWorth }];
+  let yearsToFi: number | null = netWorth >= fiNumber ? 0 : null;
+  for (let year = 1; yearsToFi === null && year <= maxYears; year++) {
+    const value = (path[year - 1] as { value: number }).value * (1 + fi.realReturn) + yearlySavings;
+    path.push({ year, value });
+    if (value >= fiNumber) yearsToFi = year;
+  }
+
+  return {
+    status: "ready",
+    fiNumber,
+    netWorth,
+    progress: netWorth / fiNumber,
+    yearsToFi,
+    path,
+    monthlySpending,
+    yearlySavings,
+    withdrawalRate: fi.withdrawalRate,
+    realReturn: fi.realReturn,
+    maxYears,
   };
 }
