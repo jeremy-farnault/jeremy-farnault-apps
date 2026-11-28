@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-currency-exposure",
+    date: "2026-11-28",
+    kind: "new",
+    title: "Your currency exposure",
+    description:
+      "See your assets split by currency over time, and how much exchange rates moved them each month.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-insights-year-over-year",
     date: "2026-11-28",
     kind: "new",
