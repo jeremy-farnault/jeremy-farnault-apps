@@ -84,3 +84,9 @@ export const SPENDING_CATEGORIES = [
  * average needs `minMonths` months of spending before it counts.
  */
 export const DRIFT_THRESHOLDS = { percent: 0.25, minimum: 500, minMonths: 3 } as const;
+
+/**
+ * Insights' FI assumptions until the user sets their own: the 4% withdrawal rate, and a 5%
+ * real (after inflation) yearly return. The projection stops after `maxYears`.
+ */
+export const FI_DEFAULTS = { withdrawalRate: 0.04, realReturn: 0.05, maxYears: 50 } as const;

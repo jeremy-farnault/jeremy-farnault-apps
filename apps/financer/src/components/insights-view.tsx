@@ -1,6 +1,7 @@
 import type { Insights, Runway, Waiting } from "@/lib/insights";
 import type { ReactNode } from "react";
 import { CategoryTrendsChart } from "./category-trends-chart";
+import { FiProgressCard } from "./fi-progress-card";
 import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
 
@@ -92,6 +93,15 @@ export function InsightsView({
           )}
         </InsightCard>
         <RunwayCard runway={insights.runway} homeCurrency={homeCurrency} />
+        <div className="md:col-span-2">
+          <InsightCard title="Financial independence">
+            {insights.fiProgress.status === "waiting" ? (
+              <WaitingFor waiting={insights.fiProgress} />
+            ) : (
+              <FiProgressCard fi={insights.fiProgress} currency={homeCurrency} />
+            )}
+          </InsightCard>
+        </div>
       </Section>
       <Section title="Wealth">
         <InsightCard title="Net worth over time">

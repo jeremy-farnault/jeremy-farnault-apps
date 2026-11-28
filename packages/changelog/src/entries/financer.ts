@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-fi-progress",
+    date: "2026-11-28",
+    kind: "new",
+    title: "How far from financial independence",
+    description:
+      "Insights shows your FI number, the share of it you've reached and roughly how many years are left at today's pace, with the withdrawal rate and return you choose.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-insights-category-trends",
     date: "2026-11-28",
     kind: "new",
