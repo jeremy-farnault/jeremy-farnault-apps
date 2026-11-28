@@ -5,6 +5,7 @@ import { FiProgressCard } from "./fi-progress-card";
 import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
 import { SpendingHeatmap } from "./spending-heatmap";
+import { YearOverYearChart } from "./year-over-year-chart";
 
 function formatMoney(value: number, currency: string): string {
   return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
@@ -134,6 +135,13 @@ export function InsightsView({
               colors={categoryColors}
               currency={homeCurrency}
             />
+          )}
+        </InsightCard>
+        <InsightCard title="Year over year">
+          {insights.yearOverYear.status === "waiting" ? (
+            <WaitingFor waiting={insights.yearOverYear} />
+          ) : (
+            <YearOverYearChart yoy={insights.yearOverYear} currency={homeCurrency} />
           )}
         </InsightCard>
       </Section>

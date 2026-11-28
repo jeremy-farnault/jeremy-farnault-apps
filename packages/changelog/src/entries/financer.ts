@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-year-over-year",
+    date: "2026-11-28",
+    kind: "new",
+    title: "This year against last year",
+    description:
+      "Insights puts each month's spending beside the same month a year earlier, with the change over the months both years have.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-insights-heatmap",
     date: "2026-11-28",
     kind: "new",
