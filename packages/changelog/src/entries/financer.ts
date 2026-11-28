@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-savings-runway",
+    date: "2026-11-28",
+    kind: "new",
+    title: "New Insights tab: your savings rate and runway",
+    description:
+      "See how much of your income you keep each month, with its 12-month average, and how many months the money you can use would last at your usual spending.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-faster-spending-input",
     date: "2026-11-24",
     kind: "new",

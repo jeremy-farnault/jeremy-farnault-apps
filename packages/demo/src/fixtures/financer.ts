@@ -25,8 +25,15 @@ export interface FinancerFixtures {
   assetEntries: (typeof financerAssetEntries.$inferInsert)[];
 }
 
-/** How many months of history, ending with the current one (the overview shows 12). */
-export const FINANCER_MONTHS = 12;
+/**
+ * How many months of history, ending with the current one. The overview shows 12; Insights
+ * shows all of it, and year over year needs two years.
+ */
+export const FINANCER_MONTHS = 36;
+
+/** A big spending month, this many months back: dental work. */
+const BIG_MONTH_AGO = 15;
+const BIG_MONTH_EXTRA = 12000;
 
 /** `YYYY-MM`, `back` months before the month of `today`. */
 export function monthBefore(today: IsoDate, back: number): string {
@@ -100,10 +107,13 @@ export function buildFinancerFixtures({
 
   // Spending: past months as one entry per category (as Combine leaves them); this month
   // as a handful of entries per category.
-  for (const month of months) {
+  months.forEach((month, monthIndex) => {
     const calendarMonth = Number(month.slice(5));
+    const monthsAgo = FINANCER_MONTHS - 1 - monthIndex;
     for (const category of CATEGORIES) {
-      const total = category.monthly(random(), calendarMonth);
+      const total =
+        category.monthly(random(), calendarMonth) +
+        (monthsAgo === BIG_MONTH_AGO && category.name === "Health" ? BIG_MONTH_EXTRA : 0);
       const inEuros =
         calendarMonth === HOLIDAY_MONTH && ["Restaurant", "Transport"].includes(category.name);
       const currency = inEuros ? "EUR" : "SEK";
@@ -138,9 +148,10 @@ export function buildFinancerFixtures({
         });
       });
     }
-  }
+  });
 
-  // Income: a salary with a raise six months ago, and some freelance work paid in euros.
+  // Income: a salary with raises two years and six months ago, and some freelance work paid
+  // in euros.
   const salary = { id: id("income:salary"), name: "Salary" };
   const freelance = { id: id("income:freelance"), name: "Freelance" };
   fixtures.incomeSources.push(
@@ -153,7 +164,7 @@ export function buildFinancerFixtures({
       id: id(`income:salary:${month}`),
       userId,
       sourceId: salary.id,
-      value: money(monthsAgo >= 6 ? 42000 : 44500),
+      value: money(monthsAgo >= 24 ? 39500 : monthsAgo >= 6 ? 42000 : 44500),
       month,
     });
     if (random() < 0.5) {
@@ -174,8 +185,8 @@ export function buildFinancerFixtures({
       name: "Nordnet",
       currency: "SEK",
       color: "var(--blue-400)",
-      start: 182000,
-      growth: 0.011,
+      start: 120000,
+      growth: 0.009,
       noise: 0.03,
       add: 3000,
     },
@@ -184,18 +195,18 @@ export function buildFinancerFixtures({
       name: "Savings account",
       currency: "SEK",
       color: "var(--green-400)",
-      start: 58000,
+      start: 34000,
       growth: 0.002,
       noise: 0,
-      add: 2500,
+      add: 1600,
     },
     {
       key: "sharesies",
       name: "Sharesies",
       currency: "NZD",
       color: "var(--teal-400)",
-      start: 12400,
-      growth: 0.009,
+      start: 10200,
+      growth: 0.007,
       noise: 0.04,
       add: 0,
     },
@@ -204,10 +215,12 @@ export function buildFinancerFixtures({
       name: "Pension",
       currency: "SEK",
       color: "var(--moss-400)",
-      start: 214000,
+      start: 165000,
       growth: 0.006,
       noise: 0.015,
       add: 1800,
+      // Locked until retirement: left out of runway.
+      locked: true,
     },
   ];
   for (const asset of assets) {
@@ -218,6 +231,7 @@ export function buildFinancerFixtures({
       name: asset.name,
       currency: asset.currency,
       color: asset.color,
+      locked: "locked" in asset ? asset.locked : false,
     });
     let value = asset.start;
     for (const month of months) {

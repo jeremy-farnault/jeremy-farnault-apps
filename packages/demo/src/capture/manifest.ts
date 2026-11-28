@@ -94,6 +94,8 @@ export const MANIFESTS: Record<string, Shot[]> = {
       path: "/?view=overview&sub=spending",
       settleMs: 1500,
     },
+    // Insights over all time: the three years of demo history.
+    { name: "insights", viewport: "desktop", path: "/?view=insights&range=all", settleMs: 1500 },
     { name: "mobile", viewport: "mobile", path: "/?view=spending", settleMs: 1500 },
   ],
   gainer: [

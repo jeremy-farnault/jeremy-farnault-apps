@@ -1,4 +1,4 @@
-import { numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
@@ -37,6 +37,8 @@ export const financerAssetSources = pgTable("financer_asset_sources", {
   name: text("name").notNull(),
   currency: text("currency").notNull(),
   color: text("color"),
+  // Locked until retirement (a pension): left out of runway, kept in net worth and FI.
+  locked: boolean("locked").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

@@ -1,0 +1,1 @@
+ALTER TABLE "financer_asset_sources" ADD COLUMN "locked" boolean DEFAULT false NOT NULL;

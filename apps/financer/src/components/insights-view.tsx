@@ -1,0 +1,83 @@
+import type { Insights, Runway, Waiting } from "@/lib/insights";
+import type { ReactNode } from "react";
+import { SavingsRateChart } from "./savings-rate-chart";
+
+function formatMoney(value: number, currency: string): string {
+  return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
+}
+
+function formatMonth(month: string): string {
+  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold text-(--text)">{title}</h2>
+      <div className="grid gap-4 md:grid-cols-[2fr_1fr]">{children}</div>
+    </section>
+  );
+}
+
+export function InsightCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-[22px] bg-(--surface-150) surface-blur p-5">
+      <h3 className="text-sm font-medium text-(--text-secondary)">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+/** What a chart without enough data shows instead of drawing. */
+export function WaitingFor({ waiting }: { waiting: Waiting }) {
+  return <p className="text-sm text-(--text-subtle)">{waiting.reason}</p>;
+}
+
+function RunwayCard({ runway, homeCurrency }: { runway: Runway; homeCurrency: string }) {
+  return (
+    <InsightCard title="Runway">
+      {runway.status === "waiting" ? (
+        <WaitingFor waiting={runway} />
+      ) : (
+        <>
+          <p className="text-4xl font-semibold text-(--text)">
+            {runway.months.toFixed(1)}
+            <span className="ml-2 text-base font-medium text-(--text-secondary)">months</span>
+          </p>
+          <p className="text-sm text-(--text-secondary)">
+            {formatMoney(runway.usableAssets, homeCurrency)} you can use (
+            {formatMonth(runway.assetsMonth)}), at{" "}
+            {formatMoney(runway.monthlySpending, homeCurrency)} a month: your average spending over
+            the last 12 months.
+          </p>
+          <p className="text-xs text-(--text-subtle)">
+            Sources locked until retirement are left out.
+          </p>
+        </>
+      )}
+    </InsightCard>
+  );
+}
+
+export function InsightsView({
+  insights,
+  homeCurrency,
+}: {
+  insights: Insights;
+  homeCurrency: string;
+}) {
+  return (
+    <div className="flex flex-col gap-10">
+      <Section title="Saving">
+        <InsightCard title="Savings rate">
+          {insights.savingsRate.status === "waiting" ? (
+            <WaitingFor waiting={insights.savingsRate} />
+          ) : (
+            <SavingsRateChart points={insights.savingsRate.points} />
+          )}
+        </InsightCard>
+        <RunwayCard runway={insights.runway} homeCurrency={homeCurrency} />
+      </Section>
+    </div>
+  );
+}
