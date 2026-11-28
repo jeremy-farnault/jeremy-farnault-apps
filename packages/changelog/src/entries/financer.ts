@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-heatmap",
+    date: "2026-11-28",
+    kind: "new",
+    title: "A spending heatmap",
+    description:
+      "See every spending category month by month in one grid, each shaded against its own range, so seasonal patterns stand out.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-insights-fi-progress",
     date: "2026-11-28",
     kind: "new",
