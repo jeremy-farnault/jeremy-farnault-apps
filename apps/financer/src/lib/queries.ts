@@ -10,6 +10,7 @@ import {
   getMonthExchangeRates,
 } from "@jf/db";
 import { and, eq, inArray } from "drizzle-orm";
+import { monthConverter } from "./month-rates";
 
 function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
@@ -394,13 +395,7 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
   ]);
 
   // Each month converts at its own month rates (the current month at the live rates).
-  const convert = (value: string | number, currency: string, month: string) => {
-    const amount = Number(value);
-    const monthRates = rates[month] ?? {};
-    const rateFrom = monthRates[currency];
-    const rateTo = monthRates[homeCurrency];
-    return rateFrom && rateTo ? amount * (rateTo / rateFrom) : amount;
-  };
+  const convert = monthConverter(rates, homeCurrency);
 
   const result = new Map<string, MonthlyTotals>(
     months.map((m) => [
