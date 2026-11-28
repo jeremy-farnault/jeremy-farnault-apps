@@ -1,3 +1,4 @@
+import { DRIFT_THRESHOLDS } from "./constants";
 import { type Rates, monthConverter } from "./month-rates";
 
 /**
@@ -29,6 +30,8 @@ export interface InsightsInput {
   range: InsightsRange;
   /** `YYYY-MM`: the month the ranges end on. Passed in, so the module never reads the clock. */
   currentMonth: string;
+  /** When a category counts as drifting. Defaults to `DRIFT_THRESHOLDS`. */
+  drift?: { percent: number; minimum: number; minMonths: number };
 }
 
 /** A chart that lacks data says what it's waiting for instead of drawing. */
@@ -76,12 +79,35 @@ export interface NetWorthPoint {
 
 export type NetWorth = { status: "ready"; points: NetWorthPoint[] } | Waiting;
 
+export interface CategoryTrendPoint {
+  month: string;
+  /** The category's spending that month: 0 when the month has spending but none in it, null
+   * when the month has no spending logged at all. */
+  amount: number | null;
+  /** Its average over the 12 months before, counting months with spending logged; null with
+   * fewer than the minimum months. */
+  average: number | null;
+  /** More than the threshold above its average, by both measures. */
+  flagged: boolean;
+}
+
+export interface CategoryTrend {
+  category: string;
+  points: CategoryTrendPoint[];
+  /** How many months of the range are flagged. */
+  flaggedMonths: number;
+}
+
+/** Categories that drifted in the range come first (most flags first), then by total spent. */
+export type CategoryTrends = { status: "ready"; categories: CategoryTrend[] } | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
   savingsRate: SavingsRate;
   runway: Runway;
   netWorth: NetWorth;
+  categoryTrends: CategoryTrends;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -114,11 +140,13 @@ export function buildInsights(input: InsightsInput): Insights {
 
   // Monthly totals over the whole history, in the home currency.
   const spending = new Map<string, number>();
+  const byCategory = new Map<string, Map<string, number>>();
   for (const row of input.spending) {
-    spending.set(
-      row.month,
-      (spending.get(row.month) ?? 0) + convert(row.value, row.currency, row.month)
-    );
+    const value = convert(row.value, row.currency, row.month);
+    spending.set(row.month, (spending.get(row.month) ?? 0) + value);
+    const category = byCategory.get(row.category) ?? new Map<string, number>();
+    category.set(row.month, (category.get(row.month) ?? 0) + value);
+    byCategory.set(row.category, category);
   }
   const income = new Map<string, number>();
   for (const row of input.income) {
@@ -146,7 +174,52 @@ export function buildInsights(input: InsightsInput): Insights {
     savingsRate: buildSavingsRate(months, spending, income),
     runway: buildRunway(months, spending, usableAssets, assetMonths),
     netWorth: buildNetWorth(months, spending, income, allAssets),
+    categoryTrends: buildCategoryTrends(
+      months,
+      spending,
+      byCategory,
+      input.drift ?? DRIFT_THRESHOLDS
+    ),
   };
+}
+
+function buildCategoryTrends(
+  months: string[],
+  spending: Map<string, number>,
+  byCategory: Map<string, Map<string, number>>,
+  drift: { percent: number; minimum: number; minMonths: number }
+): CategoryTrends {
+  if (!months.some((month) => spending.has(month))) {
+    return { status: "waiting", reason: "Category trends need spending logged." };
+  }
+
+  // A month with spending logged but nothing in a category spent 0 in it.
+  const amountIn = (category: Map<string, number>, month: string) =>
+    spending.has(month) ? (category.get(month) ?? 0) : null;
+
+  const trends = [...byCategory.entries()].map(([name, category]) => {
+    const points = months.map((month) => {
+      const amount = amountIn(category, month);
+      const before = Array.from({ length: 12 }, (_, i) =>
+        amountIn(category, addMonths(month, -1 - i))
+      ).filter((v): v is number => v !== null);
+      const averageBefore = before.length >= drift.minMonths ? average(before) : null;
+      const flagged =
+        amount !== null &&
+        averageBefore !== null &&
+        amount > averageBefore * (1 + drift.percent) &&
+        amount - averageBefore >= drift.minimum;
+      return { month, amount, average: averageBefore, flagged };
+    });
+    const total = points.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+    return { category: name, points, flaggedMonths: points.filter((p) => p.flagged).length, total };
+  });
+
+  const categories = trends
+    .filter((trend) => trend.total > 0)
+    .sort((a, b) => b.flaggedMonths - a.flaggedMonths || b.total - a.total)
+    .map(({ total: _, ...trend }) => trend);
+  return { status: "ready", categories };
 }
 
 function buildNetWorth(

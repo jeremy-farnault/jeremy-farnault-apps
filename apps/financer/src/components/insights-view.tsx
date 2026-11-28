@@ -1,5 +1,6 @@
 import type { Insights, Runway, Waiting } from "@/lib/insights";
 import type { ReactNode } from "react";
+import { CategoryTrendsChart } from "./category-trends-chart";
 import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
 
@@ -74,9 +75,11 @@ function RunwayCard({ runway, homeCurrency }: { runway: Runway; homeCurrency: st
 export function InsightsView({
   insights,
   homeCurrency,
+  categoryColors,
 }: {
   insights: Insights;
   homeCurrency: string;
+  categoryColors: Record<string, string>;
 }) {
   return (
     <div className="flex flex-col gap-10">
@@ -96,6 +99,19 @@ export function InsightsView({
             <WaitingFor waiting={insights.netWorth} />
           ) : (
             <NetWorthChart points={insights.netWorth.points} currency={homeCurrency} />
+          )}
+        </InsightCard>
+      </Section>
+      <Section title="Spending">
+        <InsightCard title="Category trends">
+          {insights.categoryTrends.status === "waiting" ? (
+            <WaitingFor waiting={insights.categoryTrends} />
+          ) : (
+            <CategoryTrendsChart
+              categories={insights.categoryTrends.categories}
+              colors={categoryColors}
+              currency={homeCurrency}
+            />
           )}
         </InsightCard>
       </Section>

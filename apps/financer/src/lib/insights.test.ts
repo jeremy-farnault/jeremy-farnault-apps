@@ -283,3 +283,95 @@ describe("buildInsights: net worth", () => {
     );
   });
 });
+
+describe("buildInsights: category trends", () => {
+  const groceries = (month: string, value: number) => ({ ...spent(month, value) });
+  const restaurant = (month: string, value: number) => ({
+    ...spent(month, value),
+    category: "Restaurant",
+  });
+  const history = ["2026-07", "2026-08", "2026-09", "2026-10"].map((m) => groceries(m, 3000));
+
+  function trendOf(spending: InsightsInput["spending"], category = "Groceries") {
+    const result = buildInsights(input({ spending })).categoryTrends;
+    if (result.status !== "ready") throw new Error(result.reason);
+    const trend = result.categories.find((c) => c.category === category);
+    if (!trend) throw new Error(`no ${category}`);
+    return trend;
+  }
+
+  it("compares each month with the category's average over the 12 months before", () => {
+    const november = trendOf([...history, groceries("2026-11", 4000)]).points.at(-1);
+    expect(november?.average).toBeCloseTo(3000);
+    expect(november?.amount).toBeCloseTo(4000);
+  });
+
+  it("flags a month more than 25% and at least 500 above the average", () => {
+    expect(trendOf([...history, groceries("2026-11", 4000)]).points.at(-1)?.flagged).toBe(true);
+  });
+
+  it("doesn't flag a small category that's far above its average in percent only", () => {
+    const small = ["2026-07", "2026-08", "2026-09", "2026-10"].map((m) => groceries(m, 100));
+    const trend = trendOf([...small, groceries("2026-11", 400)]);
+    expect(trend.points.at(-1)?.flagged).toBe(false); // +300%, but only 300 over
+  });
+
+  it("doesn't flag a big category that's 500 over but less than 25% above", () => {
+    const big = ["2026-07", "2026-08", "2026-09", "2026-10"].map((m) => groceries(m, 10000));
+    expect(trendOf([...big, groceries("2026-11", 11000)]).points.at(-1)?.flagged).toBe(false);
+  });
+
+  it("counts a month with spending but none in the category as 0", () => {
+    const trend = trendOf(
+      [...history, restaurant("2026-11", 800), groceries("2026-12", 0)],
+      "Restaurant"
+    );
+    expect(trend.points.find((p) => p.month === "2026-10")?.amount).toBe(0);
+  });
+
+  it("has no amount in a month without any spending logged", () => {
+    expect(trendOf(history).points.at(-1)?.amount).toBeNull();
+  });
+
+  it("needs 3 months before a month to average them", () => {
+    const short = [
+      groceries("2026-09", 1000),
+      groceries("2026-10", 1000),
+      groceries("2026-11", 5000),
+    ];
+    const november = trendOf(short).points.at(-1);
+    expect(november?.average).toBeNull();
+    expect(november?.flagged).toBe(false);
+  });
+
+  it("puts drifting categories first", () => {
+    const result = buildInsights(
+      input({
+        spending: [
+          ...history.map((r) => ({ ...r, value: "9000.00" })),
+          groceries("2026-11", 9000),
+          ...["2026-07", "2026-08", "2026-09", "2026-10"].map((m) => restaurant(m, 800)),
+          restaurant("2026-11", 2000),
+        ],
+      })
+    ).categoryTrends;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.categories.map((c) => c.category)).toEqual(["Restaurant", "Groceries"]);
+    expect(result.categories[0]?.flaggedMonths).toBe(1);
+  });
+
+  it("takes the thresholds it's given", () => {
+    const result = buildInsights(
+      input({
+        spending: [...history, groceries("2026-11", 3400)],
+        drift: { percent: 0.1, minimum: 300, minMonths: 3 },
+      })
+    ).categoryTrends;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.categories[0]?.points.at(-1)?.flagged).toBe(true);
+  });
+
+  it("waits for spending in the range", () => {
+    expect(buildInsights(input()).categoryTrends.status).toBe("waiting");
+  });
+});

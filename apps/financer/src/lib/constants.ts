@@ -76,3 +76,11 @@ export const SPENDING_CATEGORIES = [
   "Transport",
   "Other",
 ] as const;
+
+/**
+ * When a spending category counts as drifting in a month (Insights' category trends): more
+ * than `percent` above its own average over the 12 months before, and at least `minimum`
+ * (in the home currency) over it, so small categories don't flag on every coffee. The
+ * average needs `minMonths` months of spending before it counts.
+ */
+export const DRIFT_THRESHOLDS = { percent: 0.25, minimum: 500, minMonths: 3 } as const;
