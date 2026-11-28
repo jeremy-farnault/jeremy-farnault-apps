@@ -178,7 +178,7 @@ export async function createAssetSource(data: {
 
 export async function updateAssetSource(
   id: string,
-  data: { name: string; currency: string }
+  data: { name: string; currency: string; locked: boolean }
 ): Promise<void> {
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
@@ -188,6 +188,7 @@ export async function updateAssetSource(
     .set({
       name: data.name.trim(),
       currency: data.currency.trim().toUpperCase(),
+      locked: data.locked,
       updatedAt: new Date(),
     })
     .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));

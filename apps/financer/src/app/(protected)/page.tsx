@@ -8,14 +8,16 @@ import { IncomeChart } from "@/components/income-chart";
 import { IncomeCta } from "@/components/income-cta";
 import { IncomeList } from "@/components/income-list";
 import { IncomeSourcesList } from "@/components/income-sources-list";
+import { InsightsView } from "@/components/insights-view";
 import { MonthNav } from "@/components/month-nav";
 import { OverviewChart } from "@/components/overview-chart";
 import { type OverviewSub, OverviewSubToggle } from "@/components/overview-sub-toggle";
+import { RangePicker } from "@/components/range-picker";
 import { SpendingCategoriesList } from "@/components/spending-categories-list";
 import { SpendingChart } from "@/components/spending-chart";
 import { SpendingCta } from "@/components/spending-cta";
 import { SpendingList } from "@/components/spending-list";
-import { ViewToggle } from "@/components/view-toggle";
+import { type FinancerView, ViewToggle } from "@/components/view-toggle";
 import { planSourceCombine, planSpendingCombine } from "@/lib/combine";
 import {
   ASSET_SOURCE_COLORS,
@@ -24,6 +26,7 @@ import {
   INCOME_SOURCE_COLORS,
   SPENDING_CATEGORY_COLORS,
 } from "@/lib/constants";
+import { INSIGHTS_RANGES, type InsightsRange, buildInsights } from "@/lib/insights";
 import {
   type AssetEntryRow,
   type AssetRow,
@@ -42,6 +45,7 @@ import {
   getIncomeEntriesForMonth,
   getIncomeForMonth,
   getIncomeSources,
+  getInsightsInput,
   getMonthlyTotals,
   getSpendingCategories,
   getSpendingEntriesForMonth,
@@ -178,17 +182,24 @@ function isValidMonth(s?: string): s is string {
 export default async function FinancerPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; month?: string; sub?: string }>;
+  searchParams: Promise<{ view?: string; month?: string; sub?: string; range?: string }>;
 }) {
-  const { view: viewParam, month: monthParam, sub: subParam } = await searchParams;
-  const view =
-    viewParam === "assets"
-      ? "assets"
-      : viewParam === "income"
-        ? "income"
-        : viewParam === "overview"
-          ? "overview"
-          : "spending";
+  const {
+    view: viewParam,
+    month: monthParam,
+    sub: subParam,
+    range: rangeParam,
+  } = await searchParams;
+  const view: FinancerView =
+    viewParam === "assets" ||
+    viewParam === "income" ||
+    viewParam === "overview" ||
+    viewParam === "insights"
+      ? viewParam
+      : "spending";
+  const range: InsightsRange = INSIGHTS_RANGES.includes(rangeParam as InsightsRange)
+    ? (rangeParam as InsightsRange)
+    : "12m";
   const sub: OverviewSub =
     subParam === "spending" || subParam === "assets" || subParam === "income" ? subParam : "global";
   const month = isValidMonth(monthParam) ? monthParam : getCurrentMonth();
@@ -238,6 +249,10 @@ export default async function FinancerPage({
           getSpendingCategories(userId),
         ])
       : [[], [], [], []];
+
+  const insightsInput =
+    view === "insights" ? await getInsightsInput(userId, range, getCurrentMonth()) : null;
+  const insights = insightsInput ? buildInsights(insightsInput) : null;
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
   const categoryColors: Record<string, string> = {
@@ -298,7 +313,7 @@ export default async function FinancerPage({
     <main className="w-full px-4 pt-6 pb-24 flex flex-col gap-10 sm:gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <ViewToggle view={view} />
-        {view !== "overview" && (
+        {view !== "overview" && view !== "insights" && (
           <div className="flex justify-center sm:justify-end">
             <MonthNav month={month} />
           </div>
@@ -306,6 +321,11 @@ export default async function FinancerPage({
         {view === "overview" && (
           <div className="flex justify-center sm:justify-end">
             <OverviewSubToggle sub={sub} />
+          </div>
+        )}
+        {view === "insights" && (
+          <div className="flex justify-center sm:justify-end">
+            <RangePicker range={range} />
           </div>
         )}
       </div>
@@ -387,6 +407,9 @@ export default async function FinancerPage({
       )}
       {view === "overview" && sub === "assets" && (
         <DetailChart title="Assets by source" months={overviewMonths} series={assetDetailSeries} />
+      )}
+      {view === "insights" && insights && insightsInput && (
+        <InsightsView insights={insights} homeCurrency={insightsInput.homeCurrency} />
       )}
       {view === "overview" && sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />

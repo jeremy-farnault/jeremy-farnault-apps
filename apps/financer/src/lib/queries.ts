@@ -10,6 +10,7 @@ import {
   getMonthExchangeRates,
 } from "@jf/db";
 import { and, eq, inArray } from "drizzle-orm";
+import type { InsightsInput, InsightsRange } from "./insights";
 import { monthConverter } from "./month-rates";
 
 function getCurrentMonth() {
@@ -47,6 +48,8 @@ export type AssetSourceRow = {
   name: string;
   currency: string;
   color: string | null;
+  /** Locked until retirement (a pension): left out of runway. */
+  locked: boolean;
   hasEntries: boolean;
 };
 
@@ -202,6 +205,7 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
         name: financerAssetSources.name,
         currency: financerAssetSources.currency,
         color: financerAssetSources.color,
+        locked: financerAssetSources.locked,
         createdAt: financerAssetSources.createdAt,
       })
       .from(financerAssetSources)
@@ -431,4 +435,58 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
   }
 
   return months.map((m) => result.get(m)!);
+}
+
+/**
+ * Everything the Insights tab reads: the whole history, each row in its own currency, with
+ * the month rates for every month in it and the home currency. `buildInsights` does the rest.
+ */
+export async function getInsightsInput(
+  userId: string,
+  range: InsightsRange,
+  currentMonth: string
+): Promise<InsightsInput> {
+  const [spending, income, assets, homeCurrency] = await Promise.all([
+    db
+      .select({
+        month: financerEntries.month,
+        category: financerEntries.category,
+        value: financerEntries.value,
+        currency: financerEntries.currency,
+      })
+      .from(financerEntries)
+      .where(eq(financerEntries.userId, userId)),
+    db
+      .select({
+        month: financerIncomeEntries.month,
+        sourceId: financerIncomeEntries.sourceId,
+        value: financerIncomeEntries.value,
+        currency: financerIncomeSources.currency,
+      })
+      .from(financerIncomeEntries)
+      .innerJoin(
+        financerIncomeSources,
+        eq(financerIncomeEntries.sourceId, financerIncomeSources.id)
+      )
+      .where(eq(financerIncomeEntries.userId, userId)),
+    db
+      .select({
+        month: financerAssetEntries.month,
+        sourceId: financerAssetEntries.sourceId,
+        value: financerAssetEntries.value,
+        currency: financerAssetSources.currency,
+        locked: financerAssetSources.locked,
+      })
+      .from(financerAssetEntries)
+      .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
+      .where(eq(financerAssetEntries.userId, userId)),
+    getHomeCurrency(userId),
+  ]);
+
+  const months = [
+    ...new Set([...spending, ...income, ...assets].map((row) => row.month).concat(currentMonth)),
+  ];
+  const monthRates = await getMonthExchangeRates(months);
+
+  return { spending, income, assets, monthRates, homeCurrency, range, currentMonth };
 }

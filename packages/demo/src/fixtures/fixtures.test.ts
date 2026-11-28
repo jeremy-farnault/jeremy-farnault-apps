@@ -159,9 +159,9 @@ describe("financer fixtures", () => {
   );
   const monthRows = [...financer.entries, ...financer.incomeEntries, ...financer.assetEntries];
 
-  it("covers the twelve months ending with today's month", () => {
+  it("covers the three years ending with today's month", () => {
     expect(expectedMonths.at(-1)).toBe("2026-11");
-    expect(expectedMonths[0]).toBe("2025-12");
+    expect(expectedMonths[0]).toBe("2023-12");
     expect(new Set(monthRows.map((row) => row.month))).toEqual(new Set(expectedMonths));
   });
 
@@ -224,6 +224,11 @@ describe("financer fixtures", () => {
     for (const currency of currencies) {
       expect(SUPPORTED_CURRENCIES as readonly string[]).toContain(currency);
     }
+  });
+
+  it("locks the pension until retirement, and only the pension", () => {
+    const locked = financer.assetSources.filter((source) => source.locked);
+    expect(locked.map((source) => source.name)).toEqual(["Pension"]);
   });
 
   it("has one settings row with a home currency", () => {

@@ -10,7 +10,7 @@ import {
 } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { AssetEntryRow, AssetSourceRow } from "@/lib/queries";
-import { ActionModal, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
+import { ActionModal, COLOR_PALETTE, ColorPicker, Switch, TextInput } from "@jf/ui";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -35,6 +35,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
   const [coloringSourceId, setColoringSourceId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("");
+  const [locked, setLocked] = useState(false);
   const [logValue, setLogValue] = useState("");
   const [logValueError, setLogValueError] = useState<string | undefined>();
   const [editingEntry, setEditingEntry] = useState<AssetEntryRow | null>(null);
@@ -54,19 +55,21 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     setEditingSource(source);
     setName(source.name);
     setCurrency(source.currency);
+    setLocked(source.locked);
   }
 
   function handleEditClose() {
     setEditingSource(null);
     setName("");
     setCurrency("");
+    setLocked(false);
   }
 
   function handleEditSubmit() {
     if (!editingSource || !name.trim() || !currency.trim()) return;
     startTransition(async () => {
       try {
-        await updateAssetSource(editingSource.id, { name, currency });
+        await updateAssetSource(editingSource.id, { name, currency, locked });
         toast.success("Source updated");
         handleEditClose();
       } catch (err) {
@@ -290,6 +293,11 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
           <div className="flex flex-col gap-3">
             <TextInput value={name} onChange={setName} placeholder="Name" />
             <TextInput value={currency} onChange={setCurrency} placeholder="Currency (e.g. EUR)" />
+            <Switch
+              checked={locked}
+              onCheckedChange={setLocked}
+              label="Locked until retirement (left out of runway)"
+            />
           </div>
         }
         primaryButton={{ label: "Save", loading: isPending, onClick: handleEditSubmit }}

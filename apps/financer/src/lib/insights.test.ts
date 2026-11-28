@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import { type InsightsInput, buildInsights } from "./insights";
+
+// USD-based month rates, as stored: 10 SEK and 2 NZD to the dollar, so 1 NZD = 5 SEK.
+const RATES = { USD: 1, SEK: 10, NZD: 2 };
+
+function input(overrides: Partial<InsightsInput> = {}): InsightsInput {
+  return {
+    spending: [],
+    income: [],
+    assets: [],
+    monthRates: {},
+    homeCurrency: "SEK",
+    range: "12m",
+    currentMonth: "2026-11",
+    ...overrides,
+  };
+}
+
+const spent = (month: string, value: number, currency = "SEK") => ({
+  month,
+  category: "Groceries",
+  value: value.toFixed(2),
+  currency,
+});
+const earned = (month: string, value: number, currency = "SEK") => ({
+  month,
+  sourceId: "salary",
+  value: value.toFixed(2),
+  currency,
+});
+const held = (month: string, value: number, { locked = false, currency = "SEK" } = {}) => ({
+  month,
+  sourceId: locked ? "pension" : "nordnet",
+  value: value.toFixed(2),
+  currency,
+  locked,
+});
+
+describe("buildInsights: ranges", () => {
+  it("covers the 12 months up to the current one", () => {
+    const { months } = buildInsights(input());
+    expect(months).toHaveLength(12);
+    expect(months[0]).toBe("2025-12");
+    expect(months[11]).toBe("2026-11");
+  });
+
+  it("covers this year so far", () => {
+    const { months } = buildInsights(input({ range: "ytd" }));
+    expect(months[0]).toBe("2026-01");
+    expect(months).toHaveLength(11);
+  });
+
+  it("covers all time from the earliest month with any data", () => {
+    const { months } = buildInsights(
+      input({ range: "all", assets: [held("2024-03", 1000)], spending: [spent("2025-01", 10)] })
+    );
+    expect(months[0]).toBe("2024-03");
+    expect(months[months.length - 1]).toBe("2026-11");
+  });
+
+  it("covers just the current month when there's no data at all", () => {
+    expect(buildInsights(input({ range: "all" })).months).toEqual(["2026-11"]);
+  });
+});
+
+describe("buildInsights: savings rate", () => {
+  it("is (income − spending) ÷ income for each month", () => {
+    const result = buildInsights(
+      input({ income: [earned("2026-11", 40000)], spending: [spent("2026-11", 30000)] })
+    ).savingsRate;
+    if (result.status !== "ready") throw new Error(result.reason);
+    const november = result.points.find((p) => p.month === "2026-11");
+    expect(november?.rate).toBeCloseTo(0.25);
+  });
+
+  it("converts each month at its own rates before dividing", () => {
+    // 1000 NZD earned at 5 SEK each = 5000 SEK; 4000 SEK spent: 20% kept.
+    const result = buildInsights(
+      input({
+        monthRates: { "2026-11": RATES },
+        income: [earned("2026-11", 1000, "NZD")],
+        spending: [spent("2026-11", 4000)],
+      })
+    ).savingsRate;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points.at(-1)?.rate).toBeCloseTo(0.2);
+  });
+
+  it("skips months missing income or spending, rather than showing 0% or 100%", () => {
+    const result = buildInsights(
+      input({
+        income: [earned("2026-09", 40000), earned("2026-10", 40000)],
+        spending: [spent("2026-09", 20000), spent("2026-11", 5000)],
+      })
+    ).savingsRate;
+    if (result.status !== "ready") throw new Error(result.reason);
+    const rate = (month: string) => result.points.find((p) => p.month === month)?.rate;
+    expect(rate("2026-09")).toBeCloseTo(0.5);
+    expect(rate("2026-10")).toBeNull(); // no spending logged
+    expect(rate("2026-11")).toBeNull(); // no income logged
+  });
+
+  it("averages the rates over the month and the 11 before, skipped months left out", () => {
+    const result = buildInsights(
+      input({
+        income: [earned("2025-12", 100), earned("2026-10", 100), earned("2026-11", 100)],
+        spending: [spent("2025-12", 90), spent("2026-10", 50), spent("2026-11", 70)],
+      })
+    ).savingsRate;
+    if (result.status !== "ready") throw new Error(result.reason);
+    // November's window (Dec 2025 – Nov 2026): 10%, 50% and 30%.
+    expect(result.points.at(-1)?.average).toBeCloseTo(0.3);
+  });
+
+  it("reads months before the range for the average", () => {
+    const result = buildInsights(
+      input({
+        range: "ytd",
+        income: [earned("2025-12", 100), earned("2026-01", 100)],
+        spending: [spent("2025-12", 0), spent("2026-01", 50)],
+      })
+    ).savingsRate;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points[0]?.average).toBeCloseTo(0.75); // 100% in December, 50% in January
+  });
+
+  it("waits for a month with both income and spending", () => {
+    const result = buildInsights(input({ income: [earned("2026-11", 100)] })).savingsRate;
+    expect(result.status).toBe("waiting");
+  });
+});
+
+describe("buildInsights: runway", () => {
+  it("is usable assets ÷ average monthly spending", () => {
+    const result = buildInsights(
+      input({
+        assets: [held("2026-11", 120000)],
+        spending: [spent("2026-10", 18000), spent("2026-11", 22000)],
+      })
+    ).runway;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.monthlySpending).toBeCloseTo(20000);
+    expect(result.months).toBeCloseTo(6);
+  });
+
+  it("leaves out sources locked until retirement", () => {
+    const result = buildInsights(
+      input({
+        assets: [held("2026-11", 60000), held("2026-11", 500000, { locked: true })],
+        spending: [spent("2026-11", 10000)],
+      })
+    ).runway;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.usableAssets).toBeCloseTo(60000);
+    expect(result.months).toBeCloseTo(6);
+  });
+
+  it("uses the latest month with asset values, when the current one isn't logged yet", () => {
+    const result = buildInsights(
+      input({
+        assets: [held("2026-09", 30000), held("2026-10", 40000)],
+        spending: [spent("2026-10", 10000)],
+      })
+    ).runway;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.assetsMonth).toBe("2026-10");
+    expect(result.months).toBeCloseTo(4);
+  });
+
+  it("averages spending over the 12 months up to the last one logged", () => {
+    const spending = [spent("2025-10", 99999), spent("2025-11", 10000), spent("2026-10", 30000)];
+    const result = buildInsights(input({ assets: [held("2026-11", 40000)], spending })).runway;
+    if (result.status !== "ready") throw new Error(result.reason);
+    // October 2025 falls outside the 12 months ending October 2026.
+    expect(result.monthlySpending).toBeCloseTo(20000);
+  });
+
+  it("converts assets at their own month's rates", () => {
+    const result = buildInsights(
+      input({
+        monthRates: { "2026-11": RATES },
+        assets: [held("2026-11", 2000, { currency: "NZD" })],
+        spending: [spent("2026-11", 5000)],
+      })
+    ).runway;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.months).toBeCloseTo(2); // 2000 NZD = 10 000 SEK
+  });
+
+  it("waits for an asset value", () => {
+    expect(buildInsights(input({ spending: [spent("2026-11", 100)] })).runway.status).toBe(
+      "waiting"
+    );
+  });
+
+  it("waits for a month of spending", () => {
+    expect(buildInsights(input({ assets: [held("2026-11", 100)] })).runway.status).toBe("waiting");
+  });
+});
