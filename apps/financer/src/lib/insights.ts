@@ -61,11 +61,27 @@ export type Runway =
     }
   | Waiting;
 
+export interface NetWorthPoint {
+  month: string;
+  /** Every asset logged that month, locked ones included; null when none was logged. */
+  netWorth: number | null;
+  /**
+   * The change from the month before, split in two: what was saved (income − spending, each
+   * 0 when not logged) and everything else (markets, currency and anything unlogged). Null
+   * when this month or the one before has no net worth.
+   */
+  saved: number | null;
+  other: number | null;
+}
+
+export type NetWorth = { status: "ready"; points: NetWorthPoint[] } | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
   savingsRate: SavingsRate;
   runway: Runway;
+  netWorth: NetWorth;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -112,14 +128,14 @@ export function buildInsights(input: InsightsInput): Insights {
     );
   }
   const usableAssets = new Map<string, number>();
+  const allAssets = new Map<string, number>();
   const assetMonths = new Set<string>();
   for (const row of input.assets) {
     assetMonths.add(row.month);
+    const value = convert(row.value, row.currency, row.month);
+    allAssets.set(row.month, (allAssets.get(row.month) ?? 0) + value);
     if (row.locked) continue;
-    usableAssets.set(
-      row.month,
-      (usableAssets.get(row.month) ?? 0) + convert(row.value, row.currency, row.month)
-    );
+    usableAssets.set(row.month, (usableAssets.get(row.month) ?? 0) + value);
   }
 
   const allMonths = [...spending.keys(), ...income.keys(), ...assetMonths].sort();
@@ -129,7 +145,29 @@ export function buildInsights(input: InsightsInput): Insights {
     months,
     savingsRate: buildSavingsRate(months, spending, income),
     runway: buildRunway(months, spending, usableAssets, assetMonths),
+    netWorth: buildNetWorth(months, spending, income, allAssets),
   };
+}
+
+function buildNetWorth(
+  months: string[],
+  spending: Map<string, number>,
+  income: Map<string, number>,
+  allAssets: Map<string, number>
+): NetWorth {
+  const points = months.map((month) => {
+    const netWorth = allAssets.get(month) ?? null;
+    const before = allAssets.get(addMonths(month, -1));
+    if (netWorth === null || before === undefined) {
+      return { month, netWorth, saved: null, other: null };
+    }
+    const saved = (income.get(month) ?? 0) - (spending.get(month) ?? 0);
+    return { month, netWorth, saved, other: netWorth - before - saved };
+  });
+  if (points.every((point) => point.netWorth === null)) {
+    return { status: "waiting", reason: "Net worth needs an asset value logged." };
+  }
+  return { status: "ready", points };
 }
 
 function savingsRateOf(

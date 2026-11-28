@@ -1,5 +1,6 @@
 import type { Insights, Runway, Waiting } from "@/lib/insights";
 import type { ReactNode } from "react";
+import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
 
 function formatMoney(value: number, currency: string): string {
@@ -10,11 +11,22 @@ function formatMonth(month: string): string {
   return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A section of the tab. `split`: a wide chart beside a narrow card, stacked on phones. */
+function Section({
+  title,
+  split = false,
+  children,
+}: {
+  title: string;
+  split?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold text-(--text)">{title}</h2>
-      <div className="grid gap-4 md:grid-cols-[2fr_1fr]">{children}</div>
+      <div className={split ? "grid gap-4 md:grid-cols-[2fr_1fr]" : "flex flex-col gap-4"}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -68,7 +80,7 @@ export function InsightsView({
 }) {
   return (
     <div className="flex flex-col gap-10">
-      <Section title="Saving">
+      <Section title="Saving" split>
         <InsightCard title="Savings rate">
           {insights.savingsRate.status === "waiting" ? (
             <WaitingFor waiting={insights.savingsRate} />
@@ -77,6 +89,15 @@ export function InsightsView({
           )}
         </InsightCard>
         <RunwayCard runway={insights.runway} homeCurrency={homeCurrency} />
+      </Section>
+      <Section title="Wealth">
+        <InsightCard title="Net worth over time">
+          {insights.netWorth.status === "waiting" ? (
+            <WaitingFor waiting={insights.netWorth} />
+          ) : (
+            <NetWorthChart points={insights.netWorth.points} currency={homeCurrency} />
+          )}
+        </InsightCard>
       </Section>
     </div>
   );
