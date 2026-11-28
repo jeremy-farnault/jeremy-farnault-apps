@@ -141,6 +141,23 @@ export interface HeatmapRow {
 /** Categories by total spent over the range, biggest first. */
 export type Heatmap = { status: "ready"; rows: HeatmapRow[] } | Waiting;
 
+export interface YearOverYearPoint {
+  month: string;
+  /** Spending this month, and the same month a year earlier; null without spending logged. */
+  thisYear: number | null;
+  lastYear: number | null;
+}
+
+export type YearOverYear =
+  | {
+      status: "ready";
+      points: YearOverYearPoint[];
+      /** Totals over the months that have spending in both years, so they compare like for
+       * like; `months` is how many there are. */
+      totals: { thisYear: number; lastYear: number; months: number };
+    }
+  | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
@@ -150,6 +167,7 @@ export interface Insights {
   categoryTrends: CategoryTrends;
   fiProgress: FiProgress;
   heatmap: Heatmap;
+  yearOverYear: YearOverYear;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -218,12 +236,58 @@ export function buildInsights(input: InsightsInput): Insights {
     netWorth: buildNetWorth(months, spending, income, allAssets),
     fiProgress: buildFiProgress(months, spending, income, allAssets, input.fi ?? FI_DEFAULTS),
     heatmap: buildHeatmap(months, spending, byCategory),
+    yearOverYear: buildYearOverYear(months, spending),
     categoryTrends: buildCategoryTrends(
       months,
       spending,
       byCategory,
       input.drift ?? DRIFT_THRESHOLDS
     ),
+  };
+}
+
+function formatLongMonth(month: string): string {
+  const names = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ];
+  return `${names[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+}
+
+function buildYearOverYear(months: string[], spending: Map<string, number>): YearOverYear {
+  const points = months.map((month) => ({
+    month,
+    thisYear: spending.get(month) ?? null,
+    lastYear: spending.get(addMonths(month, -12)) ?? null,
+  }));
+  const compared = points.filter((p) => p.thisYear !== null && p.lastYear !== null);
+  if (compared.length === 0) {
+    const first = [...spending.keys()].sort()[0];
+    return {
+      status: "waiting",
+      reason: first
+        ? `Year over year needs 2 years of data: back from ${formatLongMonth(addMonths(first, 12))}.`
+        : "Year over year needs 2 years of data.",
+    };
+  }
+  return {
+    status: "ready",
+    points,
+    totals: {
+      thisYear: compared.reduce((sum, p) => sum + (p.thisYear as number), 0),
+      lastYear: compared.reduce((sum, p) => sum + (p.lastYear as number), 0),
+      months: compared.length,
+    },
   };
 }
 

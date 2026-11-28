@@ -525,3 +525,42 @@ describe("buildInsights: heatmap", () => {
     expect(buildInsights(input()).heatmap.status).toBe("waiting");
   });
 });
+
+describe("buildInsights: year over year", () => {
+  function yoyOf(spending: InsightsInput["spending"]) {
+    const result = buildInsights(input({ spending })).yearOverYear;
+    if (result.status !== "ready") throw new Error(result.reason);
+    return result;
+  }
+
+  it("puts each month beside the same month a year earlier", () => {
+    const yoy = yoyOf([spent("2025-11", 18000), spent("2026-11", 20000)]);
+    expect(yoy.points.at(-1)).toEqual({ month: "2026-11", thisYear: 20000, lastYear: 18000 });
+  });
+
+  it("totals only the months with spending in both years", () => {
+    const yoy = yoyOf([
+      spent("2025-10", 10000),
+      spent("2025-11", 18000),
+      spent("2026-11", 20000),
+      spent("2026-09", 5000), // no September 2025
+    ]);
+    expect(yoy.totals).toEqual({ thisYear: 20000, lastYear: 18000, months: 1 });
+    expect(yoy.points.find((p) => p.month === "2026-10")).toMatchObject({
+      thisYear: null,
+      lastYear: 10000,
+    });
+  });
+
+  it("says when it'll be ready, a year after the first month of spending", () => {
+    const result = buildInsights(input({ spending: [spent("2026-03", 100)] })).yearOverYear;
+    expect(result).toEqual({
+      status: "waiting",
+      reason: "Year over year needs 2 years of data: back from March 2027.",
+    });
+  });
+
+  it("waits without any spending", () => {
+    expect(buildInsights(input()).yearOverYear.status).toBe("waiting");
+  });
+});
