@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-net-worth",
+    date: "2026-11-28",
+    kind: "new",
+    title: "See what grew your net worth",
+    description:
+      "Insights now charts your net worth over time, and splits each month's change into what you saved and what markets and exchange rates did.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-insights-savings-runway",
     date: "2026-11-28",
     kind: "new",

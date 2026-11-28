@@ -198,3 +198,88 @@ describe("buildInsights: runway", () => {
     expect(buildInsights(input({ assets: [held("2026-11", 100)] })).runway.status).toBe("waiting");
   });
 });
+
+describe("buildInsights: net worth", () => {
+  it("is every asset logged that month, locked ones included", () => {
+    const result = buildInsights(
+      input({ assets: [held("2026-11", 100000), held("2026-11", 400000, { locked: true })] })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points.at(-1)?.netWorth).toBeCloseTo(500000);
+  });
+
+  it("splits each month's change into what was saved and everything else, adding up", () => {
+    const result = buildInsights(
+      input({
+        assets: [held("2026-10", 100000), held("2026-11", 112000)],
+        income: [earned("2026-11", 40000)],
+        spending: [spent("2026-11", 30000)],
+      })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    const november = result.points.at(-1);
+    expect(november?.saved).toBeCloseTo(10000);
+    expect(november?.other).toBeCloseTo(2000);
+    expect((november?.saved ?? 0) + (november?.other ?? 0)).toBeCloseTo(12000);
+  });
+
+  it("puts a fall in markets or currency in the second part, even after saving", () => {
+    const result = buildInsights(
+      input({
+        assets: [held("2026-10", 100000), held("2026-11", 95000)],
+        income: [earned("2026-11", 20000)],
+        spending: [spent("2026-11", 10000)],
+      })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points.at(-1)?.other).toBeCloseTo(-15000);
+  });
+
+  it("counts unlogged income or spending as 0 in what was saved", () => {
+    const result = buildInsights(
+      input({
+        assets: [held("2026-10", 100000), held("2026-11", 101000)],
+        spending: [spent("2026-11", 4000)],
+      })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points.at(-1)?.saved).toBeCloseTo(-4000);
+    expect(result.points.at(-1)?.other).toBeCloseTo(5000);
+  });
+
+  it("reads the month before the range for the first month's split", () => {
+    const result = buildInsights(
+      input({ range: "ytd", assets: [held("2025-12", 100000), held("2026-01", 103000)] })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points[0]?.other).toBeCloseTo(3000);
+  });
+
+  it("has no split when the month before has no net worth", () => {
+    const result = buildInsights(input({ assets: [held("2026-11", 100000)] })).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points.at(-1)?.netWorth).toBeCloseTo(100000);
+    expect(result.points.at(-1)?.saved).toBeNull();
+  });
+
+  it("converts each month at its own rates", () => {
+    const result = buildInsights(
+      input({
+        monthRates: { "2026-10": RATES, "2026-11": { USD: 1, SEK: 10, NZD: 2.5 } },
+        assets: [
+          held("2026-10", 1000, { currency: "NZD" }),
+          held("2026-11", 1000, { currency: "NZD" }),
+        ],
+      })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    // 5000 SEK, then 4000 SEK: the NZD fell, nothing was saved.
+    expect(result.points.at(-1)?.other).toBeCloseTo(-1000);
+  });
+
+  it("waits for an asset value", () => {
+    expect(buildInsights(input({ spending: [spent("2026-11", 100)] })).netWorth.status).toBe(
+      "waiting"
+    );
+  });
+});
