@@ -15,7 +15,14 @@ export interface InsightsInput {
   /** Spending entries, each in its own currency. */
   spending: { month: string; category: string; value: string | number; currency: string }[];
   /** Income entries, in their source's currency. */
-  income: { month: string; sourceId: string; value: string | number; currency: string }[];
+  income: {
+    month: string;
+    sourceId: string;
+    /** The source's name, for the money flow. */
+    name: string;
+    value: string | number;
+    currency: string;
+  }[];
   /** Asset values, in their source's currency, with the source's locked flag. */
   assets: {
     month: string;
@@ -178,6 +185,25 @@ export type CurrencyExposure =
     }
   | Waiting;
 
+/**
+ * Where the range's money went, as a three-column flow: income sources (and, when spending
+ * beat income, "From savings") into one pool, and the pool out to spending categories (and
+ * "Saved" when income beat spending). In and out always balance.
+ */
+export type MoneyFlow =
+  | {
+      status: "ready";
+      sources: { name: string; amount: number }[];
+      /** What spending took beyond income, drawn from savings; 0 when income covered it. */
+      fromSavings: number;
+      categories: { name: string; amount: number }[];
+      /** Income left after spending; 0 when spending beat income. */
+      saved: number;
+      /** Total in = total out. */
+      total: number;
+    }
+  | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
@@ -189,6 +215,7 @@ export interface Insights {
   heatmap: Heatmap;
   yearOverYear: YearOverYear;
   currencyExposure: CurrencyExposure;
+  moneyFlow: MoneyFlow;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -261,6 +288,7 @@ export function buildInsights(input: InsightsInput): Insights {
     heatmap: buildHeatmap(months, spending, byCategory),
     yearOverYear: buildYearOverYear(months, spending),
     currencyExposure: buildCurrencyExposure(months, assetRows, convert),
+    moneyFlow: buildMoneyFlow(months, input, convert),
     categoryTrends: buildCategoryTrends(
       months,
       spending,
@@ -286,6 +314,42 @@ function formatLongMonth(month: string): string {
     "December",
   ];
   return `${names[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+}
+
+function buildMoneyFlow(
+  months: string[],
+  input: InsightsInput,
+  convert: (value: string | number, currency: string, month: string) => number
+): MoneyFlow {
+  const inRange = new Set(months);
+  const sum = (
+    rows: { key: string; month: string; value: string | number; currency: string }[]
+  ) => {
+    const totals = new Map<string, number>();
+    for (const row of rows) {
+      if (!inRange.has(row.month)) continue;
+      totals.set(row.key, (totals.get(row.key) ?? 0) + convert(row.value, row.currency, row.month));
+    }
+    return [...totals.entries()]
+      .map(([name, amount]) => ({ name, amount }))
+      .filter((entry) => entry.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+  };
+  const sources = sum(input.income.map((row) => ({ ...row, key: row.name })));
+  const categories = sum(input.spending.map((row) => ({ ...row, key: row.category })));
+  if (sources.length === 0 && categories.length === 0) {
+    return { status: "waiting", reason: "The money flow needs income or spending logged." };
+  }
+  const earned = sources.reduce((total, s) => total + s.amount, 0);
+  const spent = categories.reduce((total, c) => total + c.amount, 0);
+  return {
+    status: "ready",
+    sources,
+    fromSavings: Math.max(spent - earned, 0),
+    categories,
+    saved: Math.max(earned - spent, 0),
+    total: Math.max(earned, spent),
+  };
 }
 
 function buildCurrencyExposure(
