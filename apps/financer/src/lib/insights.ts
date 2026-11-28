@@ -126,6 +126,21 @@ export type FiProgress =
     }
   | Waiting;
 
+export interface HeatmapRow {
+  category: string;
+  cells: {
+    month: string;
+    /** As in category trends: 0 when the month has spending but none here, null without any. */
+    amount: number | null;
+    /** 0–1 within this category's own range over the months shown, so small categories show
+     * their patterns too; null without an amount. */
+    intensity: number | null;
+  }[];
+}
+
+/** Categories by total spent over the range, biggest first. */
+export type Heatmap = { status: "ready"; rows: HeatmapRow[] } | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
@@ -134,6 +149,7 @@ export interface Insights {
   netWorth: NetWorth;
   categoryTrends: CategoryTrends;
   fiProgress: FiProgress;
+  heatmap: Heatmap;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -201,6 +217,7 @@ export function buildInsights(input: InsightsInput): Insights {
     runway: buildRunway(months, spending, usableAssets, assetMonths),
     netWorth: buildNetWorth(months, spending, income, allAssets),
     fiProgress: buildFiProgress(months, spending, income, allAssets, input.fi ?? FI_DEFAULTS),
+    heatmap: buildHeatmap(months, spending, byCategory),
     categoryTrends: buildCategoryTrends(
       months,
       spending,
@@ -208,6 +225,36 @@ export function buildInsights(input: InsightsInput): Insights {
       input.drift ?? DRIFT_THRESHOLDS
     ),
   };
+}
+
+function buildHeatmap(
+  months: string[],
+  spending: Map<string, number>,
+  byCategory: Map<string, Map<string, number>>
+): Heatmap {
+  if (!months.some((month) => spending.has(month))) {
+    return { status: "waiting", reason: "The heatmap needs spending logged." };
+  }
+  const rows = [...byCategory.entries()]
+    .map(([name, category]) => {
+      const amounts = months.map((month) =>
+        spending.has(month) ? (category.get(month) ?? 0) : null
+      );
+      const present = amounts.filter((v): v is number => v !== null);
+      const min = Math.min(...present);
+      const max = Math.max(...present);
+      const cells = months.map((month, i) => {
+        const amount = amounts[i] ?? null;
+        const intensity =
+          amount === null ? null : max === min ? (max > 0 ? 1 : 0) : (amount - min) / (max - min);
+        return { month, amount, intensity };
+      });
+      return { category: name, cells, total: present.reduce((sum, v) => sum + v, 0) };
+    })
+    .filter((row) => row.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .map(({ total: _, ...row }) => row);
+  return { status: "ready", rows };
 }
 
 function buildCategoryTrends(

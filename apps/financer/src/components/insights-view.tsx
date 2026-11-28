@@ -4,6 +4,7 @@ import { CategoryTrendsChart } from "./category-trends-chart";
 import { FiProgressCard } from "./fi-progress-card";
 import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
+import { SpendingHeatmap } from "./spending-heatmap";
 
 function formatMoney(value: number, currency: string): string {
   return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
@@ -119,6 +120,17 @@ export function InsightsView({
           ) : (
             <CategoryTrendsChart
               categories={insights.categoryTrends.categories}
+              colors={categoryColors}
+              currency={homeCurrency}
+            />
+          )}
+        </InsightCard>
+        <InsightCard title="Heatmap">
+          {insights.heatmap.status === "waiting" ? (
+            <WaitingFor waiting={insights.heatmap} />
+          ) : (
+            <SpendingHeatmap
+              rows={insights.heatmap.rows}
               colors={categoryColors}
               currency={homeCurrency}
             />

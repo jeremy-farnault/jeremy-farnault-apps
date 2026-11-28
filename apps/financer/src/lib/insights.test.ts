@@ -467,3 +467,61 @@ describe("buildInsights: FI progress", () => {
     );
   });
 });
+
+describe("buildInsights: heatmap", () => {
+  const restaurant = (month: string, value: number) => ({
+    ...spent(month, value),
+    category: "Restaurant",
+  });
+
+  function heatmapOf(spending: InsightsInput["spending"]) {
+    const result = buildInsights(input({ spending })).heatmap;
+    if (result.status !== "ready") throw new Error(result.reason);
+    return result.rows;
+  }
+
+  it("scales each category to its own range over the months shown", () => {
+    const rows = heatmapOf([
+      spent("2026-09", 3000),
+      spent("2026-10", 4000),
+      spent("2026-11", 5000),
+      restaurant("2026-09", 100),
+      restaurant("2026-10", 300),
+      restaurant("2026-11", 200),
+    ]);
+    const intensities = (category: string) =>
+      rows
+        .find((r) => r.category === category)
+        ?.cells.filter((c) => c.month >= "2026-09")
+        .map((c) => c.intensity);
+    expect(intensities("Groceries")).toEqual([0, 0.5, 1]);
+    expect(intensities("Restaurant")).toEqual([0, 1, 0.5]);
+  });
+
+  it("orders categories by total spent, biggest first", () => {
+    const rows = heatmapOf([restaurant("2026-11", 100), spent("2026-11", 3000)]);
+    expect(rows.map((r) => r.category)).toEqual(["Groceries", "Restaurant"]);
+  });
+
+  it("counts 0 in a month with spending but none in the category, and nothing without any", () => {
+    const rows = heatmapOf([spent("2026-10", 3000), restaurant("2026-11", 100)]);
+    const groceries = rows.find((r) => r.category === "Groceries");
+    expect(groceries?.cells.find((c) => c.month === "2026-11")).toMatchObject({
+      amount: 0,
+      intensity: 0,
+    });
+    expect(groceries?.cells.find((c) => c.month === "2026-09")).toMatchObject({
+      amount: null,
+      intensity: null,
+    });
+  });
+
+  it("shows a category spent only once at full intensity", () => {
+    const rows = heatmapOf([spent("2026-11", 3000)]);
+    expect(rows[0]?.cells.at(-1)?.intensity).toBe(1);
+  });
+
+  it("waits for spending in the range", () => {
+    expect(buildInsights(input()).heatmap.status).toBe("waiting");
+  });
+});
