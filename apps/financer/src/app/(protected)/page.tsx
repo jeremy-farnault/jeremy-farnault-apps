@@ -154,6 +154,19 @@ function sourceCombinePreview(
   });
 }
 
+// Each category's colour: its own, else the built-in one for its name, else one by position.
+function colorsForCategories(categories: SpendingCategoryRow[]): Record<string, string> {
+  return {
+    ...CATEGORY_COLORS,
+    ...Object.fromEntries(
+      categories.map((c, i) => [
+        c.name,
+        c.color ?? SPENDING_CATEGORY_COLORS[i % SPENDING_CATEGORY_COLORS.length] ?? FALLBACK_COLOR,
+      ])
+    ),
+  };
+}
+
 // The rates the viewed month converts at: its month rates, or the live rates for the
 // current month.
 async function getRatesForMonth(month: string): Promise<Record<string, number>> {
@@ -250,32 +263,23 @@ export default async function FinancerPage({
         ])
       : [[], [], [], []];
 
-  const insightsInput =
-    view === "insights" ? await getInsightsInput(userId, range, getCurrentMonth()) : null;
+  const [insightsInput, insightsCategories] =
+    view === "insights"
+      ? await Promise.all([
+          getInsightsInput(userId, range, getCurrentMonth()),
+          getSpendingCategories(userId),
+        ])
+      : [null, []];
   const insights = insightsInput ? buildInsights(insightsInput) : null;
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
-  const categoryColors: Record<string, string> = {
-    ...CATEGORY_COLORS,
-    ...Object.fromEntries(
-      typedSpendingCategories.map((c, i) => [
-        c.name,
-        c.color ?? SPENDING_CATEGORY_COLORS[i % SPENDING_CATEGORY_COLORS.length] ?? FALLBACK_COLOR,
-      ])
-    ),
-  };
+  const categoryColors = colorsForCategories(typedSpendingCategories);
 
   // Overview detail sub-tabs: pivot the 12-month totals into one series per item.
   const overviewMonths = (monthlyTotals as MonthlyTotals[]).map((m) => m.month);
-  const overviewCategoryColors: Record<string, string> = {
-    ...CATEGORY_COLORS,
-    ...Object.fromEntries(
-      (overviewSpendingCategories as SpendingCategoryRow[]).map((c, i) => [
-        c.name,
-        c.color ?? SPENDING_CATEGORY_COLORS[i % SPENDING_CATEGORY_COLORS.length] ?? FALLBACK_COLOR,
-      ])
-    ),
-  };
+  const overviewCategoryColors = colorsForCategories(
+    overviewSpendingCategories as SpendingCategoryRow[]
+  );
 
   function buildDetailSeries(
     pick: (m: MonthlyTotals) => Record<string, number>,
@@ -409,7 +413,11 @@ export default async function FinancerPage({
         <DetailChart title="Assets by source" months={overviewMonths} series={assetDetailSeries} />
       )}
       {view === "insights" && insights && insightsInput && (
-        <InsightsView insights={insights} homeCurrency={insightsInput.homeCurrency} />
+        <InsightsView
+          insights={insights}
+          homeCurrency={insightsInput.homeCurrency}
+          categoryColors={colorsForCategories(insightsCategories)}
+        />
       )}
       {view === "overview" && sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />

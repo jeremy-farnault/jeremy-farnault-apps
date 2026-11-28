@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-category-trends",
+    date: "2026-11-28",
+    kind: "new",
+    title: "Spot where your spending drifts",
+    description:
+      "Insights compares each spending category with its own 12-month average and flags the months that ran well above it.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-insights-net-worth",
     date: "2026-11-28",
     kind: "new",
