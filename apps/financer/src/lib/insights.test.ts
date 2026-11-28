@@ -23,9 +23,10 @@ const spent = (month: string, value: number, currency = "SEK") => ({
   value: value.toFixed(2),
   currency,
 });
-const earned = (month: string, value: number, currency = "SEK") => ({
+const earned = (month: string, value: number, currency = "SEK", name = "Salary") => ({
   month,
-  sourceId: "salary",
+  sourceId: name.toLowerCase(),
+  name,
   value: value.toFixed(2),
   currency,
 });
@@ -619,5 +620,70 @@ describe("buildInsights: currency exposure", () => {
 
   it("waits for an asset value", () => {
     expect(buildInsights(input()).currencyExposure.status).toBe("waiting");
+  });
+});
+
+describe("buildInsights: money flow", () => {
+  function flowOf(overrides: Partial<InsightsInput>) {
+    const result = buildInsights(input(overrides)).moneyFlow;
+    if (result.status !== "ready") throw new Error(result.reason);
+    return result;
+  }
+
+  it("sums the range's income by source and spending by category, biggest first", () => {
+    const flow = flowOf({
+      income: [
+        earned("2026-10", 40000),
+        earned("2026-11", 40000),
+        earned("2026-11", 5000, "SEK", "Freelance"),
+      ],
+      spending: [spent("2026-11", 20000), { ...spent("2026-11", 30000), category: "Housing" }],
+    });
+    expect(flow.sources).toEqual([
+      { name: "Salary", amount: 80000 },
+      { name: "Freelance", amount: 5000 },
+    ]);
+    expect(flow.categories.map((c) => c.name)).toEqual(["Housing", "Groceries"]);
+  });
+
+  it("balances: income = spending + saved", () => {
+    const flow = flowOf({
+      income: [earned("2026-11", 40000)],
+      spending: [spent("2026-11", 30000)],
+    });
+    expect(flow.saved).toBeCloseTo(10000);
+    expect(flow.fromSavings).toBe(0);
+    expect(flow.total).toBeCloseTo(40000);
+  });
+
+  it("draws the gap from savings when spending beat income", () => {
+    const flow = flowOf({
+      income: [earned("2026-11", 20000)],
+      spending: [spent("2026-11", 26000)],
+    });
+    expect(flow.fromSavings).toBeCloseTo(6000);
+    expect(flow.saved).toBe(0);
+    expect(flow.total).toBeCloseTo(26000);
+  });
+
+  it("only counts the months in the range", () => {
+    const flow = flowOf({
+      range: "ytd",
+      income: [earned("2025-12", 99999), earned("2026-01", 40000)],
+      spending: [spent("2026-01", 10000)],
+    });
+    expect(flow.sources[0]?.amount).toBeCloseTo(40000);
+  });
+
+  it("converts each entry at its own month's rates", () => {
+    const flow = flowOf({
+      monthRates: { "2026-11": RATES },
+      income: [earned("2026-11", 1000, "NZD")],
+    });
+    expect(flow.sources[0]?.amount).toBeCloseTo(5000);
+  });
+
+  it("waits without income or spending in the range", () => {
+    expect(buildInsights(input()).moneyFlow.status).toBe("waiting");
   });
 });

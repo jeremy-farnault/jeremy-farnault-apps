@@ -263,13 +263,14 @@ export default async function FinancerPage({
         ])
       : [[], [], [], []];
 
-  const [insightsInput, insightsCategories] =
+  const [insightsInput, insightsCategories, insightsIncomeSources] =
     view === "insights"
       ? await Promise.all([
           getInsightsInput(userId, range, getCurrentMonth()),
           getSpendingCategories(userId),
+          getIncomeSources(userId),
         ])
-      : [null, []];
+      : [null, [], []];
   const insights = insightsInput ? buildInsights(insightsInput) : null;
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
@@ -417,6 +418,14 @@ export default async function FinancerPage({
           insights={insights}
           homeCurrency={insightsInput.homeCurrency}
           categoryColors={colorsForCategories(insightsCategories)}
+          incomeColors={Object.fromEntries(
+            insightsIncomeSources.map((source, i) => [
+              source.name,
+              source.color ??
+                INCOME_SOURCE_COLORS[i % INCOME_SOURCE_COLORS.length] ??
+                FALLBACK_COLOR,
+            ])
+          )}
         />
       )}
       {view === "overview" && sub === "income" && (

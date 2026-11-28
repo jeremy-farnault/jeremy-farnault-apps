@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CategoryTrendsChart } from "./category-trends-chart";
 import { CurrencyExposureChart } from "./currency-exposure-chart";
 import { FiProgressCard } from "./fi-progress-card";
+import { MoneyFlowChart } from "./money-flow-chart";
 import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
 import { SpendingHeatmap } from "./spending-heatmap";
@@ -80,10 +81,12 @@ export function InsightsView({
   insights,
   homeCurrency,
   categoryColors,
+  incomeColors,
 }: {
   insights: Insights;
   homeCurrency: string;
   categoryColors: Record<string, string>;
+  incomeColors: Record<string, string>;
 }) {
   return (
     <div className="flex flex-col gap-10">
@@ -126,6 +129,18 @@ export function InsightsView({
         </InsightCard>
       </Section>
       <Section title="Spending">
+        <InsightCard title="Money flow">
+          {insights.moneyFlow.status === "waiting" ? (
+            <WaitingFor waiting={insights.moneyFlow} />
+          ) : (
+            <MoneyFlowChart
+              flow={insights.moneyFlow}
+              currency={homeCurrency}
+              incomeColors={incomeColors}
+              categoryColors={categoryColors}
+            />
+          )}
+        </InsightCard>
         <InsightCard title="Category trends">
           {insights.categoryTrends.status === "waiting" ? (
             <WaitingFor waiting={insights.categoryTrends} />

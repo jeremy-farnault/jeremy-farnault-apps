@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-insights-money-flow",
+    date: "2026-11-28",
+    kind: "new",
+    title: "Where your money went",
+    description:
+      "A money-flow chart follows your income from each source into spending categories and savings, over any range.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-insights-currency-exposure",
     date: "2026-11-28",
     kind: "new",

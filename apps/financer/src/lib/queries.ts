@@ -477,6 +477,7 @@ export async function getInsightsInput(
       .select({
         month: financerIncomeEntries.month,
         sourceId: financerIncomeEntries.sourceId,
+        name: financerIncomeSources.name,
         value: financerIncomeEntries.value,
         currency: financerIncomeSources.currency,
       })
