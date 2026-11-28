@@ -1,6 +1,7 @@
 import type { Insights, Runway, Waiting } from "@/lib/insights";
 import type { ReactNode } from "react";
 import { CategoryTrendsChart } from "./category-trends-chart";
+import { CurrencyExposureChart } from "./currency-exposure-chart";
 import { FiProgressCard } from "./fi-progress-card";
 import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
@@ -111,6 +112,16 @@ export function InsightsView({
             <WaitingFor waiting={insights.netWorth} />
           ) : (
             <NetWorthChart points={insights.netWorth.points} currency={homeCurrency} />
+          )}
+        </InsightCard>
+        <InsightCard title="Currency exposure">
+          {insights.currencyExposure.status === "waiting" ? (
+            <WaitingFor waiting={insights.currencyExposure} />
+          ) : (
+            <CurrencyExposureChart
+              exposure={insights.currencyExposure}
+              homeCurrency={homeCurrency}
+            />
           )}
         </InsightCard>
       </Section>

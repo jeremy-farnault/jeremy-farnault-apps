@@ -564,3 +564,60 @@ describe("buildInsights: year over year", () => {
     expect(buildInsights(input()).yearOverYear.status).toBe("waiting");
   });
 });
+
+describe("buildInsights: currency exposure", () => {
+  function exposureOf(overrides: Partial<InsightsInput>) {
+    const result = buildInsights(input(overrides)).currencyExposure;
+    if (result.status !== "ready") throw new Error(result.reason);
+    return result;
+  }
+
+  it("groups assets by their currency, in the home currency", () => {
+    const exposure = exposureOf({
+      monthRates: { "2026-11": RATES },
+      assets: [held("2026-11", 100000), held("2026-11", 1000, { currency: "NZD" })],
+    });
+    expect(exposure.points.at(-1)?.byCurrency).toEqual({ SEK: 100000, NZD: 5000 });
+    expect(exposure.currencies).toEqual(["SEK", "NZD"]);
+  });
+
+  it("puts a rate change with unchanged values down to exchange rates only", () => {
+    // 1000 NZD both months: 5000 SEK in October, 4000 SEK in November.
+    const exposure = exposureOf({
+      monthRates: { "2026-10": RATES, "2026-11": { USD: 1, SEK: 10, NZD: 2.5 } },
+      assets: [
+        held("2026-10", 1000, { currency: "NZD" }),
+        held("2026-11", 1000, { currency: "NZD" }),
+      ],
+    });
+    expect(exposure.points.at(-1)?.fxEffect).toBeCloseTo(-1000);
+  });
+
+  it("leaves what changed in the asset's own currency out of the exchange-rate effect", () => {
+    const exposure = exposureOf({
+      monthRates: { "2026-10": RATES, "2026-11": RATES },
+      assets: [
+        held("2026-10", 1000, { currency: "NZD" }),
+        held("2026-11", 1500, { currency: "NZD" }),
+      ],
+    });
+    expect(exposure.points.at(-1)?.fxEffect).toBeCloseTo(0);
+  });
+
+  it("gives home-currency sources no exchange-rate effect", () => {
+    const exposure = exposureOf({
+      monthRates: { "2026-10": RATES, "2026-11": { USD: 1, SEK: 12, NZD: 2 } },
+      assets: [held("2026-10", 50000), held("2026-11", 50000)],
+    });
+    expect(exposure.points.at(-1)?.fxEffect).toBeCloseTo(0);
+  });
+
+  it("has no effect without last month's assets", () => {
+    const exposure = exposureOf({ assets: [held("2026-11", 1000)] });
+    expect(exposure.points.at(-1)?.fxEffect).toBeNull();
+  });
+
+  it("waits for an asset value", () => {
+    expect(buildInsights(input()).currencyExposure.status).toBe("waiting");
+  });
+});

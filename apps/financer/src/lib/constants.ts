@@ -90,3 +90,13 @@ export const DRIFT_THRESHOLDS = { percent: 0.25, minimum: 500, minMonths: 3 } as
  * real (after inflation) yearly return. The projection stops after `maxYears`.
  */
 export const FI_DEFAULTS = { withdrawalRate: 0.04, realReturn: 0.05, maxYears: 50 } as const;
+
+/** Each currency's colour in Insights' currency exposure. */
+export const CURRENCY_COLORS: Record<(typeof CURRENCIES)[number], string> = {
+  SEK: "var(--blue-400)",
+  NZD: "var(--teal-400)",
+  EUR: "var(--yellow-400)",
+  USD: "var(--green-400)",
+  GBP: "var(--magenta-400)",
+  JPY: "var(--purple-400)",
+};

@@ -158,6 +158,26 @@ export type YearOverYear =
     }
   | Waiting;
 
+export interface CurrencyExposurePoint {
+  month: string;
+  /** Assets by their source's currency, in the home currency; null without assets logged. */
+  byCurrency: Record<string, number> | null;
+  /**
+   * How much exchange rates moved net worth this month: last month's values in their own
+   * currencies, at this month's rates minus at last month's. Null without last month's assets.
+   */
+  fxEffect: number | null;
+}
+
+export type CurrencyExposure =
+  | {
+      status: "ready";
+      points: CurrencyExposurePoint[];
+      /** The currencies held in the range, biggest in its latest month first. */
+      currencies: string[];
+    }
+  | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
@@ -168,6 +188,7 @@ export interface Insights {
   fiProgress: FiProgress;
   heatmap: Heatmap;
   yearOverYear: YearOverYear;
+  currencyExposure: CurrencyExposure;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -218,8 +239,10 @@ export function buildInsights(input: InsightsInput): Insights {
   const usableAssets = new Map<string, number>();
   const allAssets = new Map<string, number>();
   const assetMonths = new Set<string>();
+  const assetRows = new Map<string, InsightsInput["assets"]>();
   for (const row of input.assets) {
     assetMonths.add(row.month);
+    assetRows.set(row.month, [...(assetRows.get(row.month) ?? []), row]);
     const value = convert(row.value, row.currency, row.month);
     allAssets.set(row.month, (allAssets.get(row.month) ?? 0) + value);
     if (row.locked) continue;
@@ -237,6 +260,7 @@ export function buildInsights(input: InsightsInput): Insights {
     fiProgress: buildFiProgress(months, spending, income, allAssets, input.fi ?? FI_DEFAULTS),
     heatmap: buildHeatmap(months, spending, byCategory),
     yearOverYear: buildYearOverYear(months, spending),
+    currencyExposure: buildCurrencyExposure(months, assetRows, convert),
     categoryTrends: buildCategoryTrends(
       months,
       spending,
@@ -262,6 +286,41 @@ function formatLongMonth(month: string): string {
     "December",
   ];
   return `${names[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+}
+
+function buildCurrencyExposure(
+  months: string[],
+  assetRows: Map<string, InsightsInput["assets"]>,
+  convert: (value: string | number, currency: string, month: string) => number
+): CurrencyExposure {
+  const points = months.map((month) => {
+    const rows = assetRows.get(month);
+    const byCurrency = rows
+      ? rows.reduce<Record<string, number>>((acc, row) => {
+          acc[row.currency] = (acc[row.currency] ?? 0) + convert(row.value, row.currency, month);
+          return acc;
+        }, {})
+      : null;
+    const before = assetRows.get(addMonths(month, -1));
+    const fxEffect = before
+      ? before.reduce(
+          (sum, row) =>
+            sum +
+            convert(row.value, row.currency, month) -
+            convert(row.value, row.currency, row.month),
+          0
+        )
+      : null;
+    return { month, byCurrency, fxEffect };
+  });
+
+  const latest = [...points].reverse().find((p) => p.byCurrency !== null)?.byCurrency;
+  if (!latest) {
+    return { status: "waiting", reason: "Currency exposure needs an asset value logged." };
+  }
+  const held = new Set(points.flatMap((p) => Object.keys(p.byCurrency ?? {})));
+  const currencies = [...held].sort((a, b) => (latest[b] ?? 0) - (latest[a] ?? 0));
+  return { status: "ready", points, currencies };
 }
 
 function buildYearOverYear(months: string[], spending: Map<string, number>): YearOverYear {
