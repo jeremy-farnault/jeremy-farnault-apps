@@ -105,23 +105,29 @@ export function FuryoBadge({
       </button>
 
       {open && (
+        // In the game's colours (its panel and text), so the band with the name and the close
+        // button reads as part of the game, which fills the rest. On a phone the dialog covers
+        // the whole screen, below the browser's toolbar too, so nothing of the app shows; its
+        // content stays within the dynamic viewport.
         <dialog
           open
           aria-label={name}
-          className="fixed inset-0 z-[4600] m-0 flex h-dvh max-h-none w-full max-w-none flex-col overflow-hidden border-0 p-0 text-(--text) bg-(--surface-raised) md:inset-auto md:right-4 md:bottom-20 md:h-[680px] md:max-h-[calc(100dvh-6rem)] md:w-[360px] md:rounded-2xl md:border md:border-(--border) md:shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]"
+          className="fixed inset-0 z-[4600] m-0 h-auto max-h-none w-full max-w-none overflow-hidden border-0 bg-[#1c1a24] p-0 text-[#f2e8d5] md:inset-auto md:right-4 md:bottom-20 md:h-[680px] md:max-h-[calc(100dvh-6rem)] md:w-[360px] md:rounded-2xl md:border md:border-[#3d3747] md:shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]"
         >
-          <div className="flex h-10 shrink-0 items-center justify-between px-3 text-sm font-semibold text-(--text)">
-            <span>{name}</span>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close"
-              className="rounded-lg p-1 text-(--text-secondary) hover:bg-(--surface-sunken)"
-            >
-              <XIcon size={18} />
-            </button>
+          <div className="flex h-dvh flex-col md:h-full">
+            <div className="flex h-10 shrink-0 items-center justify-between px-3 text-sm font-semibold">
+              <span>{name}</span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="rounded-lg p-1 text-[#8c8296] hover:bg-white/10 hover:text-[#f2e8d5]"
+              >
+                <XIcon size={18} />
+              </button>
+            </div>
+            <iframe src={src} title={name} className="block w-full flex-1 border-0" />
           </div>
-          <iframe src={src} title={name} className="block w-full flex-1 border-0" />
         </dialog>
       )}
     </>
