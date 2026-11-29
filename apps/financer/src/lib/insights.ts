@@ -39,6 +39,9 @@ export interface InsightsInput {
   currentMonth: string;
   /** When a category counts as drifting. Defaults to `DRIFT_THRESHOLDS`. */
   drift?: { percent: number; minimum: number; minMonths: number };
+  /** The home currency's price index by month (any base); missing months carry the latest
+   * value before them. Without it, the inflation chart waits. */
+  cpi?: Record<string, number>;
   /** The FI assumptions, as fractions. Default to `FI_DEFAULTS`. */
   fi?: { withdrawalRate: number; realReturn: number };
 }
@@ -204,6 +207,27 @@ export type MoneyFlow =
     }
   | Waiting;
 
+export interface InflationPoint {
+  month: string;
+  netWorth: number | null;
+  /** In the money of the range's latest month with a price index; null before the index
+   * starts. */
+  realNetWorth: number | null;
+  spending: number | null;
+  realSpending: number | null;
+}
+
+export type Inflation =
+  | {
+      status: "ready";
+      points: InflationPoint[];
+      /** The month whose money the real values are in. */
+      baseMonth: string;
+      /** How much prices rose from the range's first month with an index to its base month. */
+      priceChange: number;
+    }
+  | Waiting;
+
 export interface Insights {
   /** The months the range covers, oldest first. */
   months: string[];
@@ -216,6 +240,7 @@ export interface Insights {
   yearOverYear: YearOverYear;
   currencyExposure: CurrencyExposure;
   moneyFlow: MoneyFlow;
+  inflation: Inflation;
 }
 
 /** `YYYY-MM` shifted by `delta` months. */
@@ -289,6 +314,7 @@ export function buildInsights(input: InsightsInput): Insights {
     yearOverYear: buildYearOverYear(months, spending),
     currencyExposure: buildCurrencyExposure(months, assetRows, convert),
     moneyFlow: buildMoneyFlow(months, input, convert),
+    inflation: buildInflation(months, spending, allAssets, input.cpi ?? {}, input.homeCurrency),
     categoryTrends: buildCategoryTrends(
       months,
       spending,
@@ -314,6 +340,50 @@ function formatLongMonth(month: string): string {
     "December",
   ];
   return `${names[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+}
+
+function buildInflation(
+  months: string[],
+  spending: Map<string, number>,
+  allAssets: Map<string, number>,
+  cpi: Record<string, number>,
+  homeCurrency: string
+): Inflation {
+  // A month without a value (a quarter's gap, or one not published yet) carries the latest
+  // value before it.
+  const indexMonths = Object.keys(cpi).sort();
+  const cpiAt = (month: string) => {
+    const latest = indexMonths.filter((m) => m <= month).pop();
+    return latest === undefined ? undefined : cpi[latest];
+  };
+
+  const baseMonth = [...months].reverse().find((m) => cpiAt(m) !== undefined);
+  if (!baseMonth) {
+    return {
+      status: "waiting",
+      reason: `Inflation-adjusted values need a price index for ${homeCurrency}.`,
+    };
+  }
+  const base = cpiAt(baseMonth) as number;
+  const real = (value: number | undefined, month: string) => {
+    const index = cpiAt(month);
+    return value === undefined || index === undefined ? null : value * (base / index);
+  };
+
+  const points = months.map((month) => ({
+    month,
+    netWorth: allAssets.get(month) ?? null,
+    realNetWorth: real(allAssets.get(month), month),
+    spending: spending.get(month) ?? null,
+    realSpending: real(spending.get(month), month),
+  }));
+  const firstIndexed = months.find((m) => cpiAt(m) !== undefined) as string;
+  return {
+    status: "ready",
+    points,
+    baseMonth,
+    priceChange: base / (cpiAt(firstIndexed) as number) - 1,
+  };
 }
 
 function buildMoneyFlow(

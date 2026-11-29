@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CategoryTrendsChart } from "./category-trends-chart";
 import { CurrencyExposureChart } from "./currency-exposure-chart";
 import { FiProgressCard } from "./fi-progress-card";
+import { InflationChart } from "./inflation-chart";
 import { MoneyFlowChart } from "./money-flow-chart";
 import { NetWorthChart } from "./net-worth-chart";
 import { SavingsRateChart } from "./savings-rate-chart";
@@ -125,6 +126,13 @@ export function InsightsView({
               exposure={insights.currencyExposure}
               homeCurrency={homeCurrency}
             />
+          )}
+        </InsightCard>
+        <InsightCard title="Inflation-adjusted">
+          {insights.inflation.status === "waiting" ? (
+            <WaitingFor waiting={insights.inflation} />
+          ) : (
+            <InflationChart inflation={insights.inflation} currency={homeCurrency} />
           )}
         </InsightCard>
       </Section>

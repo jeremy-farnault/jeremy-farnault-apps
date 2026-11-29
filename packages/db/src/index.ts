@@ -6,3 +6,4 @@ export { resolveMonthRates } from "./month-rates";
 export type { MonthRateRow, Rates } from "./month-rates";
 export type { SupportedCurrency } from "./exchange-rates";
 export * from "./schema/index";
+export { getMonthCpi, refreshCpiIfStale } from "./cpi-store";

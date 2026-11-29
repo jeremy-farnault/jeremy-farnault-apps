@@ -687,3 +687,64 @@ describe("buildInsights: money flow", () => {
     expect(buildInsights(input()).moneyFlow.status).toBe("waiting");
   });
 });
+
+describe("buildInsights: inflation-adjusted", () => {
+  function inflationOf(overrides: Partial<InsightsInput>) {
+    const result = buildInsights(input(overrides)).inflation;
+    if (result.status !== "ready") throw new Error(result.reason);
+    return result;
+  }
+
+  it("puts every month in the money of the range's latest month with an index", () => {
+    const inflation = inflationOf({
+      cpi: { "2026-10": 100, "2026-11": 110 },
+      assets: [held("2026-10", 1000), held("2026-11", 1100)],
+      spending: [spent("2026-10", 500)],
+    });
+    expect(inflation.baseMonth).toBe("2026-11");
+    const october = inflation.points.find((p) => p.month === "2026-10");
+    expect(october?.realNetWorth).toBeCloseTo(1100);
+    expect(october?.realSpending).toBeCloseTo(550);
+    expect(inflation.points.at(-1)?.realNetWorth).toBeCloseTo(1100); // no real growth
+  });
+
+  it("carries the latest index forward over months not published yet", () => {
+    const inflation = inflationOf({
+      cpi: { "2026-09": 100, "2026-10": 105 },
+      assets: [held("2026-09", 1000), held("2026-11", 2000)],
+    });
+    expect(inflation.baseMonth).toBe("2026-11");
+    expect(inflation.points.at(-1)?.realNetWorth).toBeCloseTo(2000);
+    expect(inflation.points.find((p) => p.month === "2026-09")?.realNetWorth).toBeCloseTo(1050);
+  });
+
+  it("carries a quarter's value across the months between releases", () => {
+    const inflation = inflationOf({
+      cpi: { "2026-07": 100, "2026-10": 102 },
+      assets: [held("2026-08", 1000)],
+    });
+    // August uses July's value: 1000 × 102 / 100.
+    expect(inflation.points.find((p) => p.month === "2026-08")?.realNetWorth).toBeCloseTo(1020);
+  });
+
+  it("has no real value before the index starts", () => {
+    const inflation = inflationOf({
+      cpi: { "2026-11": 100 },
+      assets: [held("2026-10", 1000), held("2026-11", 1000)],
+    });
+    expect(inflation.points.find((p) => p.month === "2026-10")?.realNetWorth).toBeNull();
+  });
+
+  it("measures how much prices rose over the range", () => {
+    const inflation = inflationOf({ cpi: { "2025-12": 100, "2026-11": 103 } });
+    expect(inflation.priceChange).toBeCloseTo(0.03);
+  });
+
+  it("waits for a price index", () => {
+    const result = buildInsights(input({ assets: [held("2026-11", 1)] })).inflation;
+    expect(result).toEqual({
+      status: "waiting",
+      reason: "Inflation-adjusted values need a price index for SEK.",
+    });
+  });
+});
