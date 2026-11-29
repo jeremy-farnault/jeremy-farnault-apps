@@ -3,6 +3,30 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-furyo-full-screen",
+    date: "2026-11-29",
+    kind: "improved",
+    title: "Furyodachi fills its window",
+    description:
+      "Opened from the corner, the game now takes the whole window, in its own colours, with no blank bands around it. On a phone it covers the screen.",
+    apps: [
+      "aider",
+      "classer",
+      "doser",
+      "exposer",
+      "financer",
+      "gainer",
+      "indexer",
+      "journaler",
+      "noter",
+      "organiser",
+      "placer",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "all-footer",
     date: "2026-11-26",
     kind: "new",
