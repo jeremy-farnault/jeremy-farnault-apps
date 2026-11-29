@@ -17,7 +17,6 @@ import { SpendingCategoriesList } from "@/components/spending-categories-list";
 import { SpendingChart } from "@/components/spending-chart";
 import { SpendingCta } from "@/components/spending-cta";
 import { SpendingList } from "@/components/spending-list";
-import { type FinancerView, ViewToggle } from "@/components/view-toggle";
 import { planSourceCombine, planSpendingCombine } from "@/lib/combine";
 import {
   ASSET_SOURCE_COLORS,
@@ -53,6 +52,7 @@ import {
 } from "@/lib/queries";
 import { auth } from "@jf/auth";
 import { getMonthExchangeRates } from "@jf/db";
+import { ViewToggle } from "@jf/ui";
 import { headers } from "next/headers";
 
 function convertSpendingRows(
@@ -192,6 +192,9 @@ function isValidMonth(s?: string): s is string {
   return !!s && /^\d{4}-\d{2}$/.test(s);
 }
 
+const FINANCER_VIEWS = ["spending", "assets", "income", "overview", "insights"] as const;
+type FinancerView = (typeof FINANCER_VIEWS)[number];
+
 export default async function FinancerPage({
   searchParams,
 }: {
@@ -203,13 +206,9 @@ export default async function FinancerPage({
     sub: subParam,
     range: rangeParam,
   } = await searchParams;
-  const view: FinancerView =
-    viewParam === "assets" ||
-    viewParam === "income" ||
-    viewParam === "overview" ||
-    viewParam === "insights"
-      ? viewParam
-      : "spending";
+  const view: FinancerView = FINANCER_VIEWS.includes(viewParam as FinancerView)
+    ? (viewParam as FinancerView)
+    : "spending";
   const range: InsightsRange = INSIGHTS_RANGES.includes(rangeParam as InsightsRange)
     ? (rangeParam as InsightsRange)
     : "12m";
@@ -317,7 +316,7 @@ export default async function FinancerPage({
   return (
     <main className="w-full px-4 pt-6 pb-24 flex flex-col gap-10 sm:gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <ViewToggle view={view} />
+        <ViewToggle views={FINANCER_VIEWS} view={view} />
         {view !== "overview" && view !== "insights" && (
           <div className="flex justify-center sm:justify-end">
             <MonthNav month={month} />

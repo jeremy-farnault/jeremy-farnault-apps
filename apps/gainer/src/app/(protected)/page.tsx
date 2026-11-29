@@ -1,6 +1,5 @@
 import { DataTab } from "@/components/data-tab";
 import { LogTab } from "@/components/log-tab";
-import { ViewToggle } from "@/components/view-toggle";
 import {
   getActiveSession,
   getExercises,
@@ -10,6 +9,7 @@ import {
   getSessionExercisesWithSets,
 } from "@/lib/queries";
 import { auth } from "@jf/auth";
+import { ViewToggle } from "@jf/ui";
 import { headers } from "next/headers";
 
 export default async function GainerPage({
@@ -47,7 +47,7 @@ export default async function GainerPage({
 
   return (
     <div className="w-full px-4 pt-6 pb-24 flex flex-col gap-6">
-      <ViewToggle view={view} />
+      <ViewToggle views={["log", "data"]} view={view} />
       {view === "log" && (
         <LogTab
           activeSession={activeSession}
