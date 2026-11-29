@@ -7,7 +7,9 @@ import {
   financerIncomeSources,
   financerSpendingCategories,
   financerUserSettings,
+  getMonthCpi,
   getMonthExchangeRates,
+  refreshCpiIfStale,
 } from "@jf/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { FI_DEFAULTS } from "./constants";
@@ -499,13 +501,14 @@ export async function getInsightsInput(
       .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
       .where(eq(financerAssetEntries.userId, userId)),
     getHomeCurrency(userId),
+    refreshCpiIfStale(),
   ]);
-  const fi = await getFiAssumptions(userId);
+  const [fi, cpi] = await Promise.all([getFiAssumptions(userId), getMonthCpi(homeCurrency)]);
 
   const months = [
     ...new Set([...spending, ...income, ...assets].map((row) => row.month).concat(currentMonth)),
   ];
   const monthRates = await getMonthExchangeRates(months);
 
-  return { spending, income, assets, monthRates, homeCurrency, range, currentMonth, fi };
+  return { spending, income, assets, monthRates, homeCurrency, range, currentMonth, fi, cpi };
 }

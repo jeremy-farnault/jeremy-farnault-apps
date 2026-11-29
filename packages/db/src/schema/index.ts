@@ -15,3 +15,4 @@ export * from "./scanner";
 export * from "./furyo";
 export * from "./settings";
 export * from "./exchange-rates";
+export * from "./cpi";

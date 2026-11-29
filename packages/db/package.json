@@ -18,7 +18,8 @@
     "lint:fix": "biome check --write .",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
-    "backfill:month-rates": "tsx scripts/backfill-month-rates.ts"
+    "backfill:month-rates": "tsx scripts/backfill-month-rates.ts",
+    "backfill:cpi": "tsx scripts/backfill-cpi.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
