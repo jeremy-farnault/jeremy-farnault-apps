@@ -7,6 +7,8 @@ import {
   computeTransitLegs,
   nearestStation,
 } from "@/lib/transit-sim";
+import { auth } from "@jf/auth";
+import { appAccess } from "@jf/auth/access";
 import { type NextRequest, NextResponse } from "next/server";
 
 type TransitLegPoint = { latitude: number; longitude: number; label: string };
@@ -135,6 +137,13 @@ function buildPlan(chain: RideChain, walkIn: TransitLeg, walkOut: TransitLeg): T
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse<ApiResponse>> {
+  // Every plan calls Mapbox Directions, which is billed: approved users only.
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) return NextResponse.json(null, { status: 401 });
+  if (appAccess(session, "tracer").status === "locked") {
+    return NextResponse.json(null, { status: 403 });
+  }
+
   const { searchParams } = request.nextUrl;
   const originStr = searchParams.get("origin");
   const destinationStr = searchParams.get("destination");

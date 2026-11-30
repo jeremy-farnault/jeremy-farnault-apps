@@ -1,17 +1,13 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { db, placerCategories, placerSpots } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { generatePresignedUploadUrl } from "./s3";
 
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Refuses signed-out users and users below Placer's gate (it stores photos).
+const getAuthUserId = () => requireAppAccess("placer");
 
 export async function createCategory(data: {
   name: string;
