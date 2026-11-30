@@ -19,6 +19,21 @@ import {
   StackIcon,
 } from "@phosphor-icons/react/dist/ssr";
 
+/**
+ * A user's access level, from most to least. Gated apps open only to their minimum role and
+ * above. The role itself lives on the user (see @jf/auth/access); it's declared here because
+ * the app registry, which @jf/auth already reads, is where apps name their gate.
+ */
+export const ROLES = ["admin", "approved", "basic"] as const;
+export type Role = (typeof ROLES)[number];
+
+/** An app that costs money per user opens only to `minRole` and above. */
+export interface AppGate {
+  minRole: Role;
+  /** Why the app is gated, shown on its lock page. One short sentence. */
+  reason: string;
+}
+
 export interface AppDefinition {
   id: string;
   name: string;
@@ -29,6 +44,7 @@ export interface AppDefinition {
    * list below before picking one for a new app.
    */
   accentColor?: string;
+  gate?: AppGate;
 }
 
 export const apps: AppDefinition[] = [
@@ -38,6 +54,7 @@ export const apps: AppDefinition[] = [
     icon: RobotIcon,
     href: process.env.NEXT_PUBLIC_AIDER_URL ?? "#",
     accentColor: "--green-600",
+    gate: { minRole: "approved", reason: "Aider runs on a small home server." },
   },
   {
     id: "classer",

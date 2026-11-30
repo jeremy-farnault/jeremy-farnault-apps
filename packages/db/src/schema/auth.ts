@@ -11,6 +11,11 @@ export const user = pgTable("user", {
   // Nullable until the user picks one; stored lowercase (see @jf/auth/handle) so the
   // unique constraint enforces case-insensitive uniqueness in practice.
   handle: text("handle").unique(),
+  // Access level: "admin", "approved" or "basic" (the list lives in @jf/ui's app registry).
+  // Gated apps open only to "approved" and above. Changed by hand in the database.
+  role: text("role").notNull().default("basic"),
+  // When the user pressed Request access on a gated app; null until they do.
+  accessRequestedAt: timestamp("accessRequestedAt"),
   createdAt: timestamp("createdAt").notNull(),
   updatedAt: timestamp("updatedAt").notNull(),
 });

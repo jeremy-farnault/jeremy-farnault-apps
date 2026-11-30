@@ -8,6 +8,14 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
+  user: {
+    // On the session so the access gate needs no extra query. `input: false`: a user can't set
+    // either at sign-up or through updateUser; the role changes in the database only.
+    additionalFields: {
+      role: { type: "string", required: true, defaultValue: "basic", input: false },
+      accessRequestedAt: { type: "date", required: false, input: false },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,

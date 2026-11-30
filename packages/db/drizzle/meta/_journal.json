@@ -302,6 +302,13 @@
       "when": 1795941289962,
       "tag": "0042_month_cpi",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796031539771,
+      "tag": "0043_user_role",
+      "breakpoints": true
     }
   ]
 }

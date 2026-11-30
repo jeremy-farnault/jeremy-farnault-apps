@@ -19,8 +19,10 @@ function makeRequest(body?: unknown, method = "POST"): NextRequest {
   });
 }
 
-function sessionWithUserId(userId: string) {
-  return { user: { id: userId } } as unknown as Awaited<ReturnType<typeof auth.api.getSession>>;
+function sessionWithUserId(userId: string, role = "approved") {
+  return { user: { id: userId, role } } as unknown as Awaited<
+    ReturnType<typeof auth.api.getSession>
+  >;
 }
 
 beforeEach(() => {
@@ -40,6 +42,14 @@ describe("GET /api/chat", () => {
     const res = await GET(makeRequest(undefined, "GET"));
     expect(res.status).toBe(401);
   });
+
+  it("returns 403 for a basic user, without contacting the Pi", async () => {
+    mockedGetSession.mockResolvedValue(sessionWithUserId("user-1", "basic"));
+    global.fetch = vi.fn();
+    const res = await GET(makeRequest(undefined, "GET"));
+    expect(res.status).toBe(403);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/chat", () => {
@@ -49,6 +59,16 @@ describe("POST /api/chat", () => {
       makeRequest({ model: "fast-model", messages: [{ role: "user", content: "hi" }] })
     );
     expect(res.status).toBe(401);
+  });
+
+  it("returns 403 for a basic user, without contacting the Pi", async () => {
+    mockedGetSession.mockResolvedValue(sessionWithUserId("user-1", "basic"));
+    global.fetch = vi.fn();
+    const res = await POST(
+      makeRequest({ model: "fast-model", messages: [{ role: "user", content: "hi" }] })
+    );
+    expect(res.status).toBe(403);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it("returns 400 for a malformed body", async () => {
