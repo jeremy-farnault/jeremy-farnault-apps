@@ -2,8 +2,7 @@
 
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireAppAccess } from "@jf/auth";
 
 // ─── S3 client ────────────────────────────────────────────────────────────────
 
@@ -19,11 +18,8 @@ const BUCKET = process.env.AWS_S3_BUCKET_NAME ?? "";
 
 // ─── Auth helper ──────────────────────────────────────────────────────────────
 
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Refuses signed-out users and users below Journaler's gate (it stores photos).
+const getAuthUserId = () => requireAppAccess("journaler");
 
 // ─── Upload ───────────────────────────────────────────────────────────────────
 

@@ -15,3 +15,14 @@ export async function getAppAccess(appId: string) {
 export async function getViewerRole(): Promise<Role> {
   return roleOf(await auth.api.getSession({ headers: await headers() }));
 }
+
+/**
+ * For a gated app's server actions: the signed-in user's id, or an error when they're signed
+ * out ("Unauthorized") or below the app's gate ("Forbidden").
+ */
+export async function requireAppAccess(appId: string): Promise<string> {
+  const { session, access } = await getAppAccess(appId);
+  if (!session) throw new Error("Unauthorized");
+  if (access.status === "locked") throw new Error("Forbidden");
+  return session.user.id;
+}

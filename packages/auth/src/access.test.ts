@@ -5,7 +5,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("./auth", () => ({ auth: { api: { getSession } } }));
 
 import { appAccess, hasRole, roleOf } from "./access";
-import { getAppAccess, getViewerRole } from "./get-app-access";
+import { getAppAccess, getViewerRole, requireAppAccess } from "./get-app-access";
 
 function session(role: string | null, accessRequestedAt: Date | null = null) {
   return { user: { role, accessRequestedAt } };
@@ -81,5 +81,19 @@ describe("getViewerRole", () => {
     expect(await getViewerRole()).toBe("approved");
     getSession.mockResolvedValue(null);
     expect(await getViewerRole()).toBe("basic");
+  });
+});
+
+describe("requireAppAccess", () => {
+  it("returns the user id when the app is open to them", async () => {
+    getSession.mockResolvedValue({ user: { id: "user-1", role: "approved" } });
+    expect(await requireAppAccess("aider")).toBe("user-1");
+  });
+
+  it("refuses a signed-out caller and a basic user", async () => {
+    getSession.mockResolvedValue(null);
+    await expect(requireAppAccess("aider")).rejects.toThrow("Unauthorized");
+    getSession.mockResolvedValue({ user: { id: "user-1", role: "basic" } });
+    await expect(requireAppAccess("aider")).rejects.toThrow("Forbidden");
   });
 });

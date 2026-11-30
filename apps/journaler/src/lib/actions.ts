@@ -1,8 +1,7 @@
 "use server";
 
 import type { CardEntry } from "@/components/entry-card";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireAppAccess } from "@jf/auth";
 import { deleteEntryById, getEntryById, insertEntry, updateEntryById } from "./entry-mutations";
 import {
   DEFAULT_FILTERS,
@@ -19,11 +18,8 @@ import {
 import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
 import { getPublicImageUrl } from "./s3-url";
 
-async function getUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Refuses signed-out users and users below Journaler's gate (it stores photos).
+const getUserId = () => requireAppAccess("journaler");
 
 function toCardEntry(e: JournalerEntry): CardEntry {
   return {

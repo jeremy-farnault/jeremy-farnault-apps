@@ -1,11 +1,10 @@
 "use server";
 
 import type { ClasserCardData } from "@/components/classer-card";
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { classerItems, db, withTransaction } from "@jf/db";
 import { and, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import {
   archiveClasserById,
   deleteClasserById,
@@ -28,11 +27,8 @@ export type ClasserResult = {
   imageUrl: string | null;
 };
 
-async function getUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Refuses signed-out users and users below Classer's gate (it stores photos).
+const getUserId = () => requireAppAccess("classer");
 
 export async function generatePresignedUploadUrlAction(
   filename: string

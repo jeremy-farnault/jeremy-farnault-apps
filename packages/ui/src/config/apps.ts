@@ -72,6 +72,7 @@ export const apps: AppDefinition[] = [
     icon: RankingIcon,
     href: process.env.NEXT_PUBLIC_CLASSER_URL ?? "#",
     accentColor: "--green-400",
+    gate: { minRole: "approved", reason: "Classer stores photos." },
   },
   {
     id: "doser",
@@ -107,6 +108,7 @@ export const apps: AppDefinition[] = [
     icon: StackIcon,
     href: process.env.NEXT_PUBLIC_JOURNALER_URL ?? "#",
     accentColor: "--teal-400",
+    gate: { minRole: "approved", reason: "Journaler stores photos." },
   },
   {
     id: "noter",
@@ -156,5 +158,6 @@ export const apps: AppDefinition[] = [
     icon: AtomIcon,
     href: process.env.NEXT_PUBLIC_UNIFIER_URL ?? "#",
     accentColor: "--teal-600",
+    gate: { minRole: "approved", reason: "Unifier stores photos." },
   },
 ];
