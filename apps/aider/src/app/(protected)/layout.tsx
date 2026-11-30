@@ -3,6 +3,7 @@ import { SidebarShell } from "@/components/sidebar-shell";
 import { UserMenuConnected } from "@/components/user-menu-connected";
 import { listConversations } from "@/lib/queries";
 import { getAppAccess } from "@jf/auth";
+import { requestAccess } from "@jf/auth/access-actions";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
 import { AppShell, LockedApp, ThemeSync, TooltipProvider } from "@jf/ui";
 import { RobotIcon } from "@phosphor-icons/react/dist/ssr";
@@ -32,7 +33,12 @@ export default async function ProtectedLayout({ children }: { children: React.Re
           ) : (
             <>
               <ThemeSync sync={syncThemeCookie} />
-              <LockedApp appName="Aider" reason={access.reason} requested={access.requested} />
+              <LockedApp
+                appName="Aider"
+                reason={access.reason}
+                requested={access.requested}
+                onRequestAccess={requestAccess.bind(null, "aider")}
+              />
             </>
           )}
         </AppShell>
