@@ -1,9 +1,17 @@
 import { headers } from "next/headers";
-import { appAccess } from "./access";
+import { type Role, appAccess, roleOf } from "./access";
 import { auth } from "./auth";
 
-/** Reads the current session and returns it with its access to an app. */
+/**
+ * Reads the current session and returns it with the viewer's role (for the app switcher's
+ * locks) and their access to an app (for the lock page). One session read for both.
+ */
 export async function getAppAccess(appId: string) {
   const session = await auth.api.getSession({ headers: await headers() });
-  return { session, access: appAccess(session, appId) };
+  return { session, role: roleOf(session), access: appAccess(session, appId) };
+}
+
+/** The current viewer's role, for free apps' switcher locks. Signed out counts as `basic`. */
+export async function getViewerRole(): Promise<Role> {
+  return roleOf(await auth.api.getSession({ headers: await headers() }));
 }

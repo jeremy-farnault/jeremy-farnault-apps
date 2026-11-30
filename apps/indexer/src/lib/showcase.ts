@@ -27,6 +27,7 @@ function toShowcaseApp(app: (typeof apps)[number]): ShowcaseApp {
     accentColor: app.accentColor ?? "--grey-400",
     description: descriptions[app.id] ?? "",
     screenshots: readScreenshots(app.id),
+    ...(app.gate && { gate: app.gate }),
   };
 }
 

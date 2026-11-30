@@ -1,4 +1,4 @@
 export { auth } from "./auth";
 export type { Session, User } from "./auth";
 export { sendEmail } from "./email";
-export { getAppAccess } from "./get-app-access";
+export { getAppAccess, getViewerRole } from "./get-app-access";

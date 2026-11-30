@@ -1,10 +1,11 @@
 "use client";
 
-import { SquaresFourIcon } from "@phosphor-icons/react";
+import { LockSimpleIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
-import { apps } from "../config/apps";
+import { apps, isLockedFor } from "../config/apps";
 import { cn } from "../lib/utils";
+import { useViewerRole } from "./viewer-role";
 
 interface AppSwitcherProps {
   currentAppId?: string;
@@ -13,6 +14,7 @@ interface AppSwitcherProps {
 
 export function AppSwitcher({ currentAppId, className }: AppSwitcherProps) {
   const [open, setOpen] = useState(false);
+  const role = useViewerRole();
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -43,21 +45,36 @@ export function AppSwitcher({ currentAppId, className }: AppSwitcherProps) {
           )}
         >
           <div className="grid grid-cols-3 gap-2">
-            {apps.map((app) => (
-              <a
-                key={app.id}
-                href={app.href}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-[14px] p-3 text-[10px] text-(--text)",
-                  "hover:bg-(--surface-150)",
-                  currentAppId === app.id && "bg-(--surface-150) font-semibold"
-                )}
-              >
-                <app.icon size={24} />
-                {app.name}
-              </a>
-            ))}
+            {apps.map((app) => {
+              // Locked apps stay links: their lock page says why and offers Request access.
+              const locked = role !== undefined && isLockedFor(app, role);
+              return (
+                <a
+                  key={app.id}
+                  href={app.href}
+                  onClick={() => setOpen(false)}
+                  {...(locked && { "aria-label": `${app.name} (needs approval)` })}
+                  className={cn(
+                    "relative flex flex-col items-center gap-1 rounded-[14px] p-3 text-[10px] text-(--text)",
+                    "hover:bg-(--surface-150)",
+                    currentAppId === app.id && "bg-(--surface-150) font-semibold",
+                    locked && "text-(--text-secondary)"
+                  )}
+                >
+                  <app.icon size={24} className={cn(locked && "opacity-50")} />
+                  {app.name}
+                  {locked && (
+                    <LockSimpleIcon
+                      size={12}
+                      weight="bold"
+                      aria-hidden
+                      data-testid="app-lock"
+                      className="absolute top-1.5 right-1.5"
+                    />
+                  )}
+                </a>
+              );
+            })}
           </div>
         </Popover.Content>
       </Popover.Portal>

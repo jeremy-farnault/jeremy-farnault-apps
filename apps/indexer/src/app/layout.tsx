@@ -4,6 +4,7 @@ import { ThemeScript, ThemeSync } from "@jf/ui";
 import "./globals.css";
 import { HeaderAuth } from "@/components/header-auth";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
+import { SessionRoleProvider } from "@/components/session-role-provider";
 import { AppShell } from "@jf/ui";
 import { InfinityIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata, Viewport } from "next";
@@ -110,17 +111,19 @@ export default function RootLayout({
       <body
         className={`${bricolage.variable} ${geistMono.variable} font-sans antialiased bg-(--surface-200) flex flex-col items-center justify-start`}
       >
-        <AppShell
-          appIcon={<InfinityIcon className="text-(--text)" size={26} weight="bold" />}
-          appName="Indexer"
-          background="/background.svg"
-          rightSlot={<HeaderAuth />}
-          footer="indexer"
-        >
-          <ThemeSync sync={syncThemeCookie} />
-          {children}
-          {modal}
-        </AppShell>
+        <SessionRoleProvider>
+          <AppShell
+            appIcon={<InfinityIcon className="text-(--text)" size={26} weight="bold" />}
+            appName="Indexer"
+            background="/background.svg"
+            rightSlot={<HeaderAuth />}
+            footer="indexer"
+          >
+            <ThemeSync sync={syncThemeCookie} />
+            {children}
+            {modal}
+          </AppShell>
+        </SessionRoleProvider>
         <ServiceWorkerRegister />
       </body>
     </html>
