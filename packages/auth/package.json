@@ -11,6 +11,10 @@
       "types": "./src/access.ts",
       "import": "./src/access.ts"
     },
+    "./access-actions": {
+      "types": "./src/access-actions.ts",
+      "import": "./src/access-actions.ts"
+    },
     "./client": {
       "types": "./src/client.ts",
       "import": "./src/client.ts"
