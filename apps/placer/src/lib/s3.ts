@@ -2,8 +2,7 @@
 
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireAppAccess } from "@jf/auth";
 
 const s3 = new S3Client({
   region: process.env.AWS_REGION ?? "",
@@ -15,11 +14,8 @@ const s3 = new S3Client({
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME ?? "";
 
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Refuses signed-out users and users below Placer's gate (it stores photos).
+const getAuthUserId = () => requireAppAccess("placer");
 
 export async function generatePresignedUploadUrl(
   filename: string

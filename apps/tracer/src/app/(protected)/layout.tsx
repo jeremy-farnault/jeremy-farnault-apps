@@ -1,11 +1,19 @@
 import { UserMenuConnected } from "@/components/user-menu-connected";
-import { getViewerRole } from "@jf/auth";
+import { getAppAccess } from "@jf/auth";
+import { requestAccess } from "@jf/auth/access-actions";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
-import { AppSwitcher, ThemeSync, Tooltip, TooltipProvider, ViewerRoleProvider } from "@jf/ui";
+import {
+  AppSwitcher,
+  LockedApp,
+  ThemeSync,
+  Tooltip,
+  TooltipProvider,
+  ViewerRoleProvider,
+} from "@jf/ui";
 import { MapTrifoldIcon } from "@phosphor-icons/react/dist/ssr";
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const role = await getViewerRole();
+  const { role, access } = await getAppAccess("tracer");
   return (
     <TooltipProvider>
       <div className="relative w-full h-screen overflow-hidden">
@@ -35,7 +43,19 @@ export default async function ProtectedLayout({ children }: { children: React.Re
           </div>
         </header>
         <ThemeSync sync={syncThemeCookie} />
-        {children}
+        {access.status === "open" ? (
+          children
+        ) : (
+          // The game page (and its map) never mounts behind the lock, so no map loads.
+          <div className="flex h-full pt-14">
+            <LockedApp
+              appName="Tracer"
+              reason={access.reason}
+              requested={access.requested}
+              onRequestAccess={requestAccess.bind(null, "tracer")}
+            />
+          </div>
+        )}
       </div>
     </TooltipProvider>
   );

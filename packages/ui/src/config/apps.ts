@@ -130,6 +130,7 @@ export const apps: AppDefinition[] = [
     icon: MapPinIcon,
     href: process.env.NEXT_PUBLIC_PLACER_URL ?? "#",
     accentColor: "--blue-400",
+    gate: { minRole: "approved", reason: "Placer stores photos." },
   },
   {
     id: "routiner",
@@ -151,6 +152,7 @@ export const apps: AppDefinition[] = [
     icon: MapTrifoldIcon,
     href: process.env.NEXT_PUBLIC_TRACER_URL ?? "#",
     accentColor: "--red-600",
+    gate: { minRole: "approved", reason: "Tracer uses a paid map service." },
   },
   {
     id: "unifier",
