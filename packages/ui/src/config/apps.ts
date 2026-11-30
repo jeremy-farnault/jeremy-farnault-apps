@@ -146,6 +146,10 @@ export const apps: AppDefinition[] = [
     icon: BarcodeIcon,
     href: process.env.NEXT_PUBLIC_SCANNER_URL ?? "#",
     accentColor: "--magenta-600",
+    gate: {
+      minRole: "approved",
+      reason: "Scanner stores product images and checks shop prices on a schedule.",
+    },
   },
   {
     id: "tracer",

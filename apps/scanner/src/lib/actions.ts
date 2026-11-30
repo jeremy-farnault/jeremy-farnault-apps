@@ -1,10 +1,9 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { getUserSettings } from "@jf/auth/settings";
 import { SUPPORTED_CURRENCIES, db, scannerItems, scannerLinks } from "@jf/db";
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 
 import type { DiscoverySource } from "./discovery";
 import { type PreviewEdition, toPreviewEdition } from "./preview-edition";
@@ -32,11 +31,8 @@ import { needsEnglishName, searchTermFor, suggestItem } from "./summary";
 
 export type { ImageChoice, Rejection } from "./save-link";
 
-async function getUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Refuses signed-out users and users below Scanner's gate (images and store checks).
+const getUserId = () => requireAppAccess("scanner");
 
 export type LinkPreview = {
   url: string;

@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-access-roles",
+    date: "2026-11-30",
+    kind: "new",
+    title: "Apps that cost money to run now open on approval",
+    description:
+      "Aider, Classer, Exposer, Journaler, Placer, Scanner, Tracer and Unifier store photos or use paid services, so new accounts see them locked, with the reason, and can ask for access in one tap. Every other app stays open, and shared Exposer portfolios stay public.",
+    apps: "all",
+  },
+  {
     id: "all-furyo-full-screen",
     date: "2026-11-29",
     kind: "improved",

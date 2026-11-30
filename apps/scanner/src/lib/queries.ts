@@ -348,9 +348,11 @@ export async function getBought(userId: string): Promise<BoughtRow[]> {
 }
 
 /** Everyone with a link on their wishlist, and where to send their daily discount email. */
-export async function getDigestRecipients(): Promise<{ userId: string; email: string }[]> {
+export async function getDigestRecipients(): Promise<
+  { userId: string; email: string; role: string }[]
+> {
   return db
-    .selectDistinct({ userId: user.id, email: user.email })
+    .selectDistinct({ userId: user.id, email: user.email, role: user.role })
     .from(scannerLinks)
     .innerJoin(scannerItems, eq(scannerItems.id, scannerLinks.itemId))
     .innerJoin(user, eq(user.id, scannerLinks.userId))

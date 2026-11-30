@@ -4,6 +4,7 @@ import { toPreviewEdition } from "@/lib/preview-edition";
 import { getTrackedUrls } from "@/lib/queries";
 import { saveLink } from "@/lib/save-link";
 import { auth } from "@jf/auth";
+import { appAccess } from "@jf/auth/access";
 import { db, scannerItems } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -19,6 +20,9 @@ type Body = { target: DiscoveryTarget; source: DiscoverySource | null; term: str
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (appAccess(session, "scanner").status === "locked") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const userId = session.user.id;
 
   const { id } = await params;
