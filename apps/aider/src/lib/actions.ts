@@ -1,13 +1,13 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { getAppAccess } from "@jf/auth";
 import { aiderConversations, aiderMessages, db, withTransaction } from "@jf/db";
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 
 async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const { session, access } = await getAppAccess("aider");
   if (!session) throw new Error("Unauthorized");
+  if (access.status === "locked") throw new Error("Forbidden");
   return session.user.id;
 }
 

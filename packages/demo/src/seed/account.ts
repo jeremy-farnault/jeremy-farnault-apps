@@ -6,7 +6,7 @@ import { DEMO_USER, isDemoEmail } from "../identity";
 import type { Tx } from "./types";
 
 /**
- * Makes sure the demo user exists, with its email verified and an email-and-password
+ * Makes sure the demo user exists, approved and with its email verified, with an email-and-password
  * credential for `password`, hashed with Better Auth's own hasher so a normal sign-in works.
  * Running it again changes nothing, unless the password changed. Returns the demo user's id.
  */
@@ -14,13 +14,22 @@ export async function ensureDemoAccount(password: string): Promise<string> {
   return withTransaction(async (tx) => {
     const now = new Date();
     const [existing] = await tx
-      .select({ id: user.id, emailVerified: user.emailVerified, handle: user.handle })
+      .select({
+        id: user.id,
+        emailVerified: user.emailVerified,
+        handle: user.handle,
+        role: user.role,
+      })
       .from(user)
       .where(eq(user.email, DEMO_USER.email));
 
     let userId: string;
     if (existing) {
       userId = existing.id;
+      // Indexer's screenshots cover the gated apps, so the demo user must get through the gate.
+      if (existing.role !== "approved") {
+        await tx.update(user).set({ role: "approved", updatedAt: now }).where(eq(user.id, userId));
+      }
       if (!existing.emailVerified) {
         await tx
           .update(user)
@@ -42,6 +51,7 @@ export async function ensureDemoAccount(password: string): Promise<string> {
         email: DEMO_USER.email,
         emailVerified: true,
         handle: await freeHandle(tx),
+        role: "approved",
         createdAt: now,
         updatedAt: now,
       });

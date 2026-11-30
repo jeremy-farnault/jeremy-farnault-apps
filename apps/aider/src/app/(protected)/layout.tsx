@@ -2,15 +2,15 @@ import { SidebarProvider } from "@/components/sidebar-provider";
 import { SidebarShell } from "@/components/sidebar-shell";
 import { UserMenuConnected } from "@/components/user-menu-connected";
 import { listConversations } from "@/lib/queries";
-import { auth } from "@jf/auth";
+import { getAppAccess } from "@jf/auth";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
-import { AppShell, ThemeSync, TooltipProvider } from "@jf/ui";
+import { AppShell, LockedApp, ThemeSync, TooltipProvider } from "@jf/ui";
 import { RobotIcon } from "@phosphor-icons/react/dist/ssr";
-import { headers } from "next/headers";
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const conversations = session ? await listConversations(session.user.id) : [];
+  const { session, access } = await getAppAccess("aider");
+  const conversations =
+    session && access.status === "open" ? await listConversations(session.user.id) : [];
 
   return (
     <SidebarProvider initialConversations={conversations}>
@@ -24,10 +24,17 @@ export default async function ProtectedLayout({ children }: { children: React.Re
           rightSlot={<UserMenuConnected />}
           fullHeight
         >
-          <SidebarShell>
-            <ThemeSync sync={syncThemeCookie} />
-            {children}
-          </SidebarShell>
+          {access.status === "open" ? (
+            <SidebarShell>
+              <ThemeSync sync={syncThemeCookie} />
+              {children}
+            </SidebarShell>
+          ) : (
+            <>
+              <ThemeSync sync={syncThemeCookie} />
+              <LockedApp appName="Aider" reason={access.reason} requested={access.requested} />
+            </>
+          )}
         </AppShell>
       </TooltipProvider>
     </SidebarProvider>

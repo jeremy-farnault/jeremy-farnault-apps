@@ -1,4 +1,5 @@
 import { auth } from "@jf/auth";
+import { appAccess } from "@jf/auth/access";
 import { type NextRequest, NextResponse } from "next/server";
 
 // The Pi can be slow to first byte on a cold model load. The broker now starts
@@ -13,6 +14,9 @@ export const maxDuration = 300;
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (appAccess(session, "aider").status === "locked") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const piUrl = process.env.AIDER_PI_URL;
   const secret = process.env.AIDER_PI_SHARED_SECRET;
@@ -63,6 +67,9 @@ function isChatRequestBody(value: unknown): value is ChatRequestBody {
 export async function POST(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (appAccess(session, "aider").status === "locked") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const piUrl = process.env.AIDER_PI_URL;
   const secret = process.env.AIDER_PI_SHARED_SECRET;
