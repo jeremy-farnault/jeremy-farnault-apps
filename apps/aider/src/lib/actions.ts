@@ -1,15 +1,10 @@
 "use server";
 
-import { getAppAccess } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { aiderConversations, aiderMessages, db, withTransaction } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 
-async function getAuthUserId(): Promise<string> {
-  const { session, access } = await getAppAccess("aider");
-  if (!session) throw new Error("Unauthorized");
-  if (access.status === "locked") throw new Error("Forbidden");
-  return session.user.id;
-}
+const getAuthUserId = () => requireAppAccess("aider");
 
 /**
  * Create a conversation. The `id` is minted client-side so the URL can flip to

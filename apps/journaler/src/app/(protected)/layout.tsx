@@ -1,11 +1,12 @@
 import { UserMenuConnected } from "@/components/user-menu-connected";
-import { getViewerRole } from "@jf/auth";
+import { getAppAccess } from "@jf/auth";
+import { requestAccess } from "@jf/auth/access-actions";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
-import { AppShell, ThemeSync, TooltipProvider, ViewerRoleProvider } from "@jf/ui";
+import { AppShell, LockedApp, ThemeSync, TooltipProvider, ViewerRoleProvider } from "@jf/ui";
 import { StackIcon } from "@phosphor-icons/react/dist/ssr";
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const role = await getViewerRole();
+  const { role, access } = await getAppAccess("journaler");
   return (
     <TooltipProvider>
       <ViewerRoleProvider role={role}>
@@ -18,7 +19,16 @@ export default async function ProtectedLayout({ children }: { children: React.Re
           rightSlot={<UserMenuConnected />}
         >
           <ThemeSync sync={syncThemeCookie} />
-          {children}
+          {access.status === "open" ? (
+            children
+          ) : (
+            <LockedApp
+              appName="Journaler"
+              reason={access.reason}
+              requested={access.requested}
+              onRequestAccess={requestAccess.bind(null, "journaler")}
+            />
+          )}
         </AppShell>
       </ViewerRoleProvider>
     </TooltipProvider>

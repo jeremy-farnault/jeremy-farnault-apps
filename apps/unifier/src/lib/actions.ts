@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import {
   db,
   unifierArcs,
@@ -11,7 +11,6 @@ import {
 } from "@jf/db";
 import { keyAfter } from "@jf/ui/ordering";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { headers } from "next/headers";
 
 import {
   type ArcRow,
@@ -24,11 +23,8 @@ import {
 import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
 import { getPublicImageUrl } from "./s3-url";
 
-async function getUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Refuses signed-out users and users below Unifier's gate (it stores photos).
+const getUserId = () => requireAppAccess("unifier");
 
 /** The person columns every mutation returns, so the client's row never loses a field. */
 const personReturning = {
