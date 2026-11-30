@@ -1,5 +1,6 @@
 import { checkLink } from "@/lib/check-link";
 import { auth } from "@jf/auth";
+import { appAccess } from "@jf/auth/access";
 import { NextResponse } from "next/server";
 
 // A store that answers slowly still fits: the reader gives up on a page after 15 s.
@@ -10,6 +11,9 @@ export const maxDuration = 30;
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (appAccess(session, "scanner").status === "locked") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const { id } = await params;
   const link = await checkLink(session.user.id, id);

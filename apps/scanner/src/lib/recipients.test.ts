@@ -1,7 +1,7 @@
 import { DEMO_USER } from "@jf/demo/identity";
 import { describe, expect, it } from "vitest";
 
-import { withoutDemoUser } from "./recipients";
+import { withScannerAccess, withoutDemoUser } from "./recipients";
 
 describe("withoutDemoUser", () => {
   it("leaves the demo user out of the daily check", () => {
@@ -19,5 +19,16 @@ describe("withoutDemoUser", () => {
   it("keeps everyone else", () => {
     const recipients = [{ email: "a@example.com" }, { email: "b@example.com" }];
     expect(withoutDemoUser(recipients)).toEqual(recipients);
+  });
+});
+
+describe("withScannerAccess", () => {
+  it("leaves users below Scanner's gate out of the daily check", () => {
+    const recipients = [
+      { userId: "a", role: "admin" },
+      { userId: "b", role: "approved" },
+      { userId: "c", role: "basic" },
+    ];
+    expect(withScannerAccess(recipients).map((r) => r.userId)).toEqual(["a", "b"]);
   });
 });
