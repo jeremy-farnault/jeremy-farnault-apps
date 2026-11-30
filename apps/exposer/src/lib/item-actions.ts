@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import {
   db,
   exposerItemTags,
@@ -10,7 +10,6 @@ import {
   withTransaction,
 } from "@jf/db";
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
 import { getPublicImageUrl } from "./s3-url";
 import { resolveTagIds } from "./tags";
@@ -38,11 +37,8 @@ export type EditItem = {
   tags: string[];
 };
 
-async function requireUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Making and changing a portfolio is gated (Exposer stores photos); viewing one isn't.
+const requireUserId = () => requireAppAccess("exposer");
 
 export async function generatePresignedUploadUrlAction(
   filename: string
