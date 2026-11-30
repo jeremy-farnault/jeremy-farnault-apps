@@ -11,6 +11,8 @@
  * which replaces the app's folder (see packages/demo).
  */
 
+import type { AppGate } from "@jf/ui/config/apps";
+
 export interface ShowcaseApp {
   id: string;
   name: string;
@@ -20,6 +22,8 @@ export interface ShowcaseApp {
   description: string;
   /** Public paths, resolved from the filesystem at request time. */
   screenshots: string[];
+  /** Set when the app opens only to approved users: its tile shows a lock below that role. */
+  gate?: AppGate;
 }
 
 /** Apps intentionally hidden from the landing grid. */

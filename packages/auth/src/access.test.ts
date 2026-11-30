@@ -5,7 +5,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("./auth", () => ({ auth: { api: { getSession } } }));
 
 import { appAccess, hasRole, roleOf } from "./access";
-import { getAppAccess } from "./get-app-access";
+import { getAppAccess, getViewerRole } from "./get-app-access";
 
 function session(role: string | null, accessRequestedAt: Date | null = null) {
   return { user: { role, accessRequestedAt } };
@@ -70,6 +70,16 @@ describe("getAppAccess", () => {
     getSession.mockResolvedValue(current);
     const result = await getAppAccess("aider");
     expect(result.session).toBe(current);
+    expect(result.role).toBe("basic");
     expect(result.access.status).toBe("locked");
+  });
+});
+
+describe("getViewerRole", () => {
+  it("returns the current viewer's role, basic when signed out", async () => {
+    getSession.mockResolvedValue(session("approved"));
+    expect(await getViewerRole()).toBe("approved");
+    getSession.mockResolvedValue(null);
+    expect(await getViewerRole()).toBe("basic");
   });
 });

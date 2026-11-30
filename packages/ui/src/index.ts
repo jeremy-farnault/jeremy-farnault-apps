@@ -24,6 +24,7 @@ export * from "./components/text-input";
 export * from "./components/textarea";
 export * from "./components/tooltip";
 export * from "./components/user-menu";
+export * from "./components/viewer-role";
 export * from "./components/view-toggle";
 export * from "./lib/color-palette";
 export * from "./lib/utils";

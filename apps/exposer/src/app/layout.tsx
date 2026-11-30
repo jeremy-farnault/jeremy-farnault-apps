@@ -1,6 +1,7 @@
+import { getViewerRole } from "@jf/auth";
 import "@jf/ui/globals.css";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
-import { ThemeScript, ThemeSync } from "@jf/ui";
+import { ThemeScript, ThemeSync, ViewerRoleProvider } from "@jf/ui";
 import "./globals.css";
 import { HeaderAuth } from "@/components/header-auth";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
@@ -95,13 +96,14 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
   modal,
 }: {
   children: React.ReactNode;
   modal: React.ReactNode;
 }) {
+  const role = await getViewerRole();
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -110,17 +112,21 @@ export default function RootLayout({
       <body
         className={`${bricolage.variable} ${geistMono.variable} font-sans antialiased bg-(--surface-200) flex flex-col items-center justify-start`}
       >
-        <AppShell
-          appIcon={<ApertureIcon className="text-(--text-on-strong-hue)" size={26} weight="bold" />}
-          appName="Exposer"
-          currentAppId="exposer"
-          titleHref="/"
-          background="/background.svg"
-          rightSlot={<HeaderAuth />}
-        >
-          {children}
-          {modal}
-        </AppShell>
+        <ViewerRoleProvider role={role}>
+          <AppShell
+            appIcon={
+              <ApertureIcon className="text-(--text-on-strong-hue)" size={26} weight="bold" />
+            }
+            appName="Exposer"
+            currentAppId="exposer"
+            titleHref="/"
+            background="/background.svg"
+            rightSlot={<HeaderAuth />}
+          >
+            {children}
+            {modal}
+          </AppShell>
+        </ViewerRoleProvider>
         <ServiceWorkerRegister />
         <ThemeSync sync={syncThemeCookie} />
       </body>

@@ -1,6 +1,7 @@
-import { ROLES, type Role, apps } from "@jf/ui/config/apps";
+import { ROLES, type Role, apps, isLockedFor } from "@jf/ui/config/apps";
 
 export type { Role } from "@jf/ui/config/apps";
+export { hasRole } from "@jf/ui/config/apps";
 
 /**
  * Whether the viewer can use an app. A locked result carries what the lock page shows: the
@@ -21,22 +22,17 @@ export function roleOf(session: AccessSession | null | undefined): Role {
   return ROLES.includes(role as Role) ? (role as Role) : "basic";
 }
 
-/** Whether `role` reaches `minRole`: admin ≥ approved ≥ basic. */
-export function hasRole(role: Role, minRole: Role): boolean {
-  return ROLES.indexOf(role) <= ROLES.indexOf(minRole);
-}
-
 /**
  * The access a session has to an app. Pure: route handlers pass the session they hold; layouts,
  * pages and server actions use `getAppAccess` from the main entry, which reads it.
  * Apps without a gate, or unknown ids, are open.
  */
 export function appAccess(session: AccessSession | null | undefined, appId: string): AppAccess {
-  const gate = apps.find((app) => app.id === appId)?.gate;
-  if (!gate || hasRole(roleOf(session), gate.minRole)) return { status: "open" };
+  const app = apps.find((candidate) => candidate.id === appId);
+  if (!app?.gate || !isLockedFor(app, roleOf(session))) return { status: "open" };
   return {
     status: "locked",
-    reason: gate.reason,
+    reason: app.gate.reason,
     requested: Boolean(session?.user.accessRequestedAt),
   };
 }

@@ -1,9 +1,11 @@
 import { UserMenuConnected } from "@/components/user-menu-connected";
+import { getViewerRole } from "@jf/auth";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
-import { AppSwitcher, ThemeSync, Tooltip, TooltipProvider } from "@jf/ui";
+import { AppSwitcher, ThemeSync, Tooltip, TooltipProvider, ViewerRoleProvider } from "@jf/ui";
 import { MapTrifoldIcon } from "@phosphor-icons/react/dist/ssr";
 
-export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
+export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
+  const role = await getViewerRole();
   return (
     <TooltipProvider>
       <div className="relative w-full h-screen overflow-hidden">
@@ -26,7 +28,9 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
             </Tooltip>
           </div>
           <div className="flex items-center gap-2">
-            <AppSwitcher currentAppId="tracer" />
+            <ViewerRoleProvider role={role}>
+              <AppSwitcher currentAppId="tracer" />
+            </ViewerRoleProvider>
             <UserMenuConnected />
           </div>
         </header>

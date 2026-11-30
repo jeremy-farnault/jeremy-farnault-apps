@@ -27,6 +27,16 @@ import {
 export const ROLES = ["admin", "approved", "basic"] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Whether `role` reaches `minRole`: admin ≥ approved ≥ basic. */
+export function hasRole(role: Role, minRole: Role): boolean {
+  return ROLES.indexOf(role) <= ROLES.indexOf(minRole);
+}
+
+/** Whether an app is locked for a viewer: it has a gate their role doesn't reach. */
+export function isLockedFor(app: Pick<AppDefinition, "gate">, role: Role): boolean {
+  return app.gate !== undefined && !hasRole(role, app.gate.minRole);
+}
+
 /** An app that costs money per user opens only to `minRole` and above. */
 export interface AppGate {
   minRole: Role;
