@@ -87,6 +87,7 @@ export const apps: AppDefinition[] = [
     icon: ApertureIcon,
     href: process.env.NEXT_PUBLIC_EXPOSER_URL ?? "#",
     accentColor: "--purple-600",
+    gate: { minRole: "approved", reason: "Exposer stores photos." },
   },
   {
     id: "financer",

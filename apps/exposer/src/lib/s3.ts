@@ -2,8 +2,7 @@
 
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireAppAccess } from "@jf/auth";
 
 const s3 = new S3Client({
   region: process.env.AWS_REGION ?? "",
@@ -15,11 +14,8 @@ const s3 = new S3Client({
 
 const BUCKET = process.env.AWS_S3_BUCKET_NAME ?? "";
 
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
-  return session.user.id;
-}
+// Making and changing a portfolio is gated (Exposer stores photos); viewing one isn't.
+const getAuthUserId = () => requireAppAccess("exposer");
 
 /**
  * Presigned PUT for a single photo. The key is prefixed per user and made unique so

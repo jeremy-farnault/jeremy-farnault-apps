@@ -1,3 +1,4 @@
+import { ExposerLock } from "@/components/exposer-lock";
 import { HandleSettings } from "@/components/handle-settings";
 import { TagSettings } from "@/components/tag-settings";
 import { getUserTags } from "@/lib/tag-actions";
@@ -7,6 +8,7 @@ import { redirect } from "next/navigation";
 export default async function SettingsPage() {
   const sessionUser = await getSessionUser();
   if (!sessionUser) redirect("/");
+  if (sessionUser.access.status === "locked") return <ExposerLock access={sessionUser.access} />;
 
   const tags = await getUserTags();
 

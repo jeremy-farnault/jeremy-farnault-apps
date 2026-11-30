@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@jf/auth";
+import { appAccess } from "@jf/auth/access";
 import { getHandleError, normalizeHandle } from "@jf/auth/handle";
 import { db, user } from "@jf/db";
 import { and, eq, ne } from "drizzle-orm";
@@ -23,6 +24,9 @@ import { getSessionUser } from "./user";
 export async function setHandle(rawHandle: string): Promise<{ error: string } | undefined> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return { error: "You must be signed in." };
+  if (appAccess(session, "exposer").status === "locked") {
+    return { error: "Exposer needs approval before you can make a portfolio." };
+  }
 
   const handle = normalizeHandle(rawHandle);
 
