@@ -4,7 +4,7 @@ import type { ChangelogEntry } from "../types";
 export const sharedEntries: ChangelogEntry[] = [
   {
     id: "all-access-roles",
-    date: "2026-11-30",
+    date: "2026-12-01",
     kind: "new",
     title: "Apps that cost money to run now open on approval",
     description:
