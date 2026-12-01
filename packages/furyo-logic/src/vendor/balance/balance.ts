@@ -188,8 +188,8 @@ export const balance = {
       friend: { weight: 2, loan: { amount: 200, bonus: 100, repayAfterHours: 24 }, refuse: { rep: -3 } },
       /** Checks his style: under `styleBelow`, a fine (it takes only what's left). */
       cop: { weight: 2, styleBelow: 30, fine: { yen: -300 } },
-      /** Fed one of `food`, the stray gives him `effects`. */
-      stray: { weight: 2, food: 'onigiri', effects: { guts: 10 } },
+      /** Obaachan forgot her lunch: sharing one of `food` with her gives him `effects`. */
+      obaachan: { weight: 2, food: 'onigiri', effects: { guts: 10 } },
       /** Drops one free item, picked from `items` by the seed. */
       delivery: { weight: 1, items: ['onigiri', 'energyDrink', 'wetWipes', 'manga', 'proteinShake'] },
     },
