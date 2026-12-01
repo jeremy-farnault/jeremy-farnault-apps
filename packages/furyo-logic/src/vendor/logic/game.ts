@@ -50,7 +50,7 @@ export type GameEvent =
   /** `changes` and `items` are what the answer did, after clamping (a fine takes only what's left). */
   | { type: 'visitorAnswered'; visitor: VisitorId; response: VisitorResponse; outcome: VisitorOutcome; changes: Partial<Record<StatId, number>>; items: Partial<Record<ItemId, number>>; at: number }
   /** Left without an answer, with no effect: his time was up, or he went to bed, or out. */
-  | { type: 'visitorLeft'; visitor: VisitorId; reason: 'timeUp' | 'asleep' | 'out'; at: number }
+  | { type: 'visitorLeft'; visitor: VisitorId; reason: 'timeUp' | 'asleep'; at: number }
   /** The Friend paid a loan back, with its bonus. */
   | { type: 'loanRepaid'; amount: number; repaid: number; at: number }
   | { type: 'commandRefused'; command: Command; reason: RefusalReason; at: number }
@@ -65,8 +65,6 @@ export type RefusalReason =
   | 'asleep'
   | 'notAsleep'
   | 'badWindow'
-  /** Out for an off-screen stance: no one to visit. */
-  | 'out'
   | 'visitorPresent'
   | 'noVisitor'
   /** The visitor's two minutes were up: he left before the answer. */
@@ -399,7 +397,7 @@ function repayLoans(state: FuryoState, at: number, events: GameEvent[]): FuryoSt
 }
 
 /** The waiting visitor leaves unanswered, with no effect. */
-function sendAway(state: FuryoState, reason: 'timeUp' | 'asleep' | 'out', at: number, events: GameEvent[]): FuryoState {
+function sendAway(state: FuryoState, reason: 'timeUp' | 'asleep', at: number, events: GameEvent[]): FuryoState {
   if (!state.visitor) return state
   events.push({ type: 'visitorLeft', visitor: state.visitor.id, reason, at })
   return { ...state, visitor: null }
@@ -596,10 +594,7 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
       if (state.stance) return refuse('stanceRunning')
       const endsAt = now + balance.durations[command.duration] * MS_PER_MINUTE
       const events: GameEvent[] = [{ type: 'stanceStarted', stance: command.stance, duration: command.duration, at: now }]
-      // Out of the door for an off-screen stance: a waiting visitor gives up.
-      const started = { ...state, stance: { id: command.stance, duration: command.duration, startedAt: now, endsAt } }
-      const next = balance.stances[command.stance].spot === null ? sendAway(started, 'out', now, events) : started
-      return { state: next, events }
+      return { state: { ...state, stance: { id: command.stance, duration: command.duration, startedAt: now, endsAt } }, events }
     }
 
     case 'stopStance': {
@@ -633,7 +628,6 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
 
     case 'visitorArrives': {
       if (state.sleep.asleep) return refuse('asleep')
-      if (state.stance && balance.stances[state.stance.id].spot === null) return refuse('out')
       if (state.visitor) return refuse('visitorPresent')
       const leavesAt = now + balance.visitors.windowMinutes * MS_PER_MINUTE
       return {

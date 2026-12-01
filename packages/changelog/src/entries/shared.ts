@@ -3,6 +3,30 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-furyo-portrait",
+    date: "2026-12-01",
+    kind: "improved",
+    title: "Your furyo's face in the corner",
+    description:
+      "The Furyodachi badge now shows your furyo's portrait, his or hers, and greys it out when the game is over.",
+    apps: [
+      "aider",
+      "classer",
+      "doser",
+      "exposer",
+      "financer",
+      "gainer",
+      "indexer",
+      "journaler",
+      "noter",
+      "organiser",
+      "placer",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "all-access-roles",
     date: "2026-12-01",
     kind: "new",
