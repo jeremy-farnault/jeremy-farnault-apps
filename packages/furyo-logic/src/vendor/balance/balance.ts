@@ -70,7 +70,7 @@ export const balance = {
 
   /**
    * Stances: one at a time, each gains one stat and pays another, at a named
-   * spot in one of the rooms (`spot`), or off-screen (`spot: null`). Only these
+   * spot in one of the rooms (`spot`). Only these
    * two stats move while it runs (neither decays). Totals per duration, from
    * the 30-min ones: 15 min gives 60% and 2 h gives 200%, so longer stances
    * give more in total but less per minute, and a 2 h vital stance fills an
@@ -85,9 +85,8 @@ export const balance = {
     slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(20, 50) },
     squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(10, 3) },
     train: { spot: 'pullUpBar', gain: 'power', cost: 'style', totals: totals(10, 10) },
-    // Off-screen (no spot): he leaves by the Home door and comes back when it ends.
-    sento: { spot: null, gain: 'style', cost: 'stamina', totals: totals(50, 10) },
-    hustle: { spot: null, gain: 'yen', cost: 'rep', totals: totals(50, 2) },
+    sento: { spot: 'sento', gain: 'style', cost: 'stamina', totals: totals(50, 10) },
+    hustle: { spot: 'hustle', gain: 'yen', cost: 'rep', totals: totals(50, 2) },
   },
 
   /** Stance lengths, in minutes. */

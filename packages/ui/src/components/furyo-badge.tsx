@@ -13,15 +13,16 @@ const GAME_URL = process.env.NEXT_PUBLIC_FURYODACHI_URL ?? "https://furyodachi.j
 const API_URL = process.env.NEXT_PUBLIC_FURYO_API_URL ?? "https://furyo-api.jeremyfarnault.com";
 const POLL_MS = 5 * 60 * 1000;
 
-// His face, the game's 32 px favicon, inlined so nothing loads from the game before a tap.
-const FACE =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACA0lEQVR4nNXVP0hVYRjH8Y/h0NDQEJhLSIWD5JJpDYmpQ4VJEZWURUODmZJDBBUFQk0FRWCUUVvYkP2hvKSReRezhsxIHYLConDrD9RYNtyOca5e71GQe/1t73me9z3P8z2/9zk5RYUlEzKo3KiJo+9eRcorKiyZVQGLZpU9D0pLIOj8240ToeenLlwHBzaWgtfvv4CmeCI/KonsJ5CsXefaQuszvf1gZ0HBnArIOIGcVNcw+PbPD23G/06fdt0FA5cuhvKTSTTFh5HeC9lPoLpgybQbO083Y6onAvWO/cQCIJD2Fgzn1oKHHWfB5ZrdYOmGSpD3qwe0xO6A2rrt/3aORCog+wncr/gKykpXgZb8H6F4sA7ixRMfQW/EArKfwKRGnoCyjqvg+4s+UHh0T2J98+ScCsg4gZRzIFAwD65sWgP27d82bV4wD6Le/0AZJ5DSA0Hneav3gntjjxKBW10zHrhsZXFof9ZPwikeCCo/2HQcxB53hzbEbw+AlrrloLwxMQnb2g+H8vLzV4C3/TGkJpFxApMeSO480LPWHaCq9QHojL8Bi6vPR3pBOk9kD4FkDQ6NgvqhuR08Pv4pUl72Eeju+Qx+/0l0ULN1CzjWsBZUtSbc3txwDandv3AJrKsoBy/7hkPP69sHZzwo6DxZ6ysbQezDkWnjGSeQ9m843/oLe5ObUwovbzAAAAAASUVORK5CYII=";
+// The furyo's portrait (Furyodachi look-and-feel ticket 06): loaded from the game's site, at
+// half its 96 px. The portraits are paid assets: they can't sit in this public repo.
+const FACE_SIZE = 48;
 
 /** What the status route answers. */
 export type FuryoStatus =
   | { status: "none" }
   | { status: "unknown" }
-  | { status: "furyo"; name: string; needsYou: boolean; over: boolean };
+  // gender: since the game's look-and-feel ticket 06; an older API leaves it out (his face).
+  | { status: "furyo"; name: string; gender?: "male" | "female"; needsYou: boolean; over: boolean };
 
 interface FuryoBadgeProps {
   gameUrl?: string;
@@ -77,6 +78,9 @@ export function FuryoBadge({
 
   const name = status.status === "furyo" ? status.name : "Furyodachi";
   const needsYou = status.status === "furyo" && status.needsYou;
+  const over = status.status === "furyo" && status.over;
+  // No furyo yet, or a save the API can't read: his face.
+  const face = `${gameUrl}/badge/${status.status === "furyo" && status.gender === "female" ? "female" : "male"}.png`;
   // No furyo yet: straight to the new-game screen.
   const src = `${gameUrl}/embed${status.status === "none" ? "?new" : ""}`;
 
@@ -90,11 +94,13 @@ export function FuryoBadge({
         className="fixed right-4 bottom-4 z-[4500] rounded-xl border border-(--border) bg-(--surface-raised) p-1.5 shadow-[0_8px_24px_0_rgba(0,0,0,0.25)] transition-transform hover:scale-105"
       >
         <img
-          src={FACE}
+          src={face}
           alt=""
-          width={32}
-          height={32}
-          className="block rounded-md [image-rendering:pixelated]"
+          width={FACE_SIZE}
+          height={FACE_SIZE}
+          data-testid="furyo-face"
+          // Game over: greyed out, like his sprite on the epilogue.
+          className={`block rounded-md ${over ? "opacity-70 grayscale" : ""}`}
         />
         {needsYou && (
           <span

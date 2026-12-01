@@ -11,7 +11,7 @@ const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
   return new Response(answer.body ? JSON.stringify(answer.body) : null, { status: answer.status });
 });
 
-const ken = (needsYou: boolean): FuryoStatus => ({
+const ken = (needsYou: boolean): Extract<FuryoStatus, { status: "furyo" }> => ({
   status: "furyo",
   name: "Ken",
   needsYou,
@@ -106,6 +106,33 @@ describe("FuryoBadge", () => {
     tapBadge();
     tapBadge();
     expect(iframe()).toBeNull();
+  });
+
+  it("shows the furyo's portrait from the game's site, his or hers", async () => {
+    await renderBadge();
+    expect(screen.getByTestId("furyo-face").getAttribute("src")).toBe(`${GAME}/badge/male.png`);
+    cleanup();
+    answer = { status: 200, body: { ...ken(false), name: "Hana", gender: "female" } };
+    render(<FuryoBadge apiUrl={API} gameUrl={GAME} pollMs={60_000} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByTestId("furyo-face").getAttribute("src")).toBe(`${GAME}/badge/female.png`);
+  });
+
+  it("greys the face out once the game is over, and shows his face with no furyo yet", async () => {
+    answer = { status: 200, body: { ...ken(true), over: true } };
+    await renderBadge();
+    expect(screen.getByTestId("furyo-face").className).toContain("grayscale");
+    cleanup();
+    answer = { status: 200, body: { status: "none" } };
+    render(<FuryoBadge apiUrl={API} gameUrl={GAME} pollMs={60_000} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const face = screen.getByTestId("furyo-face");
+    expect(face.getAttribute("src")).toBe(`${GAME}/badge/male.png`);
+    expect(face.className).not.toContain("grayscale");
   });
 
   it("opens the new-game screen when there's no furyo yet", async () => {

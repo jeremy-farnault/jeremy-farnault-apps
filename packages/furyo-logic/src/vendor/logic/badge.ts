@@ -1,11 +1,11 @@
 import { balance } from '../balance/balance'
 import { advance } from './game'
-import { migrate, VITALS } from './state'
+import { migrate, VITALS, type Gender } from './state'
 
 /** What the badge in the monorepo apps shows, from the stored save. */
 export type BadgeStatus =
-  /** A furyo: his name, and whether a vital is below the low line (the red dot). */
-  | { status: 'furyo'; name: string; needsYou: boolean; over: boolean }
+  /** A furyo: name, gender (for the portrait), and whether a vital is below the low line (the red dot). */
+  | { status: 'furyo'; name: string; gender: Gender; needsYou: boolean; over: boolean }
   /** A save this copy of the logic can't read (the game moved to a newer state version): no red dot. */
   | { status: 'unknown' }
 
@@ -20,5 +20,5 @@ export function badgeStatus(stored: unknown, now: number): BadgeStatus {
   const caughtUp = advance(state, Math.max(now, state.lastUpdated)).state
   const low = VITALS.some((v) => caughtUp.stats[v] < balance.lowVital)
   const over = caughtUp.over !== null
-  return { status: 'furyo', name: caughtUp.name, needsYou: low || over, over }
+  return { status: 'furyo', name: caughtUp.name, gender: caughtUp.gender, needsYou: low || over, over }
 }

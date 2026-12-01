@@ -75,11 +75,12 @@ describe("GET /api/status", () => {
     expect(await res.json()).toEqual({ status: "none" });
   });
 
-  it("gives his name and no red dot when he's fine", async () => {
+  it("gives his name, his gender and no red dot when he's fine", async () => {
     await saveState(db, "user-1", ken(100), 0);
     expect(await (await GET(request())).json()).toEqual({
       status: "furyo",
       name: "Ken",
+      gender: "male",
       needsYou: false,
       over: false,
     });

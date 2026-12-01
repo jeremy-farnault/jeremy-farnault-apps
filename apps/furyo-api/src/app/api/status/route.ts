@@ -10,7 +10,7 @@ import { loadSave } from "@/lib/saves";
 // cookie. Catches the stored furyo up to now with the game logic, without saving him, and
 // returns only what the badge needs:
 //   { status: "none" }                                     no furyo yet: the badge opens a new game
-//   { status: "furyo", name, needsYou, over }              needsYou: a vital under 25%, or game over
+//   { status: "furyo", name, gender, needsYou, over }      needsYou: a vital under 25%, or game over
 //   { status: "unknown" }                                  a save newer than packages/furyo-logic
 export const GET = withSession(isAppOrigin, async (_request, userId) => {
   const saved = await loadSave(db, userId);
