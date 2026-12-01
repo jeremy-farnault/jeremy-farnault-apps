@@ -2,7 +2,7 @@ import { balance } from '../balance/balance'
 import { nightAt, type SleepWindow } from './sleep'
 
 /** Bumped whenever the saved shape changes; `migrate` brings older saves up to date. */
-export const STATE_VERSION = 8
+export const STATE_VERSION = 9
 
 export type Gender = 'male' | 'female'
 
@@ -31,7 +31,7 @@ export const VISITOR_RESPONSES = {
   rival: ['fight', 'backOff'],
   friend: ['lend', 'refuse'],
   cop: ['comply'],
-  stray: ['feed', 'ignore'],
+  obaachan: ['share', 'notToday'],
   delivery: ['accept'],
 } as const satisfies Record<VisitorId, readonly string[]>
 export type VisitorResponse = (typeof VISITOR_RESPONSES)[VisitorId][number]
@@ -260,6 +260,11 @@ export function migrate(stored: unknown): FuryoState | null {
     s = { ...s, version: 7, neglect: { atZero, mistakes: [] }, over: null, history: [] }
   }
   if (s.version === 7) s = { ...s, version: 8, visitor: null, loans: [], seed: (s.bornAt as number) >>> 0 }
+  if (s.version === 8) {
+    // Look-and-feel ticket 07: Obaachan replaces the stray dog, who may be waiting at the door.
+    const visitor = s.visitor as { id: string } | null
+    s = { ...s, version: 9, visitor: visitor?.id === 'stray' ? { ...visitor, id: 'obaachan' } : visitor }
+  }
 
   return s.version === STATE_VERSION ? (s as unknown as FuryoState) : null
 }

@@ -81,8 +81,9 @@ export type VisitorOutcome =
   | { kind: 'refused' }
   /** The Cop's style check: fined when his style was under the line. */
   | { kind: 'checked'; fined: boolean }
-  | { kind: 'fed' }
-  | { kind: 'ignored' }
+  /** Shared an onigiri with Obaachan, or not. */
+  | { kind: 'shared' }
+  | { kind: 'declined' }
   | { kind: 'delivered'; item: ItemId }
 
 /** How many of each item to buy. Missing items count as 0. */
@@ -429,13 +430,13 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
       const fined = state.stats.style < kinds.cop.styleBelow
       return { ...none, outcome: { kind: 'checked', fined }, effects: fined ? kinds.cop.fine : {} }
     }
-    case 'feed': {
-      const food = kinds.stray.food
+    case 'share': {
+      const food = kinds.obaachan.food
       if (state.inventory[food] <= 0) return 'noneLeft'
-      return { ...none, outcome: { kind: 'fed' }, effects: kinds.stray.effects, items: { [food]: -1 } }
+      return { ...none, outcome: { kind: 'shared' }, effects: kinds.obaachan.effects, items: { [food]: -1 } }
     }
-    case 'ignore':
-      return { ...none, outcome: { kind: 'ignored' } }
+    case 'notToday':
+      return { ...none, outcome: { kind: 'declined' } }
     case 'accept': {
       const list = kinds.delivery.items
       const { value, seed } = roll(state.seed)
