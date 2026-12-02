@@ -35,7 +35,17 @@ const held = (month: string, value: number, { locked = false, currency = "SEK" }
   sourceId: locked ? "pension" : "nordnet",
   value: value.toFixed(2),
   currency,
+  kind: "asset" as const,
   locked,
+});
+// A debt as stored: a positive amount owed becomes a negative value.
+const owed = (month: string, value: number, { currency = "SEK" } = {}) => ({
+  month,
+  sourceId: "mortgage",
+  value: (-value).toFixed(2),
+  currency,
+  kind: "debt" as const,
+  locked: false,
 });
 
 describe("buildInsights: ranges", () => {
@@ -145,6 +155,22 @@ describe("buildInsights: runway", () => {
     expect(result.months).toBeCloseTo(6);
   });
 
+  it("leaves out debts: a mortgage doesn't shorten how long the cash lasts", () => {
+    const result = buildInsights(
+      input({
+        assets: [
+          held("2026-11", 60000),
+          held("2026-11", 500000, { locked: true }),
+          owed("2026-11", 2000000),
+        ],
+        spending: [spent("2026-11", 10000)],
+      })
+    ).runway;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.usableAssets).toBeCloseTo(60000);
+    expect(result.months).toBeCloseTo(6);
+  });
+
   it("leaves out sources locked until retirement", () => {
     const result = buildInsights(
       input({
@@ -207,6 +233,22 @@ describe("buildInsights: net worth", () => {
     ).netWorth;
     if (result.status !== "ready") throw new Error(result.reason);
     expect(result.points.at(-1)?.netWorth).toBeCloseTo(500000);
+  });
+
+  it("subtracts what's owed", () => {
+    const result = buildInsights(
+      input({ assets: [held("2026-11", 500000), owed("2026-11", 200000)] })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points.at(-1)?.netWorth).toBeCloseTo(300000);
+  });
+
+  it("counts a month where only a debt was logged", () => {
+    const result = buildInsights(
+      input({ assets: [held("2026-10", 100000), owed("2026-11", 40000)] })
+    ).netWorth;
+    if (result.status !== "ready") throw new Error(result.reason);
+    expect(result.points.at(-1)?.netWorth).toBeCloseTo(-40000);
   });
 
   it("splits each month's change into what was saved and everything else, adding up", () => {
@@ -407,6 +449,15 @@ describe("buildInsights: FI progress", () => {
     expect(fi.fiNumber).toBeCloseTo(4000000);
   });
 
+  it("measures progress from net worth, debts subtracted", () => {
+    const fi = fiOf({
+      assets: [held("2026-11", 400000), owed("2026-11", 100000)],
+      spending: [spent("2026-11", 10000)],
+    });
+    expect(fi.netWorth).toBeCloseTo(300000);
+    expect(fi.progress).toBeCloseTo(300000 / 3000000);
+  });
+
   it("counts locked sources in the progress", () => {
     const fi = fiOf({
       assets: [held("2026-11", 100000), held("2026-11", 200000, { locked: true })],
@@ -582,6 +633,27 @@ describe("buildInsights: currency exposure", () => {
     expect(exposure.currencies).toEqual(["SEK", "NZD"]);
   });
 
+  it("shows what's owned only: a loan isn't a negative currency", () => {
+    const exposure = exposureOf({
+      monthRates: { "2026-10": RATES, "2026-11": { USD: 1, SEK: 10, NZD: 2.5 } },
+      assets: [
+        held("2026-10", 100000),
+        owed("2026-10", 1000, { currency: "NZD" }),
+        held("2026-11", 100000),
+        owed("2026-11", 1000, { currency: "NZD" }),
+      ],
+    });
+    expect(exposure.points.at(-1)?.byCurrency).toEqual({ SEK: 100000 });
+    expect(exposure.currencies).toEqual(["SEK"]);
+    expect(exposure.points.at(-1)?.fxEffect).toBeCloseTo(0);
+  });
+
+  it("waits when only debts are logged", () => {
+    expect(buildInsights(input({ assets: [owed("2026-11", 1000)] })).currencyExposure.status).toBe(
+      "waiting"
+    );
+  });
+
   it("puts a rate change with unchanged values down to exchange rates only", () => {
     // 1000 NZD both months: 5000 SEK in October, 4000 SEK in November.
     const exposure = exposureOf({
@@ -706,6 +778,14 @@ describe("buildInsights: inflation-adjusted", () => {
     expect(october?.realNetWorth).toBeCloseTo(1100);
     expect(october?.realSpending).toBeCloseTo(550);
     expect(inflation.points.at(-1)?.realNetWorth).toBeCloseTo(1100); // no real growth
+  });
+
+  it("adjusts net worth with debts subtracted", () => {
+    const inflation = inflationOf({
+      cpi: { "2026-10": 100, "2026-11": 110 },
+      assets: [held("2026-10", 1500), owed("2026-10", 500), held("2026-11", 1100)],
+    });
+    expect(inflation.points.find((p) => p.month === "2026-10")?.realNetWorth).toBeCloseTo(1100);
   });
 
   it("carries the latest index forward over months not published yet", () => {

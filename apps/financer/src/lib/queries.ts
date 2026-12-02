@@ -507,6 +507,7 @@ export async function getInsightsInput(
         sourceId: financerAssetEntries.sourceId,
         value: financerAssetEntries.value,
         currency: financerAssetSources.currency,
+        kind: financerAssetSources.kind,
         locked: financerAssetSources.locked,
       })
       .from(financerAssetEntries)
@@ -522,5 +523,15 @@ export async function getInsightsInput(
   ];
   const monthRates = await getMonthExchangeRates(months);
 
-  return { spending, income, assets, monthRates, homeCurrency, range, currentMonth, fi, cpi };
+  return {
+    spending,
+    income,
+    assets: assets.map((row) => ({ ...row, kind: toAssetKind(row.kind) })),
+    monthRates,
+    homeCurrency,
+    range,
+    currentMonth,
+    fi,
+    cpi,
+  };
 }
