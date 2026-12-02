@@ -309,6 +309,13 @@
       "when": 1796031539771,
       "tag": "0043_user_role",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796195401019,
+      "tag": "0044_asset_source_kind",
+      "breakpoints": true
     }
   ]
 }

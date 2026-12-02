@@ -80,7 +80,7 @@ function convertAssetRows(
   homeCurrency: string
 ): AssetRow[] {
   const rateTo = rates[homeCurrency];
-  const merged = new Map<string, { sourceId: string; total: number }>();
+  const merged = new Map<string, { sourceId: string; kind: AssetRow["kind"]; total: number }>();
   for (const row of data) {
     const rateFrom = rates[row.currency];
     const converted = rateFrom && rateTo ? row.total * (rateTo / rateFrom) : row.total;
@@ -88,12 +88,13 @@ function convertAssetRows(
     if (existing) {
       existing.total += converted;
     } else {
-      merged.set(row.name, { sourceId: row.sourceId, total: converted });
+      merged.set(row.name, { sourceId: row.sourceId, kind: row.kind, total: converted });
     }
   }
-  return Array.from(merged.entries()).map(([name, { sourceId, total }]) => ({
+  return Array.from(merged.entries()).map(([name, { sourceId, kind, total }]) => ({
     name,
     sourceId,
+    kind,
     currency: homeCurrency,
     total,
   }));
@@ -144,12 +145,14 @@ function sourceCombinePreview(
 ): CombinePreview[] {
   return planSourceCombine(entries.map((e) => ({ ...e, value: e.value.toFixed(2) }))).map((g) => {
     const source = sources.find((s) => s.id === g.sourceId);
+    // A debt is stored negative; the preview shows what's owed, never a minus.
+    const owed = source && "kind" in source && source.kind === "debt";
     return {
       key: g.sourceId,
-      label: source?.name ?? "Unknown source",
+      label: owed ? `${source.name} (owed)` : (source?.name ?? "Unknown source"),
       currency: source?.currency ?? "",
       count: g.ids.length,
-      total: Number(g.total),
+      total: owed ? Math.abs(Number(g.total)) : Number(g.total),
     };
   });
 }
@@ -362,7 +365,11 @@ export default async function FinancerPage({
       {view === "assets" && (
         <>
           <AssetsChart
-            data={convertAssetRows(assetsData, assetsRates, assetsHomeCurrency)}
+            data={convertAssetRows(
+              assetsData.filter((row) => row.kind === "asset"),
+              assetsRates,
+              assetsHomeCurrency
+            )}
             sources={assetSources}
           />
           <AssetSourcesList sources={assetSources} month={month} entries={assetEntries} />

@@ -37,7 +37,11 @@ export const financerAssetSources = pgTable("financer_asset_sources", {
   name: text("name").notNull(),
   currency: text("currency").notNull(),
   color: text("color"),
+  // What the source is: "asset" (owned) or "debt" (owed). A debt's entries are stored negative,
+  // so a sum over sources is net worth. The list lives in Financer's constants.
+  kind: text("kind").notNull().default("asset"),
   // Locked until retirement (a pension): left out of runway, kept in net worth and FI.
+  // Never set on a debt.
   locked: boolean("locked").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

@@ -55,7 +55,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     setEditingSource(source);
     setName(source.name);
     setCurrency(source.currency);
-    setLocked(source.locked);
+    setLocked(source.kind === "debt" ? false : source.locked);
   }
 
   function handleEditClose() {
@@ -121,7 +121,8 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
 
   function openEditEntry(entry: AssetEntryRow) {
     setEditingEntry(entry);
-    setEditEntryValue(String(entry.value));
+    // A debt is stored negative; the user always edits the positive amount owed.
+    setEditEntryValue(String(Math.abs(entry.value)));
   }
 
   function handleEditEntryClose() {
@@ -179,10 +180,15 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     return <p className="text-sm text-(--text-muted)">No asset sources yet.</p>;
   }
 
-  return (
-    <>
+  // Index in the full list, so each source keeps its fallback colour across the two sections.
+  const indexed = sources.map((source, index) => ({ source, index }));
+  const assetSources = indexed.filter(({ source }) => source.kind === "asset");
+  const debtSources = indexed.filter(({ source }) => source.kind === "debt");
+
+  function renderGroup(group: typeof indexed) {
+    return (
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {sources.map((source, index) => {
+        {group.map(({ source, index }) => {
           const effectiveColor =
             source.color ??
             ASSET_SOURCE_COLORS[index % ASSET_SOURCE_COLORS.length] ??
@@ -229,10 +235,11 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                   className="flex items-center justify-between rounded-[8px] bg-(--surface-150) px-2 py-1"
                 >
                   <span className="text-sm text-(--text-secondary)">
-                    {entry.value.toLocaleString("en-US", {
+                    {Math.abs(entry.value).toLocaleString("en-US", {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
+                    {source.kind === "debt" && " owed"}
                   </span>
                   <div className="flex items-center gap-0.5">
                     <button
@@ -283,6 +290,18 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
           );
         })}
       </ul>
+    );
+  }
+
+  return (
+    <>
+      {assetSources.length > 0 && renderGroup(assetSources)}
+      {debtSources.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-(--text-secondary)">Debts</h3>
+          {renderGroup(debtSources)}
+        </div>
+      )}
 
       <ActionModal
         isOpen={!!editingSource}
@@ -293,11 +312,13 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
           <div className="flex flex-col gap-3">
             <TextInput value={name} onChange={setName} placeholder="Name" />
             <TextInput value={currency} onChange={setCurrency} placeholder="Currency (e.g. EUR)" />
-            <Switch
-              checked={locked}
-              onCheckedChange={setLocked}
-              label="Locked until retirement (left out of runway)"
-            />
+            {editingSource?.kind !== "debt" && (
+              <Switch
+                checked={locked}
+                onCheckedChange={setLocked}
+                label="Locked until retirement (left out of runway)"
+              />
+            )}
           </div>
         }
         primaryButton={{ label: "Save", loading: isPending, onClick: handleEditSubmit }}
@@ -379,6 +400,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
           <div className="flex flex-col gap-3">
             <p className="text-sm text-(--text-muted)">
               {loggingSource?.name} · {loggingSource?.currency} · {formatMonth(month)}
+              {loggingSource?.kind === "debt" && " · amount owed"}
             </p>
             <TextInput
               value={logValue}
