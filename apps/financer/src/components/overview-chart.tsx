@@ -7,7 +7,22 @@ import {
   INCOME_SOURCE_COLORS,
 } from "@/lib/constants";
 import type { AssetSourceRow, IncomeSourceRow, MonthlyTotals } from "@/lib/queries";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+// The same colour as the net worth line on Insights.
+const NET_WORTH_COLOR = "var(--primary)";
+const NET_WORTH_KEY = "netWorth";
 
 function formatMonthLabel(month: string): string {
   return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
@@ -60,7 +75,9 @@ function ChartTooltip({
             }}
           />
           <span>
-            {item.name}: {formatAmount(item.value)}
+            {item.dataKey.startsWith("debts_")
+              ? `${item.name}: ${formatAmount(Math.abs(item.value))} owed`
+              : `${item.name}: ${formatAmount(item.value)}`}
           </span>
         </div>
       ))}
@@ -72,8 +89,10 @@ const STACK_LABELS: Record<string, string> = {
   spending: "Spending",
   income: "Income",
   assets: "Assets",
+  debts: "Debts owed",
+  netWorth: "Net worth",
 };
-const STACK_ORDER = ["spending", "assets", "income"];
+const STACK_ORDER = ["spending", "assets", "debts", "netWorth", "income"];
 
 function AllChartTooltip({
   active,
@@ -128,7 +147,8 @@ function AllChartTooltip({
             }}
           />
           <span>
-            {STACK_LABELS[prefix] ?? prefix}: {formatAmount(total)}
+            {STACK_LABELS[prefix] ?? prefix}:{" "}
+            {formatAmount(prefix === "debts" ? Math.abs(total) : total)}
           </span>
         </div>
       ))}
@@ -148,12 +168,15 @@ export function OverviewChart({
   const hasAnyData = data.some(
     (d) =>
       d.spending > 0 ||
-      Object.values(d.assets).some((v) => v > 0) ||
+      Object.values(d.assets).some((v) => v !== 0) ||
+      Object.values(d.debts).some((v) => v !== 0) ||
       Object.values(d.income).some((v) => v > 0)
   );
   if (!hasAnyData) return null;
 
   const allAssetSources = Array.from(new Set(data.flatMap((d) => Object.keys(d.assets))));
+  const allDebtSources = Array.from(new Set(data.flatMap((d) => Object.keys(d.debts))));
+  const hasDebts = allDebtSources.length > 0;
   const allIncomeSources = Array.from(new Set(data.flatMap((d) => Object.keys(d.income))));
   const allCategories = Array.from(new Set(data.flatMap((d) => Object.keys(d.spendingByCategory))));
 
@@ -161,8 +184,15 @@ export function OverviewChart({
     month: d.month,
     spending: d.spending,
     totalAssets: Object.values(d.assets).reduce((a, b) => a + b, 0),
+    // Owned plus owed (debts are negative); null for a month with nothing logged, so the
+    // line skips it instead of dropping to zero.
+    [NET_WORTH_KEY]:
+      Object.keys(d.assets).length + Object.keys(d.debts).length > 0
+        ? [...Object.values(d.assets), ...Object.values(d.debts)].reduce((a, b) => a + b, 0)
+        : null,
     totalIncome: Object.values(d.income).reduce((a, b) => a + b, 0),
     ...Object.fromEntries(allAssetSources.map((s) => [`assets_${s}`, d.assets[s] ?? 0])),
+    ...Object.fromEntries(allDebtSources.map((s) => [`debts_${s}`, d.debts[s] ?? 0])),
     ...Object.fromEntries(allIncomeSources.map((s) => [`income_${s}`, d.income[s] ?? 0])),
     ...Object.fromEntries(
       allCategories.map((c) => [`spending_${c}`, d.spendingByCategory[c] ?? 0])
@@ -170,6 +200,36 @@ export function OverviewChart({
   }));
 
   const axisTickProps = { fontSize: 10, fill: "var(--text-subtle)" };
+
+  const assetColor = (sourceName: string, i: number) =>
+    assetSources.find((s) => s.name === sourceName)?.color ??
+    ASSET_SOURCE_COLORS[i % ASSET_SOURCE_COLORS.length] ??
+    FALLBACK_COLOR;
+
+  // Debts stack below the axis (stackOffset "sign"), the last one rounded at the bottom.
+  const debtBars = (keyPrefix: string) =>
+    allDebtSources.map((sourceName, i) => (
+      <Bar
+        key={`${keyPrefix}debts_${sourceName}`}
+        dataKey={`debts_${sourceName}`}
+        stackId="assets"
+        fill={assetColor(sourceName, allAssetSources.length + i)}
+        name={sourceName}
+        radius={i === allDebtSources.length - 1 ? [0, 0, 4, 4] : [0, 0, 0, 0]}
+      />
+    ));
+
+  const netWorthLine = (
+    <Line
+      dataKey={NET_WORTH_KEY}
+      name="Net worth"
+      stroke={NET_WORTH_COLOR}
+      strokeWidth={2}
+      dot={{ r: 2, fill: NET_WORTH_COLOR }}
+      connectNulls
+      isAnimationActive={false}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-8">
@@ -206,11 +266,11 @@ export function OverviewChart({
         </ResponsiveContainer>
       </div>
 
-      {/* Assets by source */}
+      {/* Assets by source: owned above the axis, owed below, net worth across */}
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium text-(--text-secondary)">Assets</h3>
         <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={chartData} barGap={4} barCategoryGap="30%">
+          <ComposedChart data={chartData} barGap={4} barCategoryGap="30%" stackOffset="sign">
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="month"
@@ -225,23 +285,20 @@ export function OverviewChart({
               isAnimationActive={false}
               wrapperStyle={{ zIndex: 100 }}
             />
-            {allAssetSources.map((sourceName, i) => {
-              const color =
-                assetSources.find((s) => s.name === sourceName)?.color ??
-                ASSET_SOURCE_COLORS[i % ASSET_SOURCE_COLORS.length] ??
-                FALLBACK_COLOR;
-              return (
-                <Bar
-                  key={sourceName}
-                  dataKey={`assets_${sourceName}`}
-                  stackId="assets"
-                  fill={color}
-                  name={sourceName}
-                  radius={i === allAssetSources.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                />
-              );
-            })}
-          </BarChart>
+            {hasDebts && <ReferenceLine y={0} stroke="var(--border-strong)" />}
+            {allAssetSources.map((sourceName, i) => (
+              <Bar
+                key={sourceName}
+                dataKey={`assets_${sourceName}`}
+                stackId="assets"
+                fill={assetColor(sourceName, i)}
+                name={sourceName}
+                radius={i === allAssetSources.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
+              />
+            ))}
+            {debtBars("")}
+            {netWorthLine}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
 
@@ -288,7 +345,7 @@ export function OverviewChart({
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium text-(--text-secondary)">All</h3>
         <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={chartData} barGap={4} barCategoryGap="30%">
+          <ComposedChart data={chartData} barGap={4} barCategoryGap="30%" stackOffset="sign">
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="month"
@@ -345,7 +402,10 @@ export function OverviewChart({
                 />
               );
             })}
-          </BarChart>
+            {debtBars("all_")}
+            {hasDebts && <ReferenceLine y={0} stroke="var(--border-strong)" />}
+            {netWorthLine}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </div>
