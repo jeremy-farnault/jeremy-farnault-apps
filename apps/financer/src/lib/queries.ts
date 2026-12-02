@@ -92,7 +92,10 @@ export type SpendingCategoryRow = {
 export type MonthlyTotals = {
   month: string;
   spending: number;
+  /** What's owned, by source name. */
   assets: Record<string, number>;
+  /** What's owed, by source name: negative, as stored. */
+  debts: Record<string, number>;
   income: Record<string, number>;
   spendingByCategory: Record<string, number>;
 };
@@ -404,6 +407,7 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
         value: financerAssetEntries.value,
         name: financerAssetSources.name,
         currency: financerAssetSources.currency,
+        kind: financerAssetSources.kind,
       })
       .from(financerAssetEntries)
       .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
@@ -435,7 +439,7 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
   const result = new Map<string, MonthlyTotals>(
     months.map((m) => [
       m,
-      { month: m, spending: 0, assets: {}, income: {}, spendingByCategory: {} },
+      { month: m, spending: 0, assets: {}, debts: {}, income: {}, spendingByCategory: {} },
     ])
   );
 
@@ -452,8 +456,8 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
   for (const row of assetRows) {
     const entry = result.get(row.month);
     if (entry) {
-      entry.assets[row.name] =
-        (entry.assets[row.name] ?? 0) + convert(row.value, row.currency, row.month);
+      const bucket = toAssetKind(row.kind) === "debt" ? entry.debts : entry.assets;
+      bucket[row.name] = (bucket[row.name] ?? 0) + convert(row.value, row.currency, row.month);
     }
   }
 
