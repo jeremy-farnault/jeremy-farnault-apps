@@ -8,9 +8,18 @@ import {
   updateAssetSource,
   updateAssetSourceColor,
 } from "@/lib/actions";
+import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/lib/asset-kinds";
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { AssetEntryRow, AssetSourceRow } from "@/lib/queries";
-import { ActionModal, COLOR_PALETTE, ColorPicker, Switch, TextInput } from "@jf/ui";
+import {
+  ActionModal,
+  COLOR_PALETTE,
+  ColorPicker,
+  Select,
+  SelectItem,
+  Switch,
+  TextInput,
+} from "@jf/ui";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -35,6 +44,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
   const [coloringSourceId, setColoringSourceId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("");
+  const [kind, setKind] = useState<AssetKind>("asset");
   const [locked, setLocked] = useState(false);
   const [logValue, setLogValue] = useState("");
   const [logValueError, setLogValueError] = useState<string | undefined>();
@@ -55,6 +65,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     setEditingSource(source);
     setName(source.name);
     setCurrency(source.currency);
+    setKind(source.kind);
     setLocked(source.kind === "debt" ? false : source.locked);
   }
 
@@ -62,6 +73,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     setEditingSource(null);
     setName("");
     setCurrency("");
+    setKind("asset");
     setLocked(false);
   }
 
@@ -69,7 +81,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     if (!editingSource || !name.trim() || !currency.trim()) return;
     startTransition(async () => {
       try {
-        await updateAssetSource(editingSource.id, { name, currency, locked });
+        await updateAssetSource(editingSource.id, { name, currency, kind, locked });
         toast.success("Source updated");
         handleEditClose();
       } catch (err) {
@@ -312,7 +324,25 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
           <div className="flex flex-col gap-3">
             <TextInput value={name} onChange={setName} placeholder="Name" />
             <TextInput value={currency} onChange={setCurrency} placeholder="Currency (e.g. EUR)" />
-            {editingSource?.kind !== "debt" && (
+            <Select
+              value={kind}
+              onValueChange={(v) => isAssetKind(v) && setKind(v)}
+              placeholder="Kind"
+            >
+              {ASSET_KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {ASSET_KIND_LABELS[k]}
+                </SelectItem>
+              ))}
+            </Select>
+            {editingSource?.hasEntries && kind !== editingSource.kind && (
+              <p className="text-xs text-(--text-muted)">
+                {kind === "debt"
+                  ? "Every amount logged for this source becomes an amount owed."
+                  : "Every amount logged for this source becomes an amount owned."}
+              </p>
+            )}
+            {kind !== "debt" && (
               <Switch
                 checked={locked}
                 onCheckedChange={setLocked}

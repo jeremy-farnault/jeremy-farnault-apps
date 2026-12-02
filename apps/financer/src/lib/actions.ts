@@ -12,7 +12,7 @@ import {
   financerUserSettings,
   withTransaction,
 } from "@jf/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { type AssetKind, isAssetKind, storedAssetValue, toAssetKind } from "./asset-kinds";
@@ -182,22 +182,41 @@ export async function createAssetSource(data: {
 
 export async function updateAssetSource(
   id: string,
-  data: { name: string; currency: string; locked: boolean }
+  data: { name: string; currency: string; kind: AssetKind; locked: boolean }
 ): Promise<void> {
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
+  if (!isAssetKind(data.kind)) throw new Error("Unknown kind");
   const userId = await getAuthUserId();
-  const kind = await getAssetSourceKind(userId, id);
-  await db
-    .update(financerAssetSources)
-    .set({
-      name: data.name.trim(),
-      currency: data.currency.trim().toUpperCase(),
-      // A debt is never locked: the flag means "a pension I can't touch".
-      locked: kind === "debt" ? false : data.locked,
-      updatedAt: new Date(),
-    })
-    .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
+  await withTransaction(async (tx) => {
+    const [source] = await tx
+      .select({ kind: financerAssetSources.kind })
+      .from(financerAssetSources)
+      .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)))
+      .for("update");
+    if (!source) throw new Error("Source not found");
+
+    await tx
+      .update(financerAssetSources)
+      .set({
+        name: data.name.trim(),
+        currency: data.currency.trim().toUpperCase(),
+        kind: data.kind,
+        // A debt is never locked: the flag means "a pension I can't touch".
+        locked: data.kind === "debt" ? false : data.locked,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
+
+    // Switching between owned and owed flips the whole history with it, so a source is
+    // never half asset, half debt.
+    if (toAssetKind(source.kind) !== data.kind) {
+      await tx
+        .update(financerAssetEntries)
+        .set({ value: sql`-${financerAssetEntries.value}`, updatedAt: new Date() })
+        .where(and(eq(financerAssetEntries.sourceId, id), eq(financerAssetEntries.userId, userId)));
+    }
+  });
   revalidatePath("/", "layout");
 }
 
