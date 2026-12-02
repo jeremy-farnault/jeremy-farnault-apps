@@ -1,6 +1,7 @@
 "use client";
 
 import { addAssetEntry, createAssetSource } from "@/lib/actions";
+import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/lib/asset-kinds";
 import { CURRENCIES } from "@/lib/constants";
 import type { AssetSourceRow } from "@/lib/queries";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
@@ -28,6 +29,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [name, setName] = useState("");
   const [sourceCurrency, setSourceCurrency] = useState("");
+  const [kind, setKind] = useState<AssetKind>("asset");
   const [isAddSourcePending, startAddSourceTransition] = useTransition();
 
   // Bulk log modal state
@@ -43,13 +45,14 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
     setAddSourceOpen(false);
     setName("");
     setSourceCurrency("");
+    setKind("asset");
   }
 
   function handleAddSourceSubmit() {
     if (!name.trim() || !sourceCurrency.trim()) return;
     startAddSourceTransition(async () => {
       try {
-        await createAssetSource({ name, currency: sourceCurrency });
+        await createAssetSource({ name, currency: sourceCurrency, kind });
         toast.success("Source added");
         handleAddSourceClose();
       } catch (err) {
@@ -164,6 +167,22 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
         content={
           <div className="flex flex-col gap-3">
             <TextInput value={name} onChange={setName} placeholder="Name" />
+            <Select
+              value={kind}
+              onValueChange={(v) => isAssetKind(v) && setKind(v)}
+              placeholder="Kind"
+            >
+              {ASSET_KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {ASSET_KIND_LABELS[k]}
+                </SelectItem>
+              ))}
+            </Select>
+            {kind === "debt" && (
+              <p className="text-xs text-(--text-muted)">
+                Log what you owe as a positive amount. It counts against your net worth.
+              </p>
+            )}
             <Select value={sourceCurrency} onValueChange={setSourceCurrency} placeholder="Currency">
               {CURRENCIES.map((c) => (
                 <SelectItem key={c} value={c}>
@@ -204,7 +223,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
                       >
                         {sources.map((s) => (
                           <SelectItem key={s.id} value={s.id}>
-                            {s.name}
+                            {s.kind === "debt" ? `${s.name} (owed)` : s.name}
                           </SelectItem>
                         ))}
                       </Select>

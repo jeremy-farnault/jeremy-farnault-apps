@@ -12,6 +12,7 @@ import {
   refreshCpiIfStale,
 } from "@jf/db";
 import { and, eq, inArray } from "drizzle-orm";
+import { type AssetKind, toAssetKind } from "./asset-kinds";
 import { FI_DEFAULTS } from "./constants";
 import type { InsightsInput, InsightsRange } from "./insights";
 import { monthConverter } from "./month-rates";
@@ -37,12 +38,15 @@ export type AssetRow = {
   sourceId: string;
   name: string;
   currency: string;
+  kind: AssetKind;
+  /** Signed: a debt's total is negative. */
   total: number;
 };
 
 export type AssetEntryRow = {
   id: string;
   sourceId: string;
+  /** Signed: a debt's entry is negative. */
   value: number;
 };
 
@@ -51,7 +55,8 @@ export type AssetSourceRow = {
   name: string;
   currency: string;
   color: string | null;
-  /** Locked until retirement (a pension): left out of runway. */
+  kind: AssetKind;
+  /** Locked until retirement (a pension): left out of runway. Never set on a debt. */
   locked: boolean;
   hasEntries: boolean;
 };
@@ -146,6 +151,7 @@ export async function getAssetsForMonth(userId: string, month: string): Promise<
       sourceId: financerAssetEntries.sourceId,
       name: financerAssetSources.name,
       currency: financerAssetSources.currency,
+      kind: financerAssetSources.kind,
       value: financerAssetEntries.value,
     })
     .from(financerAssetEntries)
@@ -162,6 +168,7 @@ export async function getAssetsForMonth(userId: string, month: string): Promise<
         sourceId: row.sourceId,
         name: row.name,
         currency: row.currency,
+        kind: toAssetKind(row.kind),
         total: Number(row.value),
       });
     }
@@ -208,6 +215,7 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
         name: financerAssetSources.name,
         currency: financerAssetSources.currency,
         color: financerAssetSources.color,
+        kind: financerAssetSources.kind,
         locked: financerAssetSources.locked,
         createdAt: financerAssetSources.createdAt,
       })
@@ -222,7 +230,11 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
   const sourceIdsWithEntries = new Set(entrySources.map((r) => r.sourceId));
   return sources
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-    .map(({ createdAt: _, ...s }) => ({ ...s, hasEntries: sourceIdsWithEntries.has(s.id) }));
+    .map(({ createdAt: _, ...s }) => ({
+      ...s,
+      kind: toAssetKind(s.kind),
+      hasEntries: sourceIdsWithEntries.has(s.id),
+    }));
 }
 
 export async function getIncomeForMonth(userId: string, month: string): Promise<IncomeRow[]> {

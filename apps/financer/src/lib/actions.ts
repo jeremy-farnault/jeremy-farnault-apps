@@ -15,6 +15,7 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { type AssetKind, isAssetKind, storedAssetValue, toAssetKind } from "./asset-kinds";
 import {
   planSourceCombine,
   planSpendingCombine,
@@ -164,14 +165,17 @@ export async function deleteSpendingCategory(id: string): Promise<void> {
 export async function createAssetSource(data: {
   name: string;
   currency: string;
+  kind: AssetKind;
 }): Promise<void> {
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
+  if (!isAssetKind(data.kind)) throw new Error("Unknown kind");
   const userId = await getAuthUserId();
   await db.insert(financerAssetSources).values({
     userId,
     name: data.name.trim(),
     currency: data.currency.trim().toUpperCase(),
+    kind: data.kind,
   });
   revalidatePath("/", "layout");
 }
@@ -183,12 +187,14 @@ export async function updateAssetSource(
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
   const userId = await getAuthUserId();
+  const kind = await getAssetSourceKind(userId, id);
   await db
     .update(financerAssetSources)
     .set({
       name: data.name.trim(),
       currency: data.currency.trim().toUpperCase(),
-      locked: data.locked,
+      // A debt is never locked: the flag means "a pension I can't touch".
+      locked: kind === "debt" ? false : data.locked,
       updatedAt: new Date(),
     })
     .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
@@ -212,23 +218,36 @@ export async function deleteAssetSource(id: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+/** The kind of one of the user's asset sources. Throws when the source isn't theirs. */
+async function getAssetSourceKind(userId: string, sourceId: string): Promise<AssetKind> {
+  const [source] = await db
+    .select({ kind: financerAssetSources.kind })
+    .from(financerAssetSources)
+    .where(and(eq(financerAssetSources.id, sourceId), eq(financerAssetSources.userId, userId)));
+  if (!source) throw new Error("Source not found");
+  return toAssetKind(source.kind);
+}
+
+// The user types a positive amount; the sign is applied here only, from the source's kind.
 export async function addAssetEntry(sourceId: string, month: string, value: string): Promise<void> {
-  const numericValue = Number(value);
-  if (!value.trim() || Number.isNaN(numericValue) || numericValue < 0)
-    throw new Error("Value must be a valid number");
   const userId = await getAuthUserId();
-  await db.insert(financerAssetEntries).values({ userId, sourceId, value, month });
+  const stored = storedAssetValue(await getAssetSourceKind(userId, sourceId), value);
+  await db.insert(financerAssetEntries).values({ userId, sourceId, value: stored, month });
   revalidatePath("/", "layout");
 }
 
 export async function updateAssetEntry(id: string, value: string): Promise<void> {
-  const numericValue = Number(value);
-  if (!value.trim() || Number.isNaN(numericValue) || numericValue < 0)
-    throw new Error("Value must be a valid number");
   const userId = await getAuthUserId();
+  const [entry] = await db
+    .select({ kind: financerAssetSources.kind })
+    .from(financerAssetEntries)
+    .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
+    .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
+  if (!entry) throw new Error("Entry not found");
+  const stored = storedAssetValue(toAssetKind(entry.kind), value);
   await db
     .update(financerAssetEntries)
-    .set({ value, updatedAt: new Date() })
+    .set({ value: stored, updatedAt: new Date() })
     .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
   revalidatePath("/", "layout");
 }
