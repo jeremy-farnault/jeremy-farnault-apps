@@ -7,9 +7,14 @@ import {
 } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 
+/** What a source is in Financer: owned, or owed. */
+export type AssetKind = "asset" | "debt";
+
 export interface AssetRow {
   name: string;
   currency: string;
+  kind: AssetKind;
+  /** Signed, as Financer stores it: a debt's value is negative. */
   value: number;
 }
 
@@ -25,7 +30,8 @@ export interface CurrentAssetsData {
 /**
  * Assemble the user's asset values for a given `month` (YYYY-MM), mirroring the
  * Financer app's `getAssetsForMonth`: `financerAssetEntries` joined to sources for
- * name/currency, summed per (name, currency) in their own currency. Also returns
+ * name/currency/kind, summed per (name, currency, kind) in their own currency. Debts
+ * are negative, as stored, so a plain sum of every row is net worth. Also returns
  * the user's home currency and the month's exchange rates (through the same shared
  * reader as Financer, so both convert a month alike) so the caller can convert.
  */
@@ -34,6 +40,7 @@ export async function getCurrentAssets(userId: string, month: string): Promise<C
     .select({
       name: financerAssetSources.name,
       currency: financerAssetSources.currency,
+      kind: financerAssetSources.kind,
       value: financerAssetEntries.value,
     })
     .from(financerAssetEntries)
@@ -42,11 +49,12 @@ export async function getCurrentAssets(userId: string, month: string): Promise<C
 
   const grouped = new Map<string, AssetRow>();
   for (const row of entryRows) {
-    const key = `${row.name}::${row.currency}`;
+    const kind: AssetKind = row.kind === "debt" ? "debt" : "asset";
+    const key = `${row.name}::${row.currency}::${kind}`;
     const value = Number(row.value);
     const existing = grouped.get(key);
     if (existing) existing.value += value;
-    else grouped.set(key, { name: row.name, currency: row.currency, value });
+    else grouped.set(key, { name: row.name, currency: row.currency, kind, value });
   }
   const rows = [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name));
 

@@ -26,8 +26,8 @@ describe("executeGetCurrentAssets", () => {
       homeCurrency: "USD",
       rates: { USD: 1, EUR: 0.9 },
       rows: [
-        { name: "Bank", currency: "USD", value: 500 },
-        { name: "Broker", currency: "EUR", value: 1000 },
+        { name: "Bank", currency: "USD", kind: "asset", value: 500 },
+        { name: "Broker", currency: "EUR", kind: "asset", value: 1000 },
       ],
     });
 
@@ -38,6 +38,8 @@ describe("executeGetCurrentAssets", () => {
       month: "2026-09",
       home_currency: "USD",
       total: 1611.11,
+      assets_total: 1611.11,
+      debts_total: 0,
       by_source: [
         { name: "Bank", value: 500, currency: "USD" },
         { name: "Broker", value: 1000, currency: "EUR" },
@@ -45,11 +47,50 @@ describe("executeGetCurrentAssets", () => {
     });
   });
 
+  it("gives the total net of debts, and lists debts as owed with positive amounts", async () => {
+    // Debts are stored negative. EUR −900 -> USD: −900 * (1 / 0.9) = −1000.
+    mockedGetCurrentAssets.mockResolvedValue({
+      homeCurrency: "USD",
+      rates: { USD: 1, EUR: 0.9 },
+      rows: [
+        { name: "Bank", currency: "USD", kind: "asset", value: 5000 },
+        { name: "Car loan", currency: "EUR", kind: "debt", value: -900 },
+      ],
+    });
+
+    const result = await executeGetCurrentAssets("user-1", {});
+    expect(JSON.parse(result)).toEqual({
+      month: "2026-09",
+      home_currency: "USD",
+      total: 4000,
+      assets_total: 5000,
+      debts_total: 1000,
+      by_source: [
+        { name: "Bank", value: 5000, currency: "USD" },
+        { name: "Car loan", value: 900, currency: "EUR", owed: true },
+      ],
+    });
+  });
+
+  it("falls back to the raw amount for a debt whose currency rate is missing", async () => {
+    mockedGetCurrentAssets.mockResolvedValue({
+      homeCurrency: "USD",
+      rates: { USD: 1 }, // no JPY rate
+      rows: [
+        { name: "Bank", currency: "USD", kind: "asset", value: 1000 },
+        { name: "Yen loan", currency: "JPY", kind: "debt", value: -300 },
+      ],
+    });
+
+    const result = await executeGetCurrentAssets("user-1", {});
+    expect(JSON.parse(result)).toMatchObject({ total: 700, assets_total: 1000, debts_total: 300 });
+  });
+
   it("falls back to the raw amount when a currency rate is missing", async () => {
     mockedGetCurrentAssets.mockResolvedValue({
       homeCurrency: "USD",
       rates: { USD: 1 }, // no JPY rate
-      rows: [{ name: "Yen Stash", currency: "JPY", value: 300 }],
+      rows: [{ name: "Yen Stash", currency: "JPY", kind: "asset", value: 300 }],
     });
 
     const result = await executeGetCurrentAssets("user-1", {});
@@ -64,6 +105,8 @@ describe("executeGetCurrentAssets", () => {
       month: "2026-09",
       home_currency: "EUR",
       total: 0,
+      assets_total: 0,
+      debts_total: 0,
       by_source: [],
     });
   });
@@ -72,6 +115,7 @@ describe("executeGetCurrentAssets", () => {
     const rows = Array.from({ length: 60 }, (_, i) => ({
       name: `Source ${i}`,
       currency: "USD",
+      kind: "asset" as const,
       value: 1,
     }));
     mockedGetCurrentAssets.mockResolvedValue({ homeCurrency: "USD", rates: { USD: 1 }, rows });

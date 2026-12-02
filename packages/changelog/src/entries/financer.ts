@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-debts-net-worth",
+    date: "2026-12-02",
+    kind: "new",
+    title: "Track debts and see your real net worth",
+    description:
+      "Log a mortgage or a loan next to your assets. Savings, Overview and Insights now show your net worth with what you owe taken out, and Aider's answers about your assets do too.",
+    apps: ["financer", "aider"],
+  },
+  {
     id: "financer-insights-inflation",
     date: "2026-11-29",
     kind: "new",
