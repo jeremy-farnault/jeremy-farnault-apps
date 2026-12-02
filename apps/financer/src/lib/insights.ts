@@ -1,3 +1,4 @@
+import type { AssetKind } from "./asset-kinds";
 import { DRIFT_THRESHOLDS, FI_DEFAULTS } from "./constants";
 import { type Rates, monthConverter } from "./month-rates";
 
@@ -23,12 +24,14 @@ export interface InsightsInput {
     value: string | number;
     currency: string;
   }[];
-  /** Asset values, in their source's currency, with the source's locked flag. */
+  /** Asset values, in their source's currency, with the source's kind and locked flag. A debt's
+   * value is negative (as stored), so summing every row gives net worth. */
   assets: {
     month: string;
     sourceId: string;
     value: string | number;
     currency: string;
+    kind: AssetKind;
     locked: boolean;
   }[];
   /** Month rates, as `getMonthExchangeRates` returns them (the current month at live rates). */
@@ -293,10 +296,14 @@ export function buildInsights(input: InsightsInput): Insights {
   const assetMonths = new Set<string>();
   const assetRows = new Map<string, InsightsInput["assets"]>();
   for (const row of input.assets) {
+    // A month with only a debt logged still counts as logged.
     assetMonths.add(row.month);
-    assetRows.set(row.month, [...(assetRows.get(row.month) ?? []), row]);
     const value = convert(row.value, row.currency, row.month);
+    // Net worth (and FI, inflation) sums everything, debts included.
     allAssets.set(row.month, (allAssets.get(row.month) ?? 0) + value);
+    // Currency exposure and runway are about what's owned.
+    if (row.kind === "debt") continue;
+    assetRows.set(row.month, [...(assetRows.get(row.month) ?? []), row]);
     if (row.locked) continue;
     usableAssets.set(row.month, (usableAssets.get(row.month) ?? 0) + value);
   }
