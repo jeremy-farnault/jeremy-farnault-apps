@@ -5,9 +5,10 @@
  * 12:30, 18:00 and 21:30 makes no care mistakes, and the yen holds over a
  * month. Change a number, run the tests.
  *
- * The daily routine the numbers are built around: a 2 h Cook at breakfast
- * and dinner, an Onigiri for lunch with a 2 h Nap or Sento, and a 30-min one
- * before bed. Checking in more often frees slots for Hustle and growth.
+ * The daily routine the numbers are built around (refinements ticket 01,
+ * "half the work"): a 2 h Cook at breakfast and an Onigiri for lunch; the
+ * other check-ins refill a vital only when it's low, and otherwise go to
+ * Hustle or growth. At most half the stance time goes to vitals.
  */
 export const balance = {
   /** A new furyo's stats (the POC's). */
@@ -23,24 +24,23 @@ export const balance = {
   },
 
   /**
-   * Vital points lost per hour, awake. Belly is the clock, on the spec's
-   * target: full → 25% in 5 h 15, → 0 in 7 h. Stamina and style are slower
-   * (full → 0 in 25 h and 20 h): with one stance per check-in, three vitals
-   * at belly's speed can't be kept up (the simulation ended in game over by
-   * day 4 at the POC's rates). Stamina mostly comes back with sleep. Each
-   * vital keeps its own rate. Growth stats and yen never decay in v1.
+   * Vital points lost per hour, awake. Belly is the clock: full → 25% in
+   * 9 h, → 0 in 12 h (it was 7 h in v1, which took two 2 h Cooks a day and
+   * left no time for anything else; refinements ticket 01 halved the work).
+   * Stamina and style are slower (full → 0 in 40 h and 50 h), and stamina
+   * mostly comes back with sleep. Each vital keeps its own rate. Growth
+   * stats and yen never decay.
    */
   decayPerHour: {
-    stamina: 4,
-    belly: 100 / 7,
-    style: 5,
+    stamina: 2.5,
+    belly: 100 / 16,
+    style: 2,
   },
-
   /**
    * Instant boosts, sold at the konbini. From the POC: its five items, plus
    * its Cram Burst and Rounds as the cram book and the arcade round. The
-   * three vital items give a quarter of a vital for ¥100, about an hour of
-   * Hustle pay (the spec's target). Growth items keep the POC's prices: they
+   * three vital items give a quarter of a vital for ¥100, half an hour of
+   * Hustle pay. Growth items keep the POC's prices: they
    * are what spare yen is for.
    */
   items: {
@@ -76,7 +76,8 @@ export const balance = {
    * give more in total but less per minute, and a 2 h vital stance fills an
    * empty vital exactly (no more overflow past 100). A 30-min vital stance
    * refills half a vital (the spec's target). Costs are small, so growth
-   * stats mostly go up, as the spec wants. Hustle: ¥50 for 30 min.
+   * stats mostly go up, as the spec wants. Hustle: ¥100 for 30 min (¥50 in
+   * v1, when an Onigiri took two hours of work), ¥200 for 2 h.
    */
   stances: {
     nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(50, 10) },
@@ -86,7 +87,7 @@ export const balance = {
     squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(10, 3) },
     train: { spot: 'pullUpBar', gain: 'power', cost: 'style', totals: totals(10, 10) },
     sento: { spot: 'sento', gain: 'style', cost: 'stamina', totals: totals(50, 10) },
-    hustle: { spot: 'hustle', gain: 'yen', cost: 'rep', totals: totals(50, 2) },
+    hustle: { spot: 'hustle', gain: 'yen', cost: 'rep', totals: totals(100, 2) },
   },
 
   /** Stance lengths, in minutes. */

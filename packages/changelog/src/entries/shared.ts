@@ -3,6 +3,30 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-furyo-easier-upkeep",
+    date: "2026-12-03",
+    kind: "improved",
+    title: "Your furyo needs you less often",
+    description:
+      "Your furyo gets hungry, tired and scruffy more slowly, and hustling pays twice as much, so a few check-ins a day are enough, with time left over for training. The badge turns red less often.",
+    apps: [
+      "aider",
+      "classer",
+      "doser",
+      "exposer",
+      "financer",
+      "gainer",
+      "indexer",
+      "journaler",
+      "noter",
+      "organiser",
+      "placer",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "all-furyo-portrait",
     date: "2026-12-01",
     kind: "improved",
