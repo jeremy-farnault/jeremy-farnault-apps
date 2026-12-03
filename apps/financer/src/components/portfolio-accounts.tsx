@@ -300,8 +300,8 @@ export function PortfolioAccounts({
   if (accounts.length === 0) {
     return (
       <p className="text-sm text-(--text-muted)">
-        No accounts with holdings yet. On Savings, add a source or edit one and pick "Account with
-        holdings" as its kind.
+        No accounts with holdings yet. On the Assets tab, add a source or edit one and pick "Account
+        with holdings" as its kind.
       </p>
     );
   }
