@@ -284,9 +284,13 @@ export default async function FinancerPage({
       : [null, [], []];
   const insights = insightsInput ? buildInsights(insightsInput) : null;
 
+  const [portfolioRates, portfolioHomeCurrency] =
+    view === "portfolio"
+      ? await Promise.all([getRatesForMonth(month), getHomeCurrency(userId)])
+      : [{}, "USD"];
   const portfolioAccounts =
     view === "portfolio"
-      ? await getPortfolioAccounts(userId, month, await getRatesForMonth(month))
+      ? await getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency)
       : [];
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
@@ -448,7 +452,13 @@ export default async function FinancerPage({
           )}
         />
       )}
-      {view === "portfolio" && <PortfolioAccounts accounts={portfolioAccounts} month={month} />}
+      {view === "portfolio" && (
+        <PortfolioAccounts
+          accounts={portfolioAccounts}
+          month={month}
+          homeCurrency={portfolioHomeCurrency}
+        />
+      )}
       {view === "overview" && sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />
       )}
