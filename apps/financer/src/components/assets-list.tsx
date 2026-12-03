@@ -51,7 +51,7 @@ export function AssetsList({
     return <p className="text-sm text-(--text-muted)">No assets logged for this month.</p>;
   }
 
-  const assets = data.filter((row) => row.kind === "asset");
+  const assets = data.filter((row) => row.kind !== "debt");
   const debts = data.filter((row) => row.kind === "debt");
 
   // Per-currency totals cover what's owned; debts are summed in the home currency below.

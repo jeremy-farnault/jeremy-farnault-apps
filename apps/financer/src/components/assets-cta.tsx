@@ -135,6 +135,9 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
     });
   }
 
+  // An account with holdings takes its value from them, on the Portfolio tab.
+  const loggableSources = sources.filter((s) => s.kind !== "holdings");
+
   return (
     <>
       <div
@@ -183,6 +186,12 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
                 Log what you owe as a positive amount. It counts against your net worth.
               </p>
             )}
+            {kind === "holdings" && (
+              <p className="text-xs text-(--text-muted)">
+                A broker account: its value is the sum of its holdings, entered on the Portfolio
+                tab.
+              </p>
+            )}
             <Select value={sourceCurrency} onValueChange={setSourceCurrency} placeholder="Currency">
               {CURRENCIES.map((c) => (
                 <SelectItem key={c} value={c}>
@@ -221,7 +230,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
                         onValueChange={(v) => updateSource(idx, v)}
                         placeholder="Source"
                       >
-                        {sources.map((s) => (
+                        {loggableSources.map((s) => (
                           <SelectItem key={s.id} value={s.id}>
                             {s.kind === "debt" ? `${s.name} (owed)` : s.name}
                           </SelectItem>

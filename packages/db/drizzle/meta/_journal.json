@@ -316,6 +316,13 @@
       "when": 1796195401019,
       "tag": "0044_asset_source_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796280925917,
+      "tag": "0045_holdings",
+      "breakpoints": true
     }
   ]
 }

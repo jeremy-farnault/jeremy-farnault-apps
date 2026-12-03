@@ -1,4 +1,4 @@
-import { boolean, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, numeric, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
@@ -37,8 +37,9 @@ export const financerAssetSources = pgTable("financer_asset_sources", {
   name: text("name").notNull(),
   currency: text("currency").notNull(),
   color: text("color"),
-  // What the source is: "asset" (owned) or "debt" (owed). A debt's entries are stored negative,
-  // so a sum over sources is net worth. The list lives in Financer's constants.
+  // What the source is: "asset" (owned, one value), "holdings" (an account whose value is the
+  // sum of its holdings, written through to its entries) or "debt" (owed). A debt's entries are
+  // stored negative, so a sum over sources is net worth. The list lives in Financer's code.
   kind: text("kind").notNull().default("asset"),
   // Locked until retirement (a pension): left out of runway, kept in net worth and FI.
   // Never set on a debt.
@@ -60,6 +61,48 @@ export const financerAssetEntries = pgTable("financer_asset_entries", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+// What an account with holdings holds: a fund, a share, or cash in one currency.
+export const financerHoldings = pgTable(
+  "financer_holdings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // The account: an asset source of kind "holdings".
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => financerAssetSources.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    currency: text("currency").notNull(),
+    // A ticker or ISIN, so a future import can recognise it.
+    ticker: text("ticker"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [unique().on(table.accountId, table.name, table.currency)]
+);
+
+// One holding's market value for one month, in the holding's currency. No row for a month
+// means the holding doesn't count that month.
+export const financerHoldingValues = pgTable(
+  "financer_holding_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    holdingId: uuid("holding_id")
+      .notNull()
+      .references(() => financerHoldings.id, { onDelete: "cascade" }),
+    month: text("month").notNull(),
+    value: numeric("value", { precision: 12, scale: 2 }).notNull(),
+    quantity: numeric("quantity", { precision: 18, scale: 6 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [unique().on(table.holdingId, table.month)]
+);
 
 export const financerIncomeSources = pgTable("financer_income_sources", {
   id: uuid("id").primaryKey().defaultRandom(),
