@@ -9,11 +9,13 @@ import {
   updateHolding,
 } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
+import type { Tags } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { TagChips, TagModal, type TagTarget } from "./portfolio-tags";
 
 function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -36,18 +38,23 @@ function isValidAmount(input: string): boolean {
 
 /**
  * One holding and its value input for the month, saved on Enter or with the tick. Its name
- * opens the edit modal; below it, the ticker, the quantity and the value in the home currency.
+ * opens the edit modal; below it, the ticker, the quantity and the value in the home currency,
+ * then its tags, which open the tag modal.
  */
 function HoldingRow({
   holding,
   month,
   homeCurrency,
+  tags,
   onEdit,
+  onTag,
 }: {
   holding: PortfolioHolding;
   month: string;
   homeCurrency: string;
+  tags: Tags;
   onEdit: () => void;
+  onTag: () => void;
 }) {
   const saved = holding.value === null ? "" : holding.value.toFixed(2);
   const [draft, setDraft] = useState(saved);
@@ -121,6 +128,7 @@ function HoldingRow({
         </button>
       </div>
       {error && <p className="pl-1 text-xs text-red-500">{error}</p>}
+      <TagChips name={holding.name} tags={tags} onEdit={onTag} />
     </li>
   );
 }
@@ -129,12 +137,22 @@ interface PortfolioAccountsProps {
   accounts: PortfolioAccount[];
   month: string;
   homeCurrency: string;
+  /** Each holding's tags, by holding id. */
+  holdingTags: Record<string, Tags>;
 }
+
+const NO_TAGS: Tags = { assetClass: null, region: null };
 
 // The edit modal's steps: the form, then a confirmation to remove or delete.
 type EditStep = "form" | "remove" | "delete";
 
-export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAccountsProps) {
+export function PortfolioAccounts({
+  accounts,
+  month,
+  homeCurrency,
+  holdingTags,
+}: PortfolioAccountsProps) {
+  const [tagging, setTagging] = useState<TagTarget | null>(null);
   const [addingTo, setAddingTo] = useState<PortfolioAccount | null>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("");
@@ -327,16 +345,23 @@ export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAc
                 <p className="text-xs text-(--text-muted)">No holdings yet.</p>
               ) : (
                 <ul className="flex flex-col gap-1">
-                  {account.holdings.map((holding) => (
-                    <HoldingRow
-                      // Reset the input when the month or the saved value changes.
-                      key={`${holding.id}:${month}:${holding.value}`}
-                      holding={holding}
-                      month={month}
-                      homeCurrency={homeCurrency}
-                      onEdit={() => openEdit(holding)}
-                    />
-                  ))}
+                  {account.holdings.map((holding) => {
+                    const tags = holdingTags[holding.id] ?? NO_TAGS;
+                    return (
+                      <HoldingRow
+                        // Reset the input when the month or the saved value changes.
+                        key={`${holding.id}:${month}:${holding.value}`}
+                        holding={holding}
+                        month={month}
+                        homeCurrency={homeCurrency}
+                        tags={tags}
+                        onEdit={() => openEdit(holding)}
+                        onTag={() =>
+                          setTagging({ owner: { holdingId: holding.id }, name: holding.name, tags })
+                        }
+                      />
+                    );
+                  })}
                 </ul>
               )}
               <button
@@ -352,6 +377,7 @@ export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAc
         })}
       </ul>
 
+      <TagModal target={tagging} onClose={() => setTagging(null)} />
       <ActionModal
         isOpen={!!addingTo}
         onClose={handleAddClose}

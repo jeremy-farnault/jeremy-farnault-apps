@@ -1,4 +1,14 @@
-import { boolean, numeric, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
@@ -102,6 +112,43 @@ export const financerHoldingValues = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [unique().on(table.holdingId, table.month)]
+);
+
+// How a holding or a single-value source (exactly one of the two) splits across one dimension
+// ("assetClass" or "region"): one row per bucket with its percent. A plain tag is one row at
+// 100. The bucket lists live in Financer's code. Debts and accounts with holdings have none.
+export const financerSplits = pgTable(
+  "financer_splits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    holdingId: uuid("holding_id").references(() => financerHoldings.id, { onDelete: "cascade" }),
+    sourceId: uuid("source_id").references(() => financerAssetSources.id, {
+      onDelete: "cascade",
+    }),
+    dimension: text("dimension").notNull(),
+    bucket: text("bucket").notNull(),
+    percent: numeric("percent", { precision: 6, scale: 3 }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "financer_splits_one_owner_check",
+      sql`(${table.holdingId} IS NULL) <> (${table.sourceId} IS NULL)`
+    ),
+    unique("financer_splits_holding_bucket_unique").on(
+      table.holdingId,
+      table.dimension,
+      table.bucket
+    ),
+    unique("financer_splits_source_bucket_unique").on(
+      table.sourceId,
+      table.dimension,
+      table.bucket
+    ),
+  ]
 );
 
 export const financerIncomeSources = pgTable("financer_income_sources", {

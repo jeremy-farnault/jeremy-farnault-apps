@@ -1,3 +1,5 @@
+import type { AssetClass } from "./portfolio-lists";
+
 export const CURRENCIES = ["EUR", "GBP", "JPY", "NZD", "SEK", "USD"] as const;
 
 export const CURRENCY_FLAGS: Record<(typeof CURRENCIES)[number], string> = {
@@ -99,4 +101,15 @@ export const CURRENCY_COLORS: Record<(typeof CURRENCIES)[number], string> = {
   USD: "var(--green-400)",
   GBP: "var(--magenta-400)",
   JPY: "var(--purple-400)",
+};
+
+/** Each asset class's colour in the Portfolio tab's allocation; untagged value is grey. */
+export const ASSET_CLASS_COLORS: Record<AssetClass, string> = {
+  equity: "var(--blue-400)",
+  bonds: "var(--teal-400)",
+  cash: "var(--green-400)",
+  realEstate: "var(--moss-400)",
+  commodities: "var(--yellow-400)",
+  crypto: "var(--magenta-400)",
+  private: "var(--purple-400)",
 };

@@ -13,6 +13,8 @@ import { MonthNav } from "@/components/month-nav";
 import { OverviewChart } from "@/components/overview-chart";
 import { type OverviewSub, OverviewSubToggle } from "@/components/overview-sub-toggle";
 import { PortfolioAccounts } from "@/components/portfolio-accounts";
+import { PortfolioAllocation } from "@/components/portfolio-allocation";
+import { type PortfolioAsset, PortfolioAssets } from "@/components/portfolio-assets";
 import { RangePicker } from "@/components/range-picker";
 import { SpendingCategoriesList } from "@/components/spending-categories-list";
 import { SpendingChart } from "@/components/spending-chart";
@@ -27,6 +29,9 @@ import {
   SPENDING_CATEGORY_COLORS,
 } from "@/lib/constants";
 import { INSIGHTS_RANGES, type InsightsRange, buildInsights } from "@/lib/insights";
+import { monthConverter } from "@/lib/month-rates";
+import { type PortfolioSnapshot, buildPortfolio } from "@/lib/portfolio";
+import { type Tags, tagsOf } from "@/lib/portfolio-lists";
 import {
   type AssetEntryRow,
   type AssetRow,
@@ -48,6 +53,7 @@ import {
   getInsightsInput,
   getMonthlyTotals,
   getPortfolioAccounts,
+  getPortfolioSnapshot,
   getSpendingCategories,
   getSpendingEntriesForMonth,
   getSpendingForMonth,
@@ -179,6 +185,25 @@ async function getRatesForMonth(month: string): Promise<Record<string, number>> 
   return rates[month] ?? {};
 }
 
+// The Portfolio tab's tags per holding, and its single-value assets, from the month snapshot.
+function holdingTags(snapshot: PortfolioSnapshot): Record<string, Tags> {
+  return Object.fromEntries(snapshot.holdings.map((h) => [h.id, tagsOf(h.splits)]));
+}
+
+function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
+  const toHome = monthConverter({ [snapshot.month]: snapshot.rates }, snapshot.homeCurrency);
+  return snapshot.sources
+    .filter((s) => s.kind === "asset")
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      currency: s.currency,
+      value: s.value,
+      homeValue: s.value === null ? null : toHome(s.value, s.currency, snapshot.month),
+      tags: tagsOf(s.splits),
+    }));
+}
+
 function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
@@ -288,10 +313,14 @@ export default async function FinancerPage({
     view === "portfolio"
       ? await Promise.all([getRatesForMonth(month), getHomeCurrency(userId)])
       : [{}, "USD"];
-  const portfolioAccounts =
+  const [portfolioAccounts, portfolioSnapshot] =
     view === "portfolio"
-      ? await getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency)
-      : [];
+      ? await Promise.all([
+          getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency),
+          getPortfolioSnapshot(userId, month, portfolioRates, portfolioHomeCurrency),
+        ])
+      : [[], null];
+  const portfolio = portfolioSnapshot ? buildPortfolio(portfolioSnapshot) : null;
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
   const categoryColors = colorsForCategories(typedSpendingCategories);
@@ -452,12 +481,23 @@ export default async function FinancerPage({
           )}
         />
       )}
-      {view === "portfolio" && (
-        <PortfolioAccounts
-          accounts={portfolioAccounts}
-          month={month}
-          homeCurrency={portfolioHomeCurrency}
-        />
+      {view === "portfolio" && portfolio && portfolioSnapshot && (
+        <>
+          <PortfolioAllocation
+            buckets={portfolio.total.assetClass}
+            homeCurrency={portfolioHomeCurrency}
+          />
+          <PortfolioAccounts
+            accounts={portfolioAccounts}
+            month={month}
+            homeCurrency={portfolioHomeCurrency}
+            holdingTags={holdingTags(portfolioSnapshot)}
+          />
+          <PortfolioAssets
+            assets={portfolioAssets(portfolioSnapshot)}
+            homeCurrency={portfolioHomeCurrency}
+          />
+        </>
       )}
       {view === "overview" && sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />
