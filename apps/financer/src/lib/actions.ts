@@ -179,6 +179,7 @@ export async function createAssetSource(data: {
   name: string;
   currency: string;
   kind: AssetKind;
+  investable: boolean;
 }): Promise<void> {
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
@@ -189,13 +190,15 @@ export async function createAssetSource(data: {
     name: data.name.trim(),
     currency: data.currency.trim().toUpperCase(),
     kind: data.kind,
+    // A debt is never investable: what's owed stays out of the allocation.
+    investable: data.kind !== "debt" && data.investable,
   });
   revalidatePath("/", "layout");
 }
 
 export async function updateAssetSource(
   id: string,
-  data: { name: string; currency: string; kind: AssetKind; locked: boolean }
+  data: { name: string; currency: string; kind: AssetKind; locked: boolean; investable: boolean }
 ): Promise<void> {
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
@@ -226,6 +229,7 @@ export async function updateAssetSource(
         kind: data.kind,
         // A debt is never locked: the flag means "a pension I can't touch".
         locked: data.kind === "debt" ? false : data.locked,
+        investable: data.kind !== "debt" && data.investable,
         updatedAt: new Date(),
       })
       .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));

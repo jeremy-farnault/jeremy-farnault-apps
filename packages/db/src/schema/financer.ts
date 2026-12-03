@@ -54,6 +54,9 @@ export const financerAssetSources = pgTable("financer_asset_sources", {
   // Locked until retirement (a pension): left out of runway, kept in net worth and FI.
   // Never set on a debt.
   locked: boolean("locked").notNull().default(false),
+  // Counts in the Portfolio tab's investable picture (what can be steered): land and a home
+  // aren't. Starts true, so a forgotten flag shows rather than hides. Never set on a debt.
+  investable: boolean("investable").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

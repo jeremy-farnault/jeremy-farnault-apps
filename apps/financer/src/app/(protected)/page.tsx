@@ -483,10 +483,7 @@ export default async function FinancerPage({
       )}
       {view === "portfolio" && portfolio && portfolioSnapshot && (
         <>
-          <PortfolioAllocation
-            buckets={portfolio.total.assetClass}
-            homeCurrency={portfolioHomeCurrency}
-          />
+          <PortfolioAllocation portfolio={portfolio} homeCurrency={portfolioHomeCurrency} />
           <PortfolioAccounts
             accounts={portfolioAccounts}
             month={month}

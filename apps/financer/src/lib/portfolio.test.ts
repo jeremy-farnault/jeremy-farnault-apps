@@ -20,6 +20,7 @@ function source(partial: Partial<SnapshotSource> & Pick<SnapshotSource, "id">): 
     name: partial.id,
     kind: "asset",
     currency: "SEK",
+    investable: true,
     value: null,
     splits: [],
     ...partial,
@@ -158,5 +159,41 @@ describe("buildPortfolio, the total picture by asset class", () => {
 
     expect(total.amount).toBe(0);
     expect(total.assetClass).toEqual([]);
+  });
+});
+
+describe("buildPortfolio, the investable picture", () => {
+  const month = snapshot({
+    sources: [
+      source({ id: "pension", value: 4000, splits: tag("equity") }),
+      source({ id: "land", value: 5000, investable: false, splits: tag("realEstate") }),
+      source({ id: "nordnet", kind: "holdings" }),
+      source({ id: "house-fund", kind: "holdings", investable: false }),
+      source({ id: "loan", kind: "debt", investable: false, value: -3000 }),
+    ],
+    holdings: [
+      holding({ id: "fund", accountId: "nordnet", value: 1000, splits: tag("bonds") }),
+      holding({ id: "deposit", accountId: "house-fund", value: 2000, splits: tag("cash") }),
+    ],
+  });
+
+  it("keeps non-investable assets and accounts in the total picture", () => {
+    const { total } = buildPortfolio(month);
+    expect(total.amount).toBeCloseTo(12_000);
+    expect(total.assetClass.map((b) => b.bucket)).toEqual([
+      "equity",
+      "bonds",
+      "cash",
+      "realEstate",
+    ]);
+  });
+
+  it("leaves them out of the investable one, holdings following their account", () => {
+    const { investable } = buildPortfolio(month);
+    expect(investable.amount).toBeCloseTo(5000);
+    expect(investable.assetClass).toEqual([
+      { bucket: "equity", amount: 4000, share: 0.8 },
+      { bucket: "bonds", amount: 1000, share: 0.2 },
+    ]);
   });
 });
