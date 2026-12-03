@@ -64,6 +64,8 @@ export type AssetSourceRow = {
   kind: AssetKind;
   /** Locked until retirement (a pension): left out of runway. Never set on a debt. */
   locked: boolean;
+  /** Counts in the Portfolio tab's investable picture. Never set on a debt. */
+  investable: boolean;
   hasEntries: boolean;
   /** An account with holdings that still holds something: it can't change kind. */
   hasHoldings: boolean;
@@ -255,6 +257,7 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
         color: financerAssetSources.color,
         kind: financerAssetSources.kind,
         locked: financerAssetSources.locked,
+        investable: financerAssetSources.investable,
         createdAt: financerAssetSources.createdAt,
       })
       .from(financerAssetSources)
@@ -387,6 +390,7 @@ export async function getPortfolioSnapshot(
         name: financerAssetSources.name,
         kind: financerAssetSources.kind,
         currency: financerAssetSources.currency,
+        investable: financerAssetSources.investable,
         createdAt: financerAssetSources.createdAt,
       })
       .from(financerAssetSources)

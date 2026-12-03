@@ -11,6 +11,8 @@ export type SnapshotSource = {
   name: string;
   kind: AssetKind;
   currency: string;
+  /** Counts in the investable picture; an account's holdings follow it. */
+  investable: boolean;
   /** Its stored value for the month in its currency (signed: a debt's is negative); null when none. */
   value: number | null;
   splits: SplitRow[];
@@ -51,10 +53,20 @@ export type PortfolioPicture = {
 export type Portfolio = {
   /** Everything owned: single-value assets and the holdings of every account. Debts are out. */
   total: PortfolioPicture;
+  /** What can be steered: investable assets and the holdings of investable accounts. */
+  investable: PortfolioPicture;
 };
 
-/** A piece of the portfolio: what it's worth in the home currency and how it splits. */
-type Position = { amount: number; splits: SplitRow[] };
+/** The two pictures the Portfolio tab switches between. */
+export const PORTFOLIO_PICTURES = ["total", "investable"] as const;
+
+export type PortfolioPictureName = (typeof PORTFOLIO_PICTURES)[number];
+
+/**
+ * A piece of the portfolio: what it's worth in the home currency, how it splits, and whether
+ * it counts in the investable picture.
+ */
+type Position = { amount: number; splits: SplitRow[]; investable: boolean };
 
 /**
  * The month's portfolio from its snapshot. An account with holdings counts as its holdings,
@@ -64,23 +76,33 @@ export function buildPortfolio(snapshot: PortfolioSnapshot): Portfolio {
   const toHome = monthConverter({ [snapshot.month]: snapshot.rates }, snapshot.homeCurrency);
   const convert = (value: number, currency: string) => toHome(value, currency, snapshot.month);
 
-  const accountIds = new Set(
-    snapshot.sources.filter((s) => s.kind === "holdings").map((s) => s.id)
+  const accounts = new Map(
+    snapshot.sources.filter((s) => s.kind === "holdings").map((s) => [s.id, s])
   );
   const positions: Position[] = [
     ...snapshot.sources.flatMap((s) =>
       s.kind === "asset" && s.value !== null
-        ? [{ amount: convert(s.value, s.currency), splits: s.splits }]
+        ? [{ amount: convert(s.value, s.currency), splits: s.splits, investable: s.investable }]
         : []
     ),
-    ...snapshot.holdings.flatMap((h) =>
-      accountIds.has(h.accountId) && h.value !== null
-        ? [{ amount: convert(h.value, h.currency), splits: h.splits }]
-        : []
-    ),
+    ...snapshot.holdings.flatMap((h) => {
+      const account = accounts.get(h.accountId);
+      return account && h.value !== null
+        ? [
+            {
+              amount: convert(h.value, h.currency),
+              splits: h.splits,
+              investable: account.investable,
+            },
+          ]
+        : [];
+    }),
   ];
 
-  return { total: picture(positions) };
+  return {
+    total: picture(positions),
+    investable: picture(positions.filter((p) => p.investable)),
+  };
 }
 
 function picture(positions: Position[]): PortfolioPicture {

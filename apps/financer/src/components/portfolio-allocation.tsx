@@ -1,8 +1,15 @@
 "use client";
 
 import { ASSET_CLASS_COLORS, FALLBACK_COLOR } from "@/lib/constants";
-import type { AllocationBucket } from "@/lib/portfolio";
+import {
+  type AllocationBucket,
+  PORTFOLIO_PICTURES,
+  type Portfolio,
+  type PortfolioPictureName,
+} from "@/lib/portfolio";
 import type { AssetClass } from "@/lib/portfolio-lists";
+import { cn } from "@jf/ui";
+import { useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { assetClassLabel } from "./portfolio-tags";
 
@@ -14,22 +21,66 @@ function formatShare(share: number): string {
   return `${(share * 100).toFixed(1)}%`;
 }
 
-/** The month's allocation by asset class: a donut, then each bucket's amount and share. */
+const PICTURE_LABELS: Record<PortfolioPictureName, string> = {
+  total: "Total",
+  investable: "Investable",
+};
+
+/**
+ * The month's allocation, for the total picture (everything owned) or the investable one
+ * (what can be steered), switched with a toggle. Total by default.
+ */
 export function PortfolioAllocation({
+  portfolio,
+  homeCurrency,
+}: {
+  portfolio: Portfolio;
+  homeCurrency: string;
+}) {
+  const [picture, setPicture] = useState<PortfolioPictureName>("total");
+  const shown = portfolio[picture];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex gap-1 self-start rounded-[12px] bg-(--surface-150) p-1">
+        {PORTFOLIO_PICTURES.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => setPicture(p)}
+            aria-pressed={picture === p}
+            className={cn(
+              "h-9 rounded-[10px] px-4 text-sm font-medium transition-colors",
+              picture === p
+                ? "bg-(--primary) text-(--text-on-strong-hue)"
+                : "text-(--text-secondary) hover:bg-(--surface-200)"
+            )}
+          >
+            {PICTURE_LABELS[p]}
+          </button>
+        ))}
+      </div>
+      {shown.amount === 0 ? (
+        <p className="text-sm text-(--text-muted)">
+          {picture === "total"
+            ? "Nothing to allocate this month yet: enter holding values or log assets."
+            : "Nothing investable this month: every valued source is marked not investable."}
+        </p>
+      ) : (
+        <AssetClassChart buckets={shown.assetClass} homeCurrency={homeCurrency} />
+      )}
+    </div>
+  );
+}
+
+/** Allocation by asset class: a donut, then each bucket's amount and share. */
+function AssetClassChart({
   buckets,
   homeCurrency,
 }: {
   buckets: AllocationBucket[];
   homeCurrency: string;
 }) {
-  if (buckets.length === 0) {
-    return (
-      <p className="text-sm text-(--text-muted)">
-        Nothing to allocate this month yet: enter holding values or log assets.
-      </p>
-    );
-  }
-
   const colorOf = (bucket: string) => ASSET_CLASS_COLORS[bucket as AssetClass] ?? FALLBACK_COLOR;
   const tooltipStyle = {
     fontSize: 11,
