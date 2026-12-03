@@ -11,6 +11,7 @@ import {
   financerIncomeEntries,
   financerIncomeSources,
   financerSpendingCategories,
+  financerSplits,
   financerUserSettings,
   getMonthExchangeRates,
   withTransaction,
@@ -35,6 +36,7 @@ import {
 } from "./combine";
 import { CURRENCIES } from "./constants";
 import { accountValue } from "./holdings";
+import { SPLIT_DIMENSIONS, type Tags, isBucket } from "./portfolio-lists";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -235,6 +237,13 @@ export async function updateAssetSource(
         .update(financerAssetEntries)
         .set({ value: sql`-${financerAssetEntries.value}`, updatedAt: new Date() })
         .where(and(eq(financerAssetEntries.sourceId, id), eq(financerAssetEntries.userId, userId)));
+    }
+
+    // Only single-value assets carry tags: a debt has none, an account's holdings carry them.
+    if (data.kind !== "asset") {
+      await tx
+        .delete(financerSplits)
+        .where(and(eq(financerSplits.sourceId, id), eq(financerSplits.userId, userId)));
     }
   });
   revalidatePath("/", "layout");
@@ -627,6 +636,69 @@ export async function deleteHolding(holdingId: string): Promise<void> {
       .delete(financerHoldings)
       .where(and(eq(financerHoldings.id, holding.id), eq(financerHoldings.userId, userId)));
     await writeAccountValues(tx, userId, holding.account, months, monthRates);
+  });
+  revalidatePath("/", "layout");
+}
+
+// ─── Tag actions ──────────────────────────────────────────────────────────────
+
+/** What a tag belongs to: a holding, or a single-value asset source. */
+export type TagOwner = { holdingId: string } | { sourceId: string };
+
+/**
+ * Tags a holding or a single-value asset with one asset class and one region. Each dimension's
+ * rows are replaced by one row at 100%, or removed when it's left untagged. Debts and accounts
+ * with holdings can't be tagged.
+ */
+export async function setTags(owner: TagOwner, tags: Tags): Promise<void> {
+  for (const dimension of SPLIT_DIMENSIONS) {
+    const bucket = tags[dimension];
+    if (bucket !== null && !isBucket(dimension, bucket)) throw new Error(`Unknown tag ${bucket}`);
+  }
+  const userId = await getAuthUserId();
+  if ("holdingId" in owner) await getHolding(userId, owner.holdingId);
+  const ownerFilter =
+    "holdingId" in owner
+      ? eq(financerSplits.holdingId, owner.holdingId)
+      : eq(financerSplits.sourceId, owner.sourceId);
+
+  await withTransaction(async (tx) => {
+    if ("sourceId" in owner) {
+      // Locked, so the source can't change kind while it's being tagged.
+      const [source] = await tx
+        .select({ kind: financerAssetSources.kind })
+        .from(financerAssetSources)
+        .where(
+          and(eq(financerAssetSources.id, owner.sourceId), eq(financerAssetSources.userId, userId))
+        )
+        .for("update");
+      if (!source) throw new Error("Source not found");
+      if (toAssetKind(source.kind) !== "asset") {
+        throw new Error("Only single-value assets and holdings can be tagged");
+      }
+    }
+    for (const dimension of SPLIT_DIMENSIONS) {
+      await tx
+        .delete(financerSplits)
+        .where(
+          and(
+            ownerFilter,
+            eq(financerSplits.userId, userId),
+            eq(financerSplits.dimension, dimension)
+          )
+        );
+      const bucket = tags[dimension];
+      if (bucket !== null) {
+        await tx.insert(financerSplits).values({
+          userId,
+          holdingId: "holdingId" in owner ? owner.holdingId : null,
+          sourceId: "sourceId" in owner ? owner.sourceId : null,
+          dimension,
+          bucket,
+          percent: "100",
+        });
+      }
+    }
   });
   revalidatePath("/", "layout");
 }

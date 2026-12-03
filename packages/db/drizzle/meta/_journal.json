@@ -323,6 +323,13 @@
       "when": 1796280925917,
       "tag": "0045_holdings",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796310980025,
+      "tag": "0046_splits",
+      "breakpoints": true
     }
   ]
 }

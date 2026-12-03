@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import {
+  type PortfolioSnapshot,
+  type SnapshotHolding,
+  type SnapshotSource,
+  type SplitRow,
+  buildPortfolio,
+} from "./portfolio";
+
+// USD-based rates, as the month rates are stored.
+const rates = { USD: 1, SEK: 10, NZD: 2, EUR: 0.8 };
+
+const tag = (assetClass?: string, region?: string): SplitRow[] => [
+  ...(assetClass ? [{ dimension: "assetClass" as const, bucket: assetClass, percent: 100 }] : []),
+  ...(region ? [{ dimension: "region" as const, bucket: region, percent: 100 }] : []),
+];
+
+function source(partial: Partial<SnapshotSource> & Pick<SnapshotSource, "id">): SnapshotSource {
+  return {
+    name: partial.id,
+    kind: "asset",
+    currency: "SEK",
+    value: null,
+    splits: [],
+    ...partial,
+  };
+}
+
+function holding(
+  partial: Partial<SnapshotHolding> & Pick<SnapshotHolding, "id" | "accountId">
+): SnapshotHolding {
+  return {
+    name: partial.id,
+    currency: "SEK",
+    value: null,
+    quantity: null,
+    splits: [],
+    ...partial,
+  };
+}
+
+function snapshot(partial: Partial<PortfolioSnapshot>): PortfolioSnapshot {
+  return {
+    month: "2026-11",
+    homeCurrency: "SEK",
+    rates,
+    sources: [],
+    holdings: [],
+    ...partial,
+  };
+}
+
+const byBucket = (buckets: { bucket: string; amount: number; share: number }[]) =>
+  Object.fromEntries(buckets.map((b) => [b.bucket, { amount: b.amount, share: b.share }]));
+
+describe("buildPortfolio, the total picture by asset class", () => {
+  it("adds up two accounts' holdings and tagged single-value assets", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({ id: "nordnet", kind: "holdings", value: 999_999 }),
+          source({ id: "sharesies", kind: "holdings", currency: "NZD", value: 999_999 }),
+          source({ id: "pension", value: 4000, splits: tag("equity", "nordics") }),
+          source({ id: "gold", value: 1000, splits: tag("commodities") }),
+        ],
+        holdings: [
+          holding({ id: "fund", accountId: "nordnet", value: 3000, splits: tag("equity") }),
+          holding({ id: "cash", accountId: "nordnet", value: 1000, splits: tag("cash") }),
+          holding({ id: "bond", accountId: "sharesies", value: 1000, splits: tag("bonds") }),
+        ],
+      })
+    );
+
+    expect(total.amount).toBeCloseTo(10_000);
+    expect(total.assetClass.map((b) => b.bucket)).toEqual([
+      "equity",
+      "bonds",
+      "cash",
+      "commodities",
+    ]);
+    const buckets = byBucket(total.assetClass);
+    expect(buckets.equity?.amount).toBeCloseTo(7000);
+    expect(buckets.equity?.share).toBeCloseTo(0.7);
+    expect(buckets.bonds?.share).toBeCloseTo(0.1);
+    expect(buckets.cash?.share).toBeCloseTo(0.1);
+    expect(buckets.commodities?.share).toBeCloseTo(0.1);
+  });
+
+  it("converts a foreign-currency holding into the home currency at the month's rates", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [source({ id: "sharesies", kind: "holdings", currency: "NZD" })],
+        holdings: [
+          holding({
+            id: "etf",
+            accountId: "sharesies",
+            currency: "USD",
+            value: 100,
+            splits: tag("equity"),
+          }),
+        ],
+      })
+    );
+
+    expect(total.amount).toBeCloseTo(1000);
+    expect(byBucket(total.assetClass).equity?.amount).toBeCloseTo(1000);
+  });
+
+  it("puts value without an asset class in untagged, last", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({ id: "land", value: 3000, splits: tag(undefined, "oceania") }),
+          source({ id: "pension", value: 1000, splits: tag("equity") }),
+          source({ id: "account", kind: "holdings" }),
+        ],
+        holdings: [holding({ id: "new", accountId: "account", value: 1000 })],
+      })
+    );
+
+    expect(total.assetClass.map((b) => b.bucket)).toEqual(["equity", "untagged"]);
+    expect(byBucket(total.assetClass).untagged?.amount).toBeCloseTo(4000);
+    expect(byBucket(total.assetClass).untagged?.share).toBeCloseTo(0.8);
+  });
+
+  it("leaves debts out", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({ id: "savings", value: 1000, splits: tag("cash") }),
+          source({ id: "loan", kind: "debt", value: -5000 }),
+        ],
+      })
+    );
+
+    expect(total.amount).toBeCloseTo(1000);
+    expect(total.assetClass).toEqual([{ bucket: "cash", amount: 1000, share: 1 }]);
+  });
+
+  it("values an account from its holdings, not its stored entry", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [source({ id: "nordnet", kind: "holdings", value: 12_345 })],
+        holdings: [
+          holding({ id: "fund", accountId: "nordnet", value: 2000, splits: tag("equity") }),
+          holding({ id: "sold", accountId: "nordnet", value: null, splits: tag("equity") }),
+        ],
+      })
+    );
+
+    expect(total.amount).toBeCloseTo(2000);
+  });
+
+  it("leaves out sources without a value this month and has no buckets when empty", () => {
+    const { total } = buildPortfolio(
+      snapshot({ sources: [source({ id: "pension", splits: tag("equity") })] })
+    );
+
+    expect(total.amount).toBe(0);
+    expect(total.assetClass).toEqual([]);
+  });
+});
