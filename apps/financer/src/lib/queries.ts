@@ -13,7 +13,7 @@ import {
   getMonthExchangeRates,
   refreshCpiIfStale,
 } from "@jf/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { type AssetKind, toAssetKind } from "./asset-kinds";
 import { FI_DEFAULTS } from "./constants";
 import { accountValue } from "./holdings";
@@ -86,6 +86,11 @@ export type PortfolioAccount = {
   holdings: PortfolioHolding[];
   /** The month's value in the account's currency, from its holdings; null without values. */
   value: number | null;
+  /**
+   * The latest earlier month with holding values, offered as "Start from <month>" when the
+   * viewed month has none for this account; null otherwise.
+   */
+  startFrom: string | null;
 };
 
 export type IncomeRow = {
@@ -275,8 +280,8 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
 
 /**
  * The Portfolio tab's accounts with holdings, oldest first, each with its holdings (oldest
- * first) and their values for the month (also in the home currency), and the account's value
- * from them, all at the month's `rates`.
+ * first) and their values for the month (also in the home currency), the account's value
+ * from them, all at the month's `rates`, and the month it can start from when it has none.
  */
 export async function getPortfolioAccounts(
   userId: string,
@@ -284,7 +289,7 @@ export async function getPortfolioAccounts(
   rates: Record<string, number>,
   homeCurrency: string
 ): Promise<PortfolioAccount[]> {
-  const [accounts, holdings, values] = await Promise.all([
+  const [accounts, holdings, values, earlierMonths] = await Promise.all([
     db
       .select({
         id: financerAssetSources.id,
@@ -316,9 +321,16 @@ export async function getPortfolioAccounts(
       })
       .from(financerHoldingValues)
       .where(and(eq(financerHoldingValues.userId, userId), eq(financerHoldingValues.month, month))),
+    db
+      .select({ accountId: financerHoldings.accountId, month: max(financerHoldingValues.month) })
+      .from(financerHoldingValues)
+      .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
+      .where(and(eq(financerHoldingValues.userId, userId), lt(financerHoldingValues.month, month)))
+      .groupBy(financerHoldings.accountId),
   ]);
 
   const valueByHolding = new Map(values.map((v) => [v.holdingId, v]));
+  const latestEarlierMonth = new Map(earlierMonths.map((r) => [r.accountId, r.month]));
   const byCreation = (a: { createdAt: Date }, b: { createdAt: Date }) =>
     a.createdAt.getTime() - b.createdAt.getTime();
 
@@ -349,6 +361,7 @@ export async function getPortfolioAccounts(
       ...account,
       holdings: accountHoldings,
       value: accountValue(valued, account.currency, rates),
+      startFrom: valued.length === 0 ? (latestEarlierMonth.get(account.id) ?? null) : null,
     };
   });
 }
