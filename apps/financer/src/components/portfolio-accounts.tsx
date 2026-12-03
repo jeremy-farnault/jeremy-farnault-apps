@@ -1,6 +1,12 @@
 "use client";
 
-import { createHolding, setHoldingValue } from "@/lib/actions";
+import {
+  createHolding,
+  deleteHolding,
+  removeHoldingValue,
+  setHoldingValue,
+  updateHolding,
+} from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
@@ -12,12 +18,36 @@ function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function formatMonth(month: string): string {
+  return new Date(`${month}-01`).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function formatQuantity(quantity: number): string {
+  return quantity.toLocaleString("en-US", { maximumFractionDigits: 6 });
+}
+
 function isValidAmount(input: string): boolean {
   return !!input.trim() && !Number.isNaN(Number(input)) && Number(input) >= 0;
 }
 
-/** One holding and its value input for the month: saved on Enter or with the tick. */
-function HoldingRow({ holding, month }: { holding: PortfolioHolding; month: string }) {
+/**
+ * One holding and its value input for the month, saved on Enter or with the tick. Its name
+ * opens the edit modal; below it, the ticker, the quantity and the value in the home currency.
+ */
+function HoldingRow({
+  holding,
+  month,
+  homeCurrency,
+  onEdit,
+}: {
+  holding: PortfolioHolding;
+  month: string;
+  homeCurrency: string;
+  onEdit: () => void;
+}) {
   const saved = holding.value === null ? "" : holding.value.toFixed(2);
   const [draft, setDraft] = useState(saved);
   const [error, setError] = useState<string | undefined>();
@@ -32,7 +62,10 @@ function HoldingRow({ holding, month }: { holding: PortfolioHolding; month: stri
     }
     startTransition(async () => {
       try {
-        await setHoldingValue(holding.id, month, { value: draft.trim() });
+        await setHoldingValue(holding.id, month, {
+          value: draft.trim(),
+          quantity: holding.quantity === null ? "" : String(holding.quantity),
+        });
         toast.success(`${holding.name} saved`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -40,15 +73,30 @@ function HoldingRow({ holding, month }: { holding: PortfolioHolding; month: stri
     });
   }
 
+  const details = [
+    holding.ticker,
+    holding.quantity !== null && `qty ${formatQuantity(holding.quantity)}`,
+    holding.homeValue !== null &&
+      holding.currency !== homeCurrency &&
+      `≈ ${homeCurrency} ${formatAmount(holding.homeValue)}`,
+  ].filter(Boolean);
+
   return (
     <li className="flex flex-col gap-1 rounded-[8px] bg-(--surface-150) px-2 py-1.5">
       <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm text-(--text)">{holding.name}</span>
-          {holding.ticker && (
-            <span className="truncate text-xs text-(--text-muted)">{holding.ticker}</span>
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`Edit ${holding.name}`}
+          className="flex min-w-0 flex-1 flex-col items-start text-left rounded-md hover:bg-(--surface-200) px-1 -mx-1"
+        >
+          <span className="w-full truncate text-sm text-(--text)">{holding.name}</span>
+          {details.length > 0 && (
+            <span className="w-full truncate text-xs text-(--text-muted)">
+              {details.join(" · ")}
+            </span>
           )}
-        </div>
+        </button>
         <span className="shrink-0 text-xs text-(--text-muted)">{holding.currency}</span>
         <div className="w-28 shrink-0">
           <TextInput
@@ -79,9 +127,13 @@ function HoldingRow({ holding, month }: { holding: PortfolioHolding; month: stri
 interface PortfolioAccountsProps {
   accounts: PortfolioAccount[];
   month: string;
+  homeCurrency: string;
 }
 
-export function PortfolioAccounts({ accounts, month }: PortfolioAccountsProps) {
+// The edit modal's steps: the form, then a confirmation to remove or delete.
+type EditStep = "form" | "remove" | "delete";
+
+export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAccountsProps) {
   const [addingTo, setAddingTo] = useState<PortfolioAccount | null>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("");
@@ -99,6 +151,101 @@ export function PortfolioAccounts({ accounts, month }: PortfolioAccountsProps) {
 
   function handleAddClose() {
     setAddingTo(null);
+  }
+
+  const [editing, setEditing] = useState<PortfolioHolding | null>(null);
+  const [editStep, setEditStep] = useState<EditStep>("form");
+  const [editName, setEditName] = useState("");
+  const [editCurrency, setEditCurrency] = useState("");
+  const [editTicker, setEditTicker] = useState("");
+  const [editValue, setEditValue] = useState("");
+  const [editQuantity, setEditQuantity] = useState("");
+  const [editError, setEditError] = useState<string | undefined>();
+  const [isEditPending, startEditTransition] = useTransition();
+
+  function openEdit(holding: PortfolioHolding) {
+    setEditing(holding);
+    setEditStep("form");
+    setEditName(holding.name);
+    setEditCurrency(holding.currency);
+    setEditTicker(holding.ticker ?? "");
+    setEditValue(holding.value === null ? "" : holding.value.toFixed(2));
+    setEditQuantity(holding.quantity === null ? "" : String(holding.quantity));
+    setEditError(undefined);
+  }
+
+  function handleEditClose() {
+    setEditing(null);
+  }
+
+  function runEdit(work: (holding: PortfolioHolding) => Promise<string>) {
+    if (!editing) return;
+    const holding = editing;
+    startEditTransition(async () => {
+      try {
+        toast.success(await work(holding));
+        handleEditClose();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Something went wrong");
+      }
+    });
+  }
+
+  function handleEditSubmit() {
+    if (!editing) return;
+    if (!editName.trim()) {
+      setEditError("Enter a name");
+      return;
+    }
+    const value = editValue.trim();
+    const quantity = editQuantity.trim();
+    if (value && !isValidAmount(value)) {
+      setEditError("Enter a valid value");
+      return;
+    }
+    if (quantity && !isValidAmount(quantity)) {
+      setEditError("Enter a valid quantity");
+      return;
+    }
+    if (!value && quantity) {
+      setEditError("Enter a value for the quantity");
+      return;
+    }
+    const detailsChanged =
+      editName.trim() !== editing.name ||
+      editCurrency !== editing.currency ||
+      editTicker.trim() !== (editing.ticker ?? "");
+    const valueChanged =
+      !!value &&
+      (value !== (editing.value?.toFixed(2) ?? "") ||
+        quantity !== (editing.quantity === null ? "" : String(editing.quantity)));
+    runEdit(async (holding) => {
+      if (detailsChanged) {
+        await updateHolding(holding.id, {
+          name: editName,
+          currency: editCurrency,
+          ticker: editTicker,
+        });
+      }
+      if (valueChanged) {
+        await setHoldingValue(holding.id, month, { value, quantity });
+      }
+      return `${editName.trim()} saved`;
+    });
+  }
+
+  function handleRemoveConfirm() {
+    runEdit(async (holding) => {
+      await removeHoldingValue(holding.id, month);
+      return `${holding.name} removed from ${formatMonth(month)}`;
+    });
+  }
+
+  function handleDeleteConfirm() {
+    runEdit(async (holding) => {
+      await deleteHolding(holding.id);
+      return `${holding.name} deleted`;
+    });
   }
 
   function handleAddSubmit() {
@@ -155,6 +302,8 @@ export function PortfolioAccounts({ accounts, month }: PortfolioAccountsProps) {
                       key={`${holding.id}:${month}:${holding.value}`}
                       holding={holding}
                       month={month}
+                      homeCurrency={homeCurrency}
+                      onEdit={() => openEdit(holding)}
                     />
                   ))}
                 </ul>
@@ -199,6 +348,124 @@ export function PortfolioAccounts({ accounts, month }: PortfolioAccountsProps) {
         secondaryButton={{ label: "Cancel", onClick: handleAddClose }}
         closeOnBackdropClick={!isPending}
         closeOnEscapeKeyDown={!isPending}
+      />
+      <ActionModal
+        isOpen={!!editing && editStep === "form"}
+        onClose={handleEditClose}
+        size="small"
+        title="Edit holding"
+        content={
+          <div className="flex flex-col gap-3">
+            <TextInput
+              value={editName}
+              onChange={(v) => {
+                setEditName(v);
+                setEditError(undefined);
+              }}
+              placeholder="Name"
+            />
+            <Select value={editCurrency} onValueChange={setEditCurrency} placeholder="Currency">
+              {CURRENCIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </Select>
+            {editing?.value !== null && editCurrency !== editing?.currency && (
+              <p className="text-xs text-(--text-muted)">
+                Its values in every month are then read as {editCurrency}.
+              </p>
+            )}
+            <TextInput
+              value={editTicker}
+              onChange={setEditTicker}
+              placeholder="Ticker or ISIN (optional)"
+            />
+            <p className="pt-1 text-xs font-medium text-(--text-secondary)">{formatMonth(month)}</p>
+            <div className="flex gap-2">
+              <TextInput
+                value={editValue}
+                onChange={(v) => {
+                  setEditValue(v);
+                  setEditError(undefined);
+                }}
+                placeholder={`Value (${editCurrency})`}
+                className="flex-1"
+              />
+              <TextInput
+                value={editQuantity}
+                onChange={(v) => {
+                  setEditQuantity(v);
+                  setEditError(undefined);
+                }}
+                placeholder="Quantity (optional)"
+                className="flex-1"
+              />
+            </div>
+            {editError && <p className="text-xs text-red-500">{editError}</p>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+              {editing?.value !== null && (
+                <button
+                  type="button"
+                  onClick={() => setEditStep("remove")}
+                  className="text-xs text-(--text-secondary) hover:text-(--text) underline"
+                >
+                  Remove from {formatMonth(month)}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setEditStep("delete")}
+                className="text-xs text-red-500 hover:underline"
+              >
+                Delete holding
+              </button>
+            </div>
+          </div>
+        }
+        primaryButton={{ label: "Save", loading: isEditPending, onClick: handleEditSubmit }}
+        secondaryButton={{ label: "Cancel", onClick: handleEditClose }}
+        closeOnBackdropClick={!isEditPending}
+        closeOnEscapeKeyDown={!isEditPending}
+      />
+
+      <ActionModal
+        isOpen={!!editing && editStep === "remove"}
+        onClose={handleEditClose}
+        size="small"
+        title={`Remove from ${formatMonth(month)}?`}
+        content={
+          <p className="text-sm text-(--text-secondary)">
+            <span className="font-medium">{editing?.name}</span> stops counting in{" "}
+            {formatMonth(month)}. Its values in other months stay.
+          </p>
+        }
+        primaryButton={{ label: "Remove", loading: isEditPending, onClick: handleRemoveConfirm }}
+        secondaryButton={{ label: "Back", onClick: () => setEditStep("form") }}
+        closeOnBackdropClick={!isEditPending}
+        closeOnEscapeKeyDown={!isEditPending}
+      />
+
+      <ActionModal
+        isOpen={!!editing && editStep === "delete"}
+        onClose={handleEditClose}
+        size="small"
+        title="Delete holding?"
+        content={
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-(--text-secondary)">
+              Are you sure you want to delete <span className="font-medium">{editing?.name}</span>?
+            </p>
+            <p className="text-sm text-red-500">
+              Its values in every month go too, and the account's value is recomputed. To mark it
+              sold, remove it from a month instead.
+            </p>
+          </div>
+        }
+        primaryButton={{ label: "Delete", loading: isEditPending, onClick: handleDeleteConfirm }}
+        secondaryButton={{ label: "Back", onClick: () => setEditStep("form") }}
+        closeOnBackdropClick={!isEditPending}
+        closeOnEscapeKeyDown={!isEditPending}
       />
     </>
   );

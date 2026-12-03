@@ -73,6 +73,8 @@ export type PortfolioHolding = {
   ticker: string | null;
   /** The month's market value in the holding's currency; null when it has none that month. */
   value: number | null;
+  /** The month's value converted into the home currency at the month's rates. */
+  homeValue: number | null;
   quantity: number | null;
 };
 
@@ -273,12 +275,14 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
 
 /**
  * The Portfolio tab's accounts with holdings, oldest first, each with its holdings (oldest
- * first) and their values for the month, and the account's value from them at `rates`.
+ * first) and their values for the month (also in the home currency), and the account's value
+ * from them, all at the month's `rates`.
  */
 export async function getPortfolioAccounts(
   userId: string,
   month: string,
-  rates: Record<string, number>
+  rates: Record<string, number>,
+  homeCurrency: string
 ): Promise<PortfolioAccount[]> {
   const [accounts, holdings, values] = await Promise.all([
     db
@@ -324,12 +328,17 @@ export async function getPortfolioAccounts(
       .sort(byCreation)
       .map((h) => {
         const v = valueByHolding.get(h.id);
+        const value = v ? Number(v.value) : null;
         return {
           id: h.id,
           name: h.name,
           currency: h.currency,
           ticker: h.ticker,
-          value: v ? Number(v.value) : null,
+          value,
+          homeValue:
+            value === null
+              ? null
+              : accountValue([{ value, currency: h.currency }], homeCurrency, rates),
           quantity: v?.quantity != null ? Number(v.quantity) : null,
         };
       });

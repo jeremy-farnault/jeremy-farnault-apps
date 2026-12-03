@@ -316,21 +316,21 @@ export async function deleteAssetEntry(id: string): Promise<void> {
 }
 
 // ─── Holdings actions ─────────────────────────────────────────────────────────
-// An account with holdings is valued from them. Every change to its holding values for a
-// month writes the account's value through, in the same transaction, as its single asset
-// entry for that month, so Savings, Overview, Insights and Aider read it as before.
+// An account with holdings is valued from them. Every change to its holding values writes
+// the account's value through for each month it touches, in the same transaction, as its
+// single asset entry for that month, so Savings, Overview, Insights and Aider read it as before.
 
 type Tx = Parameters<Parameters<typeof withTransaction>[0]>[0];
+type HoldingsAccount = { id: string; currency: string };
+
+const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 
 function isSupportedCurrency(currency: string): boolean {
   return (CURRENCIES as readonly string[]).includes(currency);
 }
 
 /** One of the user's accounts with holdings. Throws when it isn't theirs or isn't one. */
-async function getHoldingsAccount(
-  userId: string,
-  accountId: string
-): Promise<{ id: string; currency: string }> {
+async function getHoldingsAccount(userId: string, accountId: string): Promise<HoldingsAccount> {
   const [account] = await db
     .select({
       id: financerAssetSources.id,
@@ -346,43 +346,97 @@ async function getHoldingsAccount(
   return { id: account.id, currency: account.currency };
 }
 
+/** One of the user's holdings, with its account. Throws when it isn't theirs. */
+async function getHolding(
+  userId: string,
+  holdingId: string
+): Promise<{ id: string; name: string; currency: string; account: HoldingsAccount }> {
+  const [holding] = await db
+    .select({
+      id: financerHoldings.id,
+      name: financerHoldings.name,
+      currency: financerHoldings.currency,
+      accountId: financerHoldings.accountId,
+    })
+    .from(financerHoldings)
+    .where(and(eq(financerHoldings.id, holdingId), eq(financerHoldings.userId, userId)));
+  if (!holding) throw new Error("Holding not found");
+  const { accountId, ...rest } = holding;
+  return { ...rest, account: await getHoldingsAccount(userId, accountId) };
+}
+
+/** The months in which a holding has a value. */
+async function getHoldingMonths(userId: string, holdingId: string): Promise<string[]> {
+  const rows = await db
+    .select({ month: financerHoldingValues.month })
+    .from(financerHoldingValues)
+    .where(
+      and(eq(financerHoldingValues.holdingId, holdingId), eq(financerHoldingValues.userId, userId))
+    );
+  return rows.map((r) => r.month);
+}
+
+/** Refuses a second holding with the same name and currency in one account. */
+async function assertUniqueHolding(
+  accountId: string,
+  name: string,
+  currency: string,
+  exceptId?: string
+): Promise<void> {
+  const [existing] = await db
+    .select({ id: financerHoldings.id })
+    .from(financerHoldings)
+    .where(
+      and(
+        eq(financerHoldings.accountId, accountId),
+        eq(financerHoldings.name, name),
+        eq(financerHoldings.currency, currency)
+      )
+    );
+  if (existing && existing.id !== exceptId) {
+    throw new Error(`This account already holds ${name} in ${currency}`);
+  }
+}
+
 /**
- * Recomputes an account's value for a month from its holding values and stores it as the
+ * Recomputes an account's value for each month from its holding values and stores it as the
  * account's single entry for that month. A month left with no values loses its entry.
- * `rates` are the month's rates, read before the transaction.
+ * `monthRates` are the months' rates, read before the transaction.
  */
-async function writeAccountValue(
+async function writeAccountValues(
   tx: Tx,
   userId: string,
-  account: { id: string; currency: string },
-  month: string,
-  rates: Record<string, number>
+  account: HoldingsAccount,
+  months: string[],
+  monthRates: Record<string, Record<string, number>>
 ): Promise<void> {
-  const values = await tx
-    .select({ value: financerHoldingValues.value, currency: financerHoldings.currency })
-    .from(financerHoldingValues)
-    .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
-    .where(
-      and(
-        eq(financerHoldings.accountId, account.id),
-        eq(financerHoldingValues.userId, userId),
-        eq(financerHoldingValues.month, month)
-      )
-    );
-  await tx
-    .delete(financerAssetEntries)
-    .where(
-      and(
-        eq(financerAssetEntries.sourceId, account.id),
-        eq(financerAssetEntries.userId, userId),
-        eq(financerAssetEntries.month, month)
-      )
-    );
-  const total = accountValue(values, account.currency, rates);
-  if (total !== null) {
+  for (const month of new Set(months)) {
+    const values = await tx
+      .select({ value: financerHoldingValues.value, currency: financerHoldings.currency })
+      .from(financerHoldingValues)
+      .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
+      .where(
+        and(
+          eq(financerHoldings.accountId, account.id),
+          eq(financerHoldingValues.userId, userId),
+          eq(financerHoldingValues.month, month)
+        )
+      );
     await tx
-      .insert(financerAssetEntries)
-      .values({ userId, sourceId: account.id, month, value: total.toFixed(2) });
+      .delete(financerAssetEntries)
+      .where(
+        and(
+          eq(financerAssetEntries.sourceId, account.id),
+          eq(financerAssetEntries.userId, userId),
+          eq(financerAssetEntries.month, month)
+        )
+      );
+    const total = accountValue(values, account.currency, monthRates[month] ?? {});
+    if (total !== null) {
+      await tx
+        .insert(financerAssetEntries)
+        .values({ userId, sourceId: account.id, month, value: total.toFixed(2) });
+    }
   }
 }
 
@@ -396,23 +450,41 @@ export async function createHolding(
   if (!isSupportedCurrency(data.currency)) throw new Error(`Unsupported currency ${data.currency}`);
   const userId = await getAuthUserId();
   const account = await getHoldingsAccount(userId, accountId);
-  const [existing] = await db
-    .select({ id: financerHoldings.id })
-    .from(financerHoldings)
-    .where(
-      and(
-        eq(financerHoldings.accountId, account.id),
-        eq(financerHoldings.name, name),
-        eq(financerHoldings.currency, data.currency)
-      )
-    );
-  if (existing) throw new Error(`This account already holds ${name} in ${data.currency}`);
+  await assertUniqueHolding(account.id, name, data.currency);
   await db.insert(financerHoldings).values({
     userId,
     accountId: account.id,
     name,
     currency: data.currency,
     ticker: data.ticker?.trim() || null,
+  });
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Renames a holding, or changes its currency or ticker. Its values are in its currency, so a
+ * new currency rewrites the account's value in every month the holding has one.
+ */
+export async function updateHolding(
+  holdingId: string,
+  data: { name: string; currency: string; ticker?: string }
+): Promise<void> {
+  const name = data.name.trim();
+  if (!name) throw new Error("Name is required");
+  if (!isSupportedCurrency(data.currency)) throw new Error(`Unsupported currency ${data.currency}`);
+  const userId = await getAuthUserId();
+  const holding = await getHolding(userId, holdingId);
+  await assertUniqueHolding(holding.account.id, name, data.currency, holding.id);
+  const months =
+    holding.currency === data.currency ? [] : await getHoldingMonths(userId, holding.id);
+  const monthRates = await getMonthExchangeRates(months);
+
+  await withTransaction(async (tx) => {
+    await tx
+      .update(financerHoldings)
+      .set({ name, currency: data.currency, ticker: data.ticker?.trim() || null })
+      .where(and(eq(financerHoldings.id, holding.id), eq(financerHoldings.userId, userId)));
+    await writeAccountValues(tx, userId, holding.account, months, monthRates);
   });
   revalidatePath("/", "layout");
 }
@@ -426,7 +498,7 @@ export async function setHoldingValue(
   month: string,
   data: { value: string; quantity?: string }
 ): Promise<void> {
-  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("Invalid month");
+  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
   const value = data.value.trim();
   if (!value || Number.isNaN(Number(value)) || Number(value) < 0) {
     throw new Error("Value must be a valid number");
@@ -436,23 +508,57 @@ export async function setHoldingValue(
     throw new Error("Quantity must be a valid number");
   }
   const userId = await getAuthUserId();
-  const [holding] = await db
-    .select({ accountId: financerHoldings.accountId })
-    .from(financerHoldings)
-    .where(and(eq(financerHoldings.id, holdingId), eq(financerHoldings.userId, userId)));
-  if (!holding) throw new Error("Holding not found");
-  const account = await getHoldingsAccount(userId, holding.accountId);
-  const rates = (await getMonthExchangeRates([month]))[month] ?? {};
+  const holding = await getHolding(userId, holdingId);
+  const monthRates = await getMonthExchangeRates([month]);
 
   await withTransaction(async (tx) => {
     await tx
       .insert(financerHoldingValues)
-      .values({ userId, holdingId, month, value, quantity })
+      .values({ userId, holdingId: holding.id, month, value, quantity })
       .onConflictDoUpdate({
         target: [financerHoldingValues.holdingId, financerHoldingValues.month],
         set: { value, quantity, updatedAt: new Date() },
       });
-    await writeAccountValue(tx, userId, account, month, rates);
+    await writeAccountValues(tx, userId, holding.account, [month], monthRates);
+  });
+  revalidatePath("/", "layout");
+}
+
+/** Removes a holding from one month (sold): its other months keep their values. */
+export async function removeHoldingValue(holdingId: string, month: string): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+  const userId = await getAuthUserId();
+  const holding = await getHolding(userId, holdingId);
+  const monthRates = await getMonthExchangeRates([month]);
+
+  await withTransaction(async (tx) => {
+    await tx
+      .delete(financerHoldingValues)
+      .where(
+        and(
+          eq(financerHoldingValues.holdingId, holding.id),
+          eq(financerHoldingValues.userId, userId),
+          eq(financerHoldingValues.month, month)
+        )
+      );
+    await writeAccountValues(tx, userId, holding.account, [month], monthRates);
+  });
+  revalidatePath("/", "layout");
+}
+
+/** Deletes a holding and its values in every month, rewriting the account's value in each. */
+export async function deleteHolding(holdingId: string): Promise<void> {
+  const userId = await getAuthUserId();
+  const holding = await getHolding(userId, holdingId);
+  const months = await getHoldingMonths(userId, holding.id);
+  const monthRates = await getMonthExchangeRates(months);
+
+  await withTransaction(async (tx) => {
+    // Its values go with it (the foreign key cascades).
+    await tx
+      .delete(financerHoldings)
+      .where(and(eq(financerHoldings.id, holding.id), eq(financerHoldings.userId, userId)));
+    await writeAccountValues(tx, userId, holding.account, months, monthRates);
   });
   revalidatePath("/", "layout");
 }
