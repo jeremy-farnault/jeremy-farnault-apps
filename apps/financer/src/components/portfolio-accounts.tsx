@@ -5,12 +5,13 @@ import {
   deleteHolding,
   removeHoldingValue,
   setHoldingValue,
+  startHoldingsMonth,
   updateHolding,
 } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
-import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -248,6 +249,23 @@ export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAc
     });
   }
 
+  const [startingId, setStartingId] = useState<string | null>(null);
+  const [isStartPending, startStartTransition] = useTransition();
+
+  function handleStart(account: PortfolioAccount) {
+    setStartingId(account.id);
+    startStartTransition(async () => {
+      try {
+        const from = await startHoldingsMonth(account.id, month);
+        toast.success(`${account.name} started from ${formatMonth(from)}`);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Something went wrong");
+      } finally {
+        setStartingId(null);
+      }
+    });
+  }
+
   function handleAddSubmit() {
     if (!addingTo || !name.trim() || !currency) return;
     startTransition(async () => {
@@ -292,6 +310,19 @@ export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAc
                     : `${account.currency} ${formatAmount(account.value)}`}
                 </span>
               </div>
+              {account.startFrom && (
+                <button
+                  type="button"
+                  onClick={() => handleStart(account)}
+                  disabled={isStartPending}
+                  className="flex items-center justify-center gap-1.5 h-8 px-3 rounded-[8px] text-xs font-medium text-(--text) bg-(--surface-150) hover:bg-(--surface-200) transition-colors disabled:opacity-60"
+                >
+                  <ArrowCounterClockwiseIcon size={14} />
+                  {startingId === account.id
+                    ? "Copying…"
+                    : `Start from ${formatMonth(account.startFrom)}`}
+                </button>
+              )}
               {account.holdings.length === 0 ? (
                 <p className="text-xs text-(--text-muted)">No holdings yet.</p>
               ) : (

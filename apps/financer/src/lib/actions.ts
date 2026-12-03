@@ -15,7 +15,7 @@ import {
   getMonthExchangeRates,
   withTransaction,
 } from "@jf/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import {
@@ -522,6 +522,74 @@ export async function setHoldingValue(
     await writeAccountValues(tx, userId, holding.account, [month], monthRates);
   });
   revalidatePath("/", "layout");
+}
+
+/**
+ * Starts an account's month from its latest earlier month with holding values: copies every
+ * value and quantity into `month` and writes the account's value through. Refused when the
+ * month already has values for the account, so it can't run twice. Returns the copied month.
+ */
+export async function startHoldingsMonth(accountId: string, month: string): Promise<string> {
+  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+  const userId = await getAuthUserId();
+  const account = await getHoldingsAccount(userId, accountId);
+  const monthRates = await getMonthExchangeRates([month]);
+
+  const accountValues = (tx: Tx) =>
+    tx
+      .select({
+        holdingId: financerHoldingValues.holdingId,
+        month: financerHoldingValues.month,
+        value: financerHoldingValues.value,
+        quantity: financerHoldingValues.quantity,
+      })
+      .from(financerHoldingValues)
+      .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
+      .$dynamic();
+
+  const from = await withTransaction(async (tx) => {
+    // Lock the account so two starts can't interleave.
+    await tx
+      .select({ id: financerAssetSources.id })
+      .from(financerAssetSources)
+      .where(eq(financerAssetSources.id, account.id))
+      .for("update");
+
+    const [existing] = await accountValues(tx)
+      .where(
+        and(eq(financerHoldings.accountId, account.id), eq(financerHoldingValues.month, month))
+      )
+      .limit(1);
+    if (existing) throw new Error("This month already has values for this account");
+
+    const [latest] = await accountValues(tx)
+      .where(
+        and(eq(financerHoldings.accountId, account.id), lt(financerHoldingValues.month, month))
+      )
+      .orderBy(desc(financerHoldingValues.month))
+      .limit(1);
+    if (!latest) throw new Error("No earlier month has values for this account");
+
+    const source = await accountValues(tx).where(
+      and(eq(financerHoldings.accountId, account.id), eq(financerHoldingValues.month, latest.month))
+    );
+    await tx
+      .insert(financerHoldingValues)
+      .values(
+        source.map((v) => ({
+          userId,
+          holdingId: v.holdingId,
+          month,
+          value: v.value,
+          quantity: v.quantity,
+        }))
+      )
+      .onConflictDoNothing();
+    await writeAccountValues(tx, userId, account, [month], monthRates);
+    return latest.month;
+  });
+  revalidatePath("/", "layout");
+  return from;
 }
 
 /** Removes a holding from one month (sold): its other months keep their values. */
