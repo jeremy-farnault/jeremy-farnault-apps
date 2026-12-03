@@ -6,16 +6,26 @@ import {
   financerAssetEntries,
   financerAssetSources,
   financerEntries,
+  financerHoldingValues,
+  financerHoldings,
   financerIncomeEntries,
   financerIncomeSources,
   financerSpendingCategories,
   financerUserSettings,
+  getMonthExchangeRates,
   withTransaction,
 } from "@jf/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { type AssetKind, isAssetKind, storedAssetValue, toAssetKind } from "./asset-kinds";
+import {
+  type AssetKind,
+  isAssetKind,
+  kindChangeFlipsSign,
+  kindChangeRefusal,
+  storedAssetValue,
+  toAssetKind,
+} from "./asset-kinds";
 import {
   planSourceCombine,
   planSpendingCombine,
@@ -24,6 +34,7 @@ import {
   spendingTotals,
 } from "./combine";
 import { CURRENCIES } from "./constants";
+import { accountValue } from "./holdings";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -195,6 +206,15 @@ export async function updateAssetSource(
       .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)))
       .for("update");
     if (!source) throw new Error("Source not found");
+    const fromKind = toAssetKind(source.kind);
+
+    const [holding] = await tx
+      .select({ id: financerHoldings.id })
+      .from(financerHoldings)
+      .where(and(eq(financerHoldings.accountId, id), eq(financerHoldings.userId, userId)))
+      .limit(1);
+    const refusal = kindChangeRefusal(fromKind, data.kind, !!holding);
+    if (refusal) throw new Error(refusal);
 
     await tx
       .update(financerAssetSources)
@@ -209,8 +229,8 @@ export async function updateAssetSource(
       .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
 
     // Switching between owned and owed flips the whole history with it, so a source is
-    // never half asset, half debt.
-    if (toAssetKind(source.kind) !== data.kind) {
+    // never half asset, half debt. Switching to an account with holdings keeps its entries.
+    if (kindChangeFlipsSign(fromKind, data.kind)) {
       await tx
         .update(financerAssetEntries)
         .set({ value: sql`-${financerAssetEntries.value}`, updatedAt: new Date() })
@@ -237,20 +257,27 @@ export async function deleteAssetSource(id: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/** The kind of one of the user's asset sources. Throws when the source isn't theirs. */
-async function getAssetSourceKind(userId: string, sourceId: string): Promise<AssetKind> {
+const VALUE_FROM_HOLDINGS = "This account's value comes from its holdings, on the Portfolio tab";
+
+/**
+ * The kind of one of the user's asset sources, which must take typed amounts. Throws when the
+ * source isn't theirs, or is an account with holdings (its holdings write its value).
+ */
+async function getLoggableSourceKind(userId: string, sourceId: string): Promise<AssetKind> {
   const [source] = await db
     .select({ kind: financerAssetSources.kind })
     .from(financerAssetSources)
     .where(and(eq(financerAssetSources.id, sourceId), eq(financerAssetSources.userId, userId)));
   if (!source) throw new Error("Source not found");
-  return toAssetKind(source.kind);
+  const kind = toAssetKind(source.kind);
+  if (kind === "holdings") throw new Error(VALUE_FROM_HOLDINGS);
+  return kind;
 }
 
 // The user types a positive amount; the sign is applied here only, from the source's kind.
 export async function addAssetEntry(sourceId: string, month: string, value: string): Promise<void> {
   const userId = await getAuthUserId();
-  const stored = storedAssetValue(await getAssetSourceKind(userId, sourceId), value);
+  const stored = storedAssetValue(await getLoggableSourceKind(userId, sourceId), value);
   await db.insert(financerAssetEntries).values({ userId, sourceId, value: stored, month });
   revalidatePath("/", "layout");
 }
@@ -263,7 +290,9 @@ export async function updateAssetEntry(id: string, value: string): Promise<void>
     .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
     .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
   if (!entry) throw new Error("Entry not found");
-  const stored = storedAssetValue(toAssetKind(entry.kind), value);
+  const kind = toAssetKind(entry.kind);
+  if (kind === "holdings") throw new Error(VALUE_FROM_HOLDINGS);
+  const stored = storedAssetValue(kind, value);
   await db
     .update(financerAssetEntries)
     .set({ value: stored, updatedAt: new Date() })
@@ -273,9 +302,158 @@ export async function updateAssetEntry(id: string, value: string): Promise<void>
 
 export async function deleteAssetEntry(id: string): Promise<void> {
   const userId = await getAuthUserId();
+  const [entry] = await db
+    .select({ kind: financerAssetSources.kind })
+    .from(financerAssetEntries)
+    .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
+    .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
+  if (!entry) throw new Error("Entry not found");
+  if (toAssetKind(entry.kind) === "holdings") throw new Error(VALUE_FROM_HOLDINGS);
   await db
     .delete(financerAssetEntries)
     .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
+  revalidatePath("/", "layout");
+}
+
+// ─── Holdings actions ─────────────────────────────────────────────────────────
+// An account with holdings is valued from them. Every change to its holding values for a
+// month writes the account's value through, in the same transaction, as its single asset
+// entry for that month, so Savings, Overview, Insights and Aider read it as before.
+
+type Tx = Parameters<Parameters<typeof withTransaction>[0]>[0];
+
+function isSupportedCurrency(currency: string): boolean {
+  return (CURRENCIES as readonly string[]).includes(currency);
+}
+
+/** One of the user's accounts with holdings. Throws when it isn't theirs or isn't one. */
+async function getHoldingsAccount(
+  userId: string,
+  accountId: string
+): Promise<{ id: string; currency: string }> {
+  const [account] = await db
+    .select({
+      id: financerAssetSources.id,
+      currency: financerAssetSources.currency,
+      kind: financerAssetSources.kind,
+    })
+    .from(financerAssetSources)
+    .where(and(eq(financerAssetSources.id, accountId), eq(financerAssetSources.userId, userId)));
+  if (!account) throw new Error("Account not found");
+  if (toAssetKind(account.kind) !== "holdings") {
+    throw new Error("This source isn't an account with holdings");
+  }
+  return { id: account.id, currency: account.currency };
+}
+
+/**
+ * Recomputes an account's value for a month from its holding values and stores it as the
+ * account's single entry for that month. A month left with no values loses its entry.
+ * `rates` are the month's rates, read before the transaction.
+ */
+async function writeAccountValue(
+  tx: Tx,
+  userId: string,
+  account: { id: string; currency: string },
+  month: string,
+  rates: Record<string, number>
+): Promise<void> {
+  const values = await tx
+    .select({ value: financerHoldingValues.value, currency: financerHoldings.currency })
+    .from(financerHoldingValues)
+    .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
+    .where(
+      and(
+        eq(financerHoldings.accountId, account.id),
+        eq(financerHoldingValues.userId, userId),
+        eq(financerHoldingValues.month, month)
+      )
+    );
+  await tx
+    .delete(financerAssetEntries)
+    .where(
+      and(
+        eq(financerAssetEntries.sourceId, account.id),
+        eq(financerAssetEntries.userId, userId),
+        eq(financerAssetEntries.month, month)
+      )
+    );
+  const total = accountValue(values, account.currency, rates);
+  if (total !== null) {
+    await tx
+      .insert(financerAssetEntries)
+      .values({ userId, sourceId: account.id, month, value: total.toFixed(2) });
+  }
+}
+
+/** Adds a holding to an account with holdings: a name and a currency, optionally a ticker. */
+export async function createHolding(
+  accountId: string,
+  data: { name: string; currency: string; ticker?: string }
+): Promise<void> {
+  const name = data.name.trim();
+  if (!name) throw new Error("Name is required");
+  if (!isSupportedCurrency(data.currency)) throw new Error(`Unsupported currency ${data.currency}`);
+  const userId = await getAuthUserId();
+  const account = await getHoldingsAccount(userId, accountId);
+  const [existing] = await db
+    .select({ id: financerHoldings.id })
+    .from(financerHoldings)
+    .where(
+      and(
+        eq(financerHoldings.accountId, account.id),
+        eq(financerHoldings.name, name),
+        eq(financerHoldings.currency, data.currency)
+      )
+    );
+  if (existing) throw new Error(`This account already holds ${name} in ${data.currency}`);
+  await db.insert(financerHoldings).values({
+    userId,
+    accountId: account.id,
+    name,
+    currency: data.currency,
+    ticker: data.ticker?.trim() || null,
+  });
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Sets a holding's market value for a month, in the holding's currency, with an optional
+ * quantity, and writes its account's value for that month through.
+ */
+export async function setHoldingValue(
+  holdingId: string,
+  month: string,
+  data: { value: string; quantity?: string }
+): Promise<void> {
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("Invalid month");
+  const value = data.value.trim();
+  if (!value || Number.isNaN(Number(value)) || Number(value) < 0) {
+    throw new Error("Value must be a valid number");
+  }
+  const quantity = data.quantity?.trim() || null;
+  if (quantity !== null && (Number.isNaN(Number(quantity)) || Number(quantity) < 0)) {
+    throw new Error("Quantity must be a valid number");
+  }
+  const userId = await getAuthUserId();
+  const [holding] = await db
+    .select({ accountId: financerHoldings.accountId })
+    .from(financerHoldings)
+    .where(and(eq(financerHoldings.id, holdingId), eq(financerHoldings.userId, userId)));
+  if (!holding) throw new Error("Holding not found");
+  const account = await getHoldingsAccount(userId, holding.accountId);
+  const rates = (await getMonthExchangeRates([month]))[month] ?? {};
+
+  await withTransaction(async (tx) => {
+    await tx
+      .insert(financerHoldingValues)
+      .values({ userId, holdingId, month, value, quantity })
+      .onConflictDoUpdate({
+        target: [financerHoldingValues.holdingId, financerHoldingValues.month],
+        set: { value, quantity, updatedAt: new Date() },
+      });
+    await writeAccountValue(tx, userId, account, month, rates);
+  });
   revalidatePath("/", "layout");
 }
 

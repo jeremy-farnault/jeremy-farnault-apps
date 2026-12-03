@@ -12,6 +12,7 @@ import { InsightsView } from "@/components/insights-view";
 import { MonthNav } from "@/components/month-nav";
 import { OverviewChart } from "@/components/overview-chart";
 import { type OverviewSub, OverviewSubToggle } from "@/components/overview-sub-toggle";
+import { PortfolioAccounts } from "@/components/portfolio-accounts";
 import { RangePicker } from "@/components/range-picker";
 import { SpendingCategoriesList } from "@/components/spending-categories-list";
 import { SpendingChart } from "@/components/spending-chart";
@@ -46,6 +47,7 @@ import {
   getIncomeSources,
   getInsightsInput,
   getMonthlyTotals,
+  getPortfolioAccounts,
   getSpendingCategories,
   getSpendingEntriesForMonth,
   getSpendingForMonth,
@@ -195,7 +197,14 @@ function isValidMonth(s?: string): s is string {
   return !!s && /^\d{4}-\d{2}$/.test(s);
 }
 
-const FINANCER_VIEWS = ["spending", "assets", "income", "overview", "insights"] as const;
+const FINANCER_VIEWS = [
+  "spending",
+  "assets",
+  "income",
+  "overview",
+  "insights",
+  "portfolio",
+] as const;
 type FinancerView = (typeof FINANCER_VIEWS)[number];
 
 export default async function FinancerPage({
@@ -274,6 +283,11 @@ export default async function FinancerPage({
         ])
       : [null, [], []];
   const insights = insightsInput ? buildInsights(insightsInput) : null;
+
+  const portfolioAccounts =
+    view === "portfolio"
+      ? await getPortfolioAccounts(userId, month, await getRatesForMonth(month))
+      : [];
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
   const categoryColors = colorsForCategories(typedSpendingCategories);
@@ -366,7 +380,7 @@ export default async function FinancerPage({
         <>
           <AssetsChart
             data={convertAssetRows(
-              assetsData.filter((row) => row.kind === "asset"),
+              assetsData.filter((row) => row.kind !== "debt"),
               assetsRates,
               assetsHomeCurrency
             )}
@@ -434,6 +448,7 @@ export default async function FinancerPage({
           )}
         />
       )}
+      {view === "portfolio" && <PortfolioAccounts accounts={portfolioAccounts} month={month} />}
       {view === "overview" && sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />
       )}

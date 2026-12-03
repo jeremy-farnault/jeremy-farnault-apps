@@ -8,7 +8,14 @@ import {
   updateAssetSource,
   updateAssetSourceColor,
 } from "@/lib/actions";
-import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/lib/asset-kinds";
+import {
+  ASSET_KINDS,
+  ASSET_KIND_LABELS,
+  type AssetKind,
+  isAssetKind,
+  kindChangeFlipsSign,
+  kindChangeRefusal,
+} from "@/lib/asset-kinds";
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { AssetEntryRow, AssetSourceRow } from "@/lib/queries";
 import {
@@ -20,7 +27,8 @@ import {
   Switch,
   TextInput,
 } from "@jf/ui";
-import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -194,7 +202,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
 
   // Index in the full list, so each source keeps its fallback colour across the two sections.
   const indexed = sources.map((source, index) => ({ source, index }));
-  const assetSources = indexed.filter(({ source }) => source.kind === "asset");
+  const assetSources = indexed.filter(({ source }) => source.kind !== "debt");
   const debtSources = indexed.filter(({ source }) => source.kind === "debt");
 
   function renderGroup(group: typeof indexed) {
@@ -253,24 +261,27 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                     })}
                     {source.kind === "debt" && " owed"}
                   </span>
-                  <div className="flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => openEditEntry(entry)}
-                      aria-label="Edit entry"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-                    >
-                      <PencilSimpleIcon size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingEntryId(entry.id)}
-                      aria-label="Delete entry"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-                    >
-                      <TrashIcon size={14} />
-                    </button>
-                  </div>
+                  {/* An account's value is written from its holdings: edited on Portfolio. */}
+                  {source.kind !== "holdings" && (
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditEntry(entry)}
+                        aria-label="Edit entry"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                      >
+                        <PencilSimpleIcon size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingEntryId(entry.id)}
+                        aria-label="Delete entry"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                      >
+                        <TrashIcon size={14} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
               <div className="flex items-center gap-0.5">
@@ -290,13 +301,23 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                 >
                   <TrashIcon size={16} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => openLog(source)}
-                  className="ml-auto h-7 px-3 rounded-[8px] text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
-                >
-                  + Log
-                </button>
+                {source.kind === "holdings" ? (
+                  <Link
+                    href={`/?view=portfolio&month=${month}`}
+                    className="ml-auto flex h-7 items-center gap-1 px-3 rounded-[8px] text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
+                  >
+                    Holdings
+                    <ArrowRightIcon size={12} />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openLog(source)}
+                    className="ml-auto h-7 px-3 rounded-[8px] text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
+                  >
+                    + Log
+                  </button>
+                )}
               </div>
             </li>
           );
@@ -335,11 +356,23 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                 </SelectItem>
               ))}
             </Select>
-            {editingSource?.hasEntries && kind !== editingSource.kind && (
+            {editingSource &&
+              kindChangeRefusal(editingSource.kind, kind, editingSource.hasHoldings) && (
+                <p className="text-xs text-red-500">
+                  {kindChangeRefusal(editingSource.kind, kind, editingSource.hasHoldings)}
+                </p>
+              )}
+            {editingSource?.hasEntries && kindChangeFlipsSign(editingSource.kind, kind) && (
               <p className="text-xs text-(--text-muted)">
                 {kind === "debt"
                   ? "Every amount logged for this source becomes an amount owed."
                   : "Every amount logged for this source becomes an amount owned."}
+              </p>
+            )}
+            {editingSource && editingSource.kind !== "holdings" && kind === "holdings" && (
+              <p className="text-xs text-(--text-muted)">
+                Past amounts stay. From the first month you enter its holdings on the Portfolio tab,
+                its value comes from them.
               </p>
             )}
             {kind !== "debt" && (
