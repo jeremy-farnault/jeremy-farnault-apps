@@ -337,6 +337,13 @@
       "when": 1796311388857,
       "tag": "0047_source_investable",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796371052100,
+      "tag": "0048_home_bias_threshold",
+      "breakpoints": true
     }
   ]
 }

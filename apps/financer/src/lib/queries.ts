@@ -16,7 +16,7 @@ import {
 } from "@jf/db";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { type AssetKind, toAssetKind } from "./asset-kinds";
-import { FI_DEFAULTS } from "./constants";
+import { FI_DEFAULTS, HOME_BIAS_DEFAULT } from "./constants";
 import { accountValue } from "./holdings";
 import type { InsightsInput, InsightsRange } from "./insights";
 import { type Rates, monthConverter } from "./month-rates";
@@ -383,7 +383,7 @@ export async function getPortfolioSnapshot(
   rates: Rates,
   homeCurrency: string
 ): Promise<PortfolioSnapshot> {
-  const [sources, entries, holdings, values, splits] = await Promise.all([
+  const [sources, entries, holdings, values, splits, homeBiasThreshold] = await Promise.all([
     db
       .select({
         id: financerAssetSources.id,
@@ -427,6 +427,7 @@ export async function getPortfolioSnapshot(
       })
       .from(financerSplits)
       .where(eq(financerSplits.userId, userId)),
+    getHomeBiasThreshold(userId),
   ]);
 
   const sourceValues = new Map<string, number>();
@@ -453,6 +454,7 @@ export async function getPortfolioSnapshot(
     month,
     homeCurrency,
     rates,
+    homeBiasThreshold,
     sources: sources.sort(byCreation).map(({ createdAt: _, ...s }) => ({
       ...s,
       kind: toAssetKind(s.kind),
@@ -604,6 +606,15 @@ export async function getHomeCurrency(userId: string): Promise<string> {
 }
 
 /** Insights' FI assumptions, as fractions: the user's own, or the defaults. */
+/** The home-bias threshold, as a fraction; the default until the user sets one. */
+export async function getHomeBiasThreshold(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ threshold: financerUserSettings.homeBiasThreshold })
+    .from(financerUserSettings)
+    .where(eq(financerUserSettings.userId, userId));
+  return row ? Number(row.threshold) : HOME_BIAS_DEFAULT;
+}
+
 export async function getFiAssumptions(
   userId: string
 ): Promise<{ withdrawalRate: number; realReturn: number }> {

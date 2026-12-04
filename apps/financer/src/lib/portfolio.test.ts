@@ -47,6 +47,7 @@ function snapshot(partial: Partial<PortfolioSnapshot>): PortfolioSnapshot {
     rates,
     sources: [],
     holdings: [],
+    homeBiasThreshold: 0.3,
     ...partial,
   };
 }
@@ -195,5 +196,107 @@ describe("buildPortfolio, the investable picture", () => {
       { bucket: "equity", amount: 4000, share: 0.8 },
       { bucket: "bonds", amount: 1000, share: 0.2 },
     ]);
+  });
+});
+
+describe("buildPortfolio, by region and by currency", () => {
+  const month = snapshot({
+    sources: [
+      source({ id: "pension", value: 4000, splits: tag("equity", "nordics") }),
+      source({ id: "gold", value: 1000, currency: "USD", splits: tag("commodities") }),
+      source({ id: "sharesies", kind: "holdings", currency: "NZD" }),
+    ],
+    holdings: [
+      holding({
+        id: "global-fund",
+        accountId: "sharesies",
+        currency: "NZD",
+        value: 200,
+        splits: [
+          ...tag("equity"),
+          { dimension: "region", bucket: "northAmerica", percent: 60 },
+          { dimension: "region", bucket: "europeExNordics", percent: 40 },
+        ],
+      }),
+    ],
+  });
+
+  it("spreads a region split across regions, untagged value last", () => {
+    const { total } = buildPortfolio(month);
+    // pension 4000, gold 10 000 (1000 USD), fund 1000 (200 NZD): 15 000 SEK.
+    expect(total.amount).toBeCloseTo(15_000);
+    expect(total.region.map((b) => b.bucket)).toEqual([
+      "nordics",
+      "europeExNordics",
+      "northAmerica",
+      "untagged",
+    ]);
+    const regions = byBucket(total.region);
+    expect(regions.northAmerica?.amount).toBeCloseTo(600);
+    expect(regions.europeExNordics?.amount).toBeCloseTo(400);
+    expect(regions.untagged?.share).toBeCloseTo(10_000 / 15_000);
+  });
+
+  it("splits by each holding's and source's own currency, largest first", () => {
+    const { total } = buildPortfolio(month);
+    expect(total.currency.map((b) => b.bucket)).toEqual(["USD", "SEK", "NZD"]);
+    expect(byBucket(total.currency).NZD?.amount).toBeCloseTo(1000);
+  });
+});
+
+describe("buildPortfolio, home bias", () => {
+  it("is the Nordic share of investable equity, under the threshold", () => {
+    const { homeBias } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({ id: "nordic-fund", value: 2000, splits: tag("equity", "nordics") }),
+          source({ id: "us-fund", value: 8000, splits: tag("equity", "northAmerica") }),
+          // Not equity, so it doesn't count, even Nordic.
+          source({ id: "savings", value: 50_000, splits: tag("cash", "nordics") }),
+          // Not investable, so it doesn't count either.
+          source({
+            id: "unlisted",
+            value: 50_000,
+            investable: false,
+            splits: tag("equity", "nordics"),
+          }),
+        ],
+      })
+    );
+    expect(homeBias.share).toBeCloseTo(0.2);
+    expect(homeBias.threshold).toBe(0.3);
+    expect(homeBias.over).toBe(false);
+  });
+
+  it("warns over the threshold, counting a region split per region", () => {
+    const { homeBias } = buildPortfolio(
+      snapshot({
+        homeBiasThreshold: 0.25,
+        sources: [
+          source({ id: "us-fund", value: 6000, splits: tag("equity", "northAmerica") }),
+          source({
+            id: "global-fund",
+            value: 4000,
+            splits: [
+              ...tag("equity"),
+              { dimension: "region", bucket: "nordics", percent: 75 },
+              { dimension: "region", bucket: "europeExNordics", percent: 25 },
+            ],
+          }),
+        ],
+      })
+    );
+    expect(homeBias.share).toBeCloseTo(0.3);
+    expect(homeBias.over).toBe(true);
+  });
+
+  it("has no ratio without equity", () => {
+    const { homeBias } = buildPortfolio(
+      snapshot({
+        sources: [source({ id: "savings", value: 1000, splits: tag("cash", "nordics") })],
+      })
+    );
+    expect(homeBias.share).toBeNull();
+    expect(homeBias.over).toBe(false);
   });
 });
