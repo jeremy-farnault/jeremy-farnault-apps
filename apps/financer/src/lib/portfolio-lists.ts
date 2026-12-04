@@ -24,7 +24,18 @@ export const ASSET_CLASS_LABELS: Record<AssetClass, string> = {
   private: "Private / business",
 };
 
-// "global (unsplit)" joins this list with splits (ticket 07).
+/** Short names for a split shown as one line ("Equity 80 · Bonds 20"). */
+export const ASSET_CLASS_SHORT_LABELS: Record<AssetClass, string> = {
+  equity: "Equity",
+  bonds: "Bonds",
+  cash: "Cash",
+  realEstate: "Real est.",
+  commodities: "Comm.",
+  crypto: "Crypto",
+  private: "Private",
+};
+
+/** `global` is a placeholder for a fund spanning the world whose split isn't entered yet. */
 export const REGIONS = [
   "oceania",
   "nordics",
@@ -32,6 +43,7 @@ export const REGIONS = [
   "northAmerica",
   "asiaPacific",
   "emerging",
+  "global",
 ] as const;
 
 export type Region = (typeof REGIONS)[number];
@@ -43,6 +55,18 @@ export const REGION_LABELS: Record<Region, string> = {
   northAmerica: "North America",
   asiaPacific: "Japan & developed Asia-Pacific",
   emerging: "Emerging markets",
+  global: "Global (unsplit)",
+};
+
+/** Short names for a split shown as one line ("NA 60 · EU 25 · EM 15"). */
+export const REGION_SHORT_LABELS: Record<Region, string> = {
+  oceania: "NZ",
+  nordics: "Nordics",
+  europeExNordics: "EU",
+  northAmerica: "NA",
+  asiaPacific: "APAC",
+  emerging: "EM",
+  global: "Global",
 };
 
 /** What a split describes: a holding's or an asset's asset class, or its region. */
@@ -68,22 +92,32 @@ export function isBucket(dimension: SplitDimension, value: string): boolean {
   return dimension === "assetClass" ? isAssetClass(value) : isRegion(value);
 }
 
-/** A plain tag per dimension: one bucket, or null when the dimension is untagged. */
-export type Tags = Record<SplitDimension, string | null>;
+/** One bucket of a split and its share in percent. */
+export type SplitPart = { bucket: string; percent: number };
 
 /**
- * The plain tags a split's rows make: a dimension with one known bucket at 100% is tagged with
- * it; none, or a split across several, reads as null.
+ * A holding's or an asset's splits, per dimension: no parts is untagged, one part at 100 is a
+ * plain tag, several parts are a split.
  */
-export function tagsOf(
-  rows: { dimension: SplitDimension; bucket: string; percent: number }[]
-): Tags {
-  const tagOf = (dimension: SplitDimension) => {
-    const own = rows.filter((r) => r.dimension === dimension);
-    const [only] = own;
-    return own.length === 1 && only && only.percent === 100 && isBucket(dimension, only.bucket)
-      ? only.bucket
-      : null;
-  };
-  return { assetClass: tagOf("assetClass"), region: tagOf("region") };
+export type Splits = Record<SplitDimension, SplitPart[]>;
+
+export const NO_SPLITS: Splits = { assetClass: [], region: [] };
+
+/** A split's rows grouped by dimension, in the order they came; unknown buckets are left out. */
+export function splitsOf(rows: ({ dimension: SplitDimension } & SplitPart)[]): Splits {
+  const partsOf = (dimension: SplitDimension) =>
+    rows
+      .filter((r) => r.dimension === dimension && isBucket(dimension, r.bucket))
+      .map(({ bucket, percent }) => ({ bucket, percent }));
+  return { assetClass: partsOf("assetClass"), region: partsOf("region") };
+}
+
+/** The sum of a split's percentages. */
+export function splitSum(parts: SplitPart[]): number {
+  return parts.reduce((sum, p) => sum + p.percent, 0);
+}
+
+/** Whether a dimension's parts are complete: tagged, and summing to 100%. */
+export function isCompleteSplit(parts: SplitPart[]): boolean {
+  return parts.length > 0 && Math.abs(splitSum(parts) - 100) < 0.001;
 }

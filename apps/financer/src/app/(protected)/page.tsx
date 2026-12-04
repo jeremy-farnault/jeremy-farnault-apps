@@ -31,7 +31,7 @@ import {
 import { INSIGHTS_RANGES, type InsightsRange, buildInsights } from "@/lib/insights";
 import { monthConverter } from "@/lib/month-rates";
 import { type PortfolioSnapshot, buildPortfolio } from "@/lib/portfolio";
-import { type Tags, tagsOf } from "@/lib/portfolio-lists";
+import { type Splits, splitsOf } from "@/lib/portfolio-lists";
 import {
   type AssetEntryRow,
   type AssetRow,
@@ -185,9 +185,9 @@ async function getRatesForMonth(month: string): Promise<Record<string, number>> 
   return rates[month] ?? {};
 }
 
-// The Portfolio tab's tags per holding, and its single-value assets, from the month snapshot.
-function holdingTags(snapshot: PortfolioSnapshot): Record<string, Tags> {
-  return Object.fromEntries(snapshot.holdings.map((h) => [h.id, tagsOf(h.splits)]));
+// The Portfolio tab's splits per holding, and its single-value assets, from the month snapshot.
+function holdingSplits(snapshot: PortfolioSnapshot): Record<string, Splits> {
+  return Object.fromEntries(snapshot.holdings.map((h) => [h.id, splitsOf(h.splits)]));
 }
 
 function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
@@ -200,7 +200,7 @@ function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
       currency: s.currency,
       value: s.value,
       homeValue: s.value === null ? null : toHome(s.value, s.currency, snapshot.month),
-      tags: tagsOf(s.splits),
+      splits: splitsOf(s.splits),
     }));
 }
 
@@ -488,7 +488,7 @@ export default async function FinancerPage({
             accounts={portfolioAccounts}
             month={month}
             homeCurrency={portfolioHomeCurrency}
-            holdingTags={holdingTags(portfolioSnapshot)}
+            holdingSplits={holdingSplits(portfolioSnapshot)}
           />
           <PortfolioAssets
             assets={portfolioAssets(portfolioSnapshot)}

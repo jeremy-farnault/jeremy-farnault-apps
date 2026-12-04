@@ -300,3 +300,100 @@ describe("buildPortfolio, home bias", () => {
     expect(homeBias.over).toBe(false);
   });
 });
+
+describe("buildPortfolio, splits", () => {
+  const assetClass = (bucket: string, percent: number): SplitRow => ({
+    dimension: "assetClass",
+    bucket,
+    percent,
+  });
+  const region = (bucket: string, percent: number): SplitRow => ({
+    dimension: "region",
+    bucket,
+    percent,
+  });
+
+  it("spreads an asset-class split across classes", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({
+            id: "mixed-fund",
+            value: 1000,
+            splits: [assetClass("equity", 80), assetClass("bonds", 20)],
+          }),
+        ],
+      })
+    );
+    expect(total.assetClass).toEqual([
+      { bucket: "equity", amount: 800, share: 0.8 },
+      { bucket: "bonds", amount: 200, share: 0.2 },
+    ]);
+  });
+
+  it("sends what a split under 100% doesn't cover to untagged", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({
+            id: "fund",
+            value: 1000,
+            splits: [region("northAmerica", 60), region("emerging", 15)],
+          }),
+        ],
+      })
+    );
+    const regions = byBucket(total.region);
+    expect(regions.northAmerica?.amount).toBeCloseTo(600);
+    expect(regions.emerging?.amount).toBeCloseTo(150);
+    expect(regions.untagged?.amount).toBeCloseTo(250);
+  });
+
+  it("scales a split over 100% down to 100%", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({
+            id: "fund",
+            value: 1000,
+            splits: [region("northAmerica", 90), region("europeExNordics", 60)],
+          }),
+        ],
+      })
+    );
+    expect(total.region).toEqual([
+      { bucket: "europeExNordics", amount: 400, share: 0.4 },
+      { bucket: "northAmerica", amount: 600, share: 0.6 },
+    ]);
+  });
+
+  it("keeps a fund tagged global (unsplit) in its own region bucket", () => {
+    const { total } = buildPortfolio(
+      snapshot({ sources: [source({ id: "fund", value: 1000, splits: tag("equity", "global") })] })
+    );
+    expect(total.region).toEqual([{ bucket: "global", amount: 1000, share: 1 }]);
+  });
+
+  it("reads home bias through both splits of a mixed global fund", () => {
+    const { homeBias } = buildPortfolio(
+      snapshot({
+        sources: [
+          // 500 of equity, a fifth of it Nordic: 100 of Nordic equity.
+          source({
+            id: "mixed-fund",
+            value: 1000,
+            splits: [
+              assetClass("equity", 50),
+              assetClass("bonds", 50),
+              region("nordics", 20),
+              region("northAmerica", 80),
+            ],
+          }),
+          source({ id: "us-fund", value: 500, splits: tag("equity", "northAmerica") }),
+        ],
+      })
+    );
+    expect(homeBias.share).toBeCloseTo(0.1);
+    expect(homeBias.over).toBe(false);
+  });
+});

@@ -9,7 +9,7 @@ import {
   updateHolding,
 } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
-import type { Tags } from "@/lib/portfolio-lists";
+import { NO_SPLITS, type Splits } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
@@ -39,20 +39,20 @@ function isValidAmount(input: string): boolean {
 /**
  * One holding and its value input for the month, saved on Enter or with the tick. Its name
  * opens the edit modal; below it, the ticker, the quantity and the value in the home currency,
- * then its tags, which open the tag modal.
+ * then its tags or splits, which open the tag modal.
  */
 function HoldingRow({
   holding,
   month,
   homeCurrency,
-  tags,
+  splits,
   onEdit,
   onTag,
 }: {
   holding: PortfolioHolding;
   month: string;
   homeCurrency: string;
-  tags: Tags;
+  splits: Splits;
   onEdit: () => void;
   onTag: () => void;
 }) {
@@ -128,7 +128,7 @@ function HoldingRow({
         </button>
       </div>
       {error && <p className="pl-1 text-xs text-red-500">{error}</p>}
-      <TagChips name={holding.name} tags={tags} onEdit={onTag} />
+      <TagChips name={holding.name} splits={splits} onEdit={onTag} />
     </li>
   );
 }
@@ -137,11 +137,9 @@ interface PortfolioAccountsProps {
   accounts: PortfolioAccount[];
   month: string;
   homeCurrency: string;
-  /** Each holding's tags, by holding id. */
-  holdingTags: Record<string, Tags>;
+  /** Each holding's splits, by holding id. */
+  holdingSplits: Record<string, Splits>;
 }
-
-const NO_TAGS: Tags = { assetClass: null, region: null };
 
 // The edit modal's steps: the form, then a confirmation to remove or delete.
 type EditStep = "form" | "remove" | "delete";
@@ -150,7 +148,7 @@ export function PortfolioAccounts({
   accounts,
   month,
   homeCurrency,
-  holdingTags,
+  holdingSplits,
 }: PortfolioAccountsProps) {
   const [tagging, setTagging] = useState<TagTarget | null>(null);
   const [addingTo, setAddingTo] = useState<PortfolioAccount | null>(null);
@@ -346,7 +344,7 @@ export function PortfolioAccounts({
               ) : (
                 <ul className="flex flex-col gap-1">
                   {account.holdings.map((holding) => {
-                    const tags = holdingTags[holding.id] ?? NO_TAGS;
+                    const splits = holdingSplits[holding.id] ?? NO_SPLITS;
                     return (
                       <HoldingRow
                         // Reset the input when the month or the saved value changes.
@@ -354,10 +352,14 @@ export function PortfolioAccounts({
                         holding={holding}
                         month={month}
                         homeCurrency={homeCurrency}
-                        tags={tags}
+                        splits={splits}
                         onEdit={() => openEdit(holding)}
                         onTag={() =>
-                          setTagging({ owner: { holdingId: holding.id }, name: holding.name, tags })
+                          setTagging({
+                            owner: { holdingId: holding.id },
+                            name: holding.name,
+                            splits,
+                          })
                         }
                       />
                     );
