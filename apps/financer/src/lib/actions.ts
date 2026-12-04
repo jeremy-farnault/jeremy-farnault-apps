@@ -830,6 +830,20 @@ export async function setFiAssumptions(data: {
   revalidatePath("/", "layout");
 }
 
+/** Saves the home-bias threshold, a fraction from 0 to 1 (0–100% in the form). */
+export async function setHomeBiasThreshold(threshold: number): Promise<void> {
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+    throw new Error("The threshold must be between 0% and 100%");
+  }
+  const userId = await getAuthUserId();
+  const values = { homeBiasThreshold: threshold.toFixed(4), updatedAt: new Date() };
+  await db
+    .insert(financerUserSettings)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: financerUserSettings.userId, set: values });
+  revalidatePath("/", "layout");
+}
+
 // ─── Combine ──────────────────────────────────────────────────────────────────
 // Merge the viewed month's entries that belong together into one entry each, in one
 // transaction: insert the merged entries, delete the originals, then check that every

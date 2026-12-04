@@ -1,4 +1,4 @@
-import type { AssetClass } from "./portfolio-lists";
+import type { AssetClass, Region } from "./portfolio-lists";
 
 export const CURRENCIES = ["EUR", "GBP", "JPY", "NZD", "SEK", "USD"] as const;
 
@@ -91,6 +91,9 @@ export const DRIFT_THRESHOLDS = { percent: 0.25, minimum: 500, minMonths: 3 } as
  * Insights' FI assumptions until the user sets their own: the 4% withdrawal rate, and a 5%
  * real (after inflation) yearly return. The projection stops after `maxYears`.
  */
+/** The home-bias threshold until the user sets their own: 30% of investable equity. */
+export const HOME_BIAS_DEFAULT = 0.3;
+
 export const FI_DEFAULTS = { withdrawalRate: 0.04, realReturn: 0.05, maxYears: 50 } as const;
 
 /** Each currency's colour in Insights' currency exposure. */
@@ -112,4 +115,14 @@ export const ASSET_CLASS_COLORS: Record<AssetClass, string> = {
   commodities: "var(--yellow-400)",
   crypto: "var(--magenta-400)",
   private: "var(--purple-400)",
+};
+
+/** Each region's colour in the Portfolio tab's allocation; untagged value is grey. */
+export const REGION_COLORS: Record<Region, string> = {
+  oceania: "var(--teal-400)",
+  nordics: "var(--blue-400)",
+  europeExNordics: "var(--yellow-400)",
+  northAmerica: "var(--green-400)",
+  asiaPacific: "var(--magenta-400)",
+  emerging: "var(--red-400)",
 };

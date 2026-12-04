@@ -228,5 +228,10 @@ export const financerUserSettings = pgTable("financer_user_settings", {
     .notNull()
     .default("0.04"),
   fiRealReturn: numeric("fi_real_return", { precision: 6, scale: 4 }).notNull().default("0.05"),
+  // The Portfolio tab's home-bias threshold, as a fraction: the Nordic share of investable
+  // equity above which it warns.
+  homeBiasThreshold: numeric("home_bias_threshold", { precision: 5, scale: 4 })
+    .notNull()
+    .default("0.30"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
