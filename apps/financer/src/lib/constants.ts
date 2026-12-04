@@ -125,4 +125,5 @@ export const REGION_COLORS: Record<Region, string> = {
   northAmerica: "var(--green-400)",
   asiaPacific: "var(--magenta-400)",
   emerging: "var(--red-400)",
+  global: "var(--beige-400)",
 };

@@ -36,7 +36,7 @@ import {
 } from "./combine";
 import { CURRENCIES } from "./constants";
 import { accountValue } from "./holdings";
-import { SPLIT_DIMENSIONS, type Tags, isBucket } from "./portfolio-lists";
+import { SPLIT_DIMENSIONS, type Splits, isBucket } from "./portfolio-lists";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -650,14 +650,22 @@ export async function deleteHolding(holdingId: string): Promise<void> {
 export type TagOwner = { holdingId: string } | { sourceId: string };
 
 /**
- * Tags a holding or a single-value asset with one asset class and one region. Each dimension's
- * rows are replaced by one row at 100%, or removed when it's left untagged. Debts and accounts
- * with holdings can't be tagged.
+ * Sets a holding's or a single-value asset's splits: per dimension, buckets with a percent
+ * each (one at 100 is a plain tag, none leaves it untagged). Each dimension's rows are
+ * replaced. A split that doesn't sum to 100 is saved; the Portfolio tab flags it. Debts and
+ * accounts with holdings can't be tagged.
  */
-export async function setTags(owner: TagOwner, tags: Tags): Promise<void> {
+export async function setSplits(owner: TagOwner, splits: Splits): Promise<void> {
   for (const dimension of SPLIT_DIMENSIONS) {
-    const bucket = tags[dimension];
-    if (bucket !== null && !isBucket(dimension, bucket)) throw new Error(`Unknown tag ${bucket}`);
+    const seen = new Set<string>();
+    for (const { bucket, percent } of splits[dimension]) {
+      if (!isBucket(dimension, bucket)) throw new Error(`Unknown tag ${bucket}`);
+      if (seen.has(bucket)) throw new Error("Each tag can appear once in a split");
+      seen.add(bucket);
+      if (!Number.isFinite(percent) || percent <= 0 || percent > 100) {
+        throw new Error("Each percentage must be above 0 and at most 100");
+      }
+    }
   }
   const userId = await getAuthUserId();
   if ("holdingId" in owner) await getHolding(userId, owner.holdingId);
@@ -691,16 +699,18 @@ export async function setTags(owner: TagOwner, tags: Tags): Promise<void> {
             eq(financerSplits.dimension, dimension)
           )
         );
-      const bucket = tags[dimension];
-      if (bucket !== null) {
-        await tx.insert(financerSplits).values({
-          userId,
-          holdingId: "holdingId" in owner ? owner.holdingId : null,
-          sourceId: "sourceId" in owner ? owner.sourceId : null,
-          dimension,
-          bucket,
-          percent: "100",
-        });
+      const parts = splits[dimension];
+      if (parts.length > 0) {
+        await tx.insert(financerSplits).values(
+          parts.map(({ bucket, percent }) => ({
+            userId,
+            holdingId: "holdingId" in owner ? owner.holdingId : null,
+            sourceId: "sourceId" in owner ? owner.sourceId : null,
+            dimension,
+            bucket,
+            percent: percent.toFixed(3),
+          }))
+        );
       }
     }
   });

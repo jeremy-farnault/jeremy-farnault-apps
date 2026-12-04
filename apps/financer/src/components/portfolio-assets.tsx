@@ -1,6 +1,6 @@
 "use client";
 
-import type { Tags } from "@/lib/portfolio-lists";
+import type { Splits } from "@/lib/portfolio-lists";
 import { useState } from "react";
 import { TagChips, TagModal, type TagTarget } from "./portfolio-tags";
 
@@ -13,7 +13,7 @@ export type PortfolioAsset = {
   value: number | null;
   /** That value in the home currency at the month's rates. */
   homeValue: number | null;
-  tags: Tags;
+  splits: Splits;
 };
 
 function formatAmount(value: number): string {
@@ -55,9 +55,13 @@ export function PortfolioAssets({
             )}
             <TagChips
               name={asset.name}
-              tags={asset.tags}
+              splits={asset.splits}
               onEdit={() =>
-                setTagging({ owner: { sourceId: asset.id }, name: asset.name, tags: asset.tags })
+                setTagging({
+                  owner: { sourceId: asset.id },
+                  name: asset.name,
+                  splits: asset.splits,
+                })
               }
             />
           </li>
