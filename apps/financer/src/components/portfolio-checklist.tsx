@@ -39,6 +39,9 @@ function itemText(item: ChecklistItem, month: string, splits: Splits): string {
  * The "this month" checklist at the top of the Portfolio tab: what's missing for the month,
  * each item taking the user to its fix: the account's card, the Assets tab, or the tag modal.
  */
+/** The checklist's element id, so other sections can scroll to it. */
+export const CHECKLIST_ANCHOR = "portfolio-checklist";
+
 export function PortfolioChecklist({
   items,
   month,
@@ -53,7 +56,10 @@ export function PortfolioChecklist({
 
   if (items.length === 0) {
     return (
-      <p className="flex items-center gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3 text-sm text-(--text-secondary)">
+      <p
+        id={CHECKLIST_ANCHOR}
+        className="flex items-center gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3 text-sm text-(--text-secondary)"
+      >
         <CheckCircleIcon size={18} className="shrink-0 text-(--green-400)" />
         Everything's in for {formatMonth(month)}.
       </p>
@@ -76,7 +82,10 @@ export function PortfolioChecklist({
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3">
+    <section
+      id={CHECKLIST_ANCHOR}
+      className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3"
+    >
       <h2 className="text-sm font-medium text-(--text)">
         This month: {items.length} {items.length === 1 ? "thing" : "things"} missing
       </h2>

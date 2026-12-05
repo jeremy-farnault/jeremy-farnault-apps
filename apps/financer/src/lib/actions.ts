@@ -12,6 +12,7 @@ import {
   financerIncomeSources,
   financerSpendingCategories,
   financerSplits,
+  financerTargets,
   financerUserSettings,
   getMonthExchangeRates,
   withTransaction,
@@ -36,7 +37,15 @@ import {
 } from "./combine";
 import { CURRENCIES } from "./constants";
 import { accountValue } from "./holdings";
-import { SPLIT_DIMENSIONS, type Splits, isBucket } from "./portfolio-lists";
+import {
+  ASSET_CLASSES,
+  SPLIT_DIMENSIONS,
+  type Splits,
+  type TargetProfile,
+  isAssetClass,
+  isBucket,
+  isTargetProfile,
+} from "./portfolio-lists";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -851,6 +860,42 @@ export async function setHomeBiasThreshold(threshold: number): Promise<void> {
     .insert(financerUserSettings)
     .values({ userId, ...values })
     .onConflictDoUpdate({ target: financerUserSettings.userId, set: values });
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Saves the Portfolio target: a percent per asset class adding up to exactly 100, and the
+ * profile it started from. Replaces the user's rows in one transaction; a class at 0 gets none.
+ */
+export async function setTarget(data: {
+  profile: TargetProfile;
+  percents: Partial<Record<string, number>>;
+}): Promise<void> {
+  if (!isTargetProfile(data.profile)) throw new Error("Unknown profile");
+  const entries = Object.entries(data.percents);
+  for (const [assetClass, percent] of entries) {
+    if (!isAssetClass(assetClass)) throw new Error(`Unknown asset class: ${assetClass}`);
+    if (percent === undefined || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+      throw new Error("Each class must be between 0% and 100%");
+    }
+  }
+  const sum = entries.reduce((total, [, percent]) => total + (percent ?? 0), 0);
+  if (Math.abs(sum - 100) > 0.001) throw new Error("The target must add up to 100%");
+
+  const userId = await getAuthUserId();
+  const rows = ASSET_CLASSES.flatMap((assetClass) => {
+    const percent = data.percents[assetClass] ?? 0;
+    return percent > 0 ? [{ userId, assetClass, percent: percent.toFixed(3) }] : [];
+  });
+  const settings = { targetProfile: data.profile, updatedAt: new Date() };
+  await withTransaction(async (tx) => {
+    await tx.delete(financerTargets).where(eq(financerTargets.userId, userId));
+    await tx.insert(financerTargets).values(rows);
+    await tx
+      .insert(financerUserSettings)
+      .values({ userId, ...settings })
+      .onConflictDoUpdate({ target: financerUserSettings.userId, set: settings });
+  });
   revalidatePath("/", "layout");
 }
 

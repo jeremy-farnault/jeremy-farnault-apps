@@ -2,9 +2,11 @@ import type { AssetKind } from "./asset-kinds";
 import { type Rates, monthConverter } from "./month-rates";
 import {
   ASSET_CLASSES,
+  type AssetClass,
   REGIONS,
   SPLIT_DIMENSIONS,
   type SplitDimension,
+  type TargetProfile,
   UNTAGGED,
   isBucket,
   isCompleteSplit,
@@ -50,6 +52,14 @@ export type PortfolioSnapshot = {
   holdings: SnapshotHolding[];
   /** The Nordic share of investable equity above which home bias warns, as a fraction. */
   homeBiasThreshold: number;
+  /** The user's target mix; null until they pick a profile. */
+  target: Target | null;
+};
+
+/** The target mix: percent per asset class (a class left out is 0), and the profile it started from. */
+export type Target = {
+  profile: TargetProfile;
+  percents: Partial<Record<AssetClass, number>>;
 };
 
 /** One bucket of an allocation: its amount in the home currency and its share of the picture. */
@@ -80,6 +90,47 @@ export type Portfolio = {
   homeBias: HomeBias;
   /** What's missing for the month, in `CHECKLIST_KINDS` order; empty when it's complete. */
   checklist: ChecklistItem[];
+  /** The investable picture against the target; null when there's no target. */
+  target: TargetComparison | null;
+};
+
+/** Within this many points of its target, a class is on target. */
+export const ON_TARGET_POINTS = 2;
+
+/** Where a class stands against its target: within the band, short of it, or past it. */
+export type TargetState = "on" | "under" | "over";
+
+/** One asset class against its target, in the investable picture. */
+export type TargetClass = {
+  assetClass: AssetClass;
+  /** Its target share, as a fraction. */
+  target: number;
+  /** Its share of the tagged investable value, as a fraction. */
+  actual: number;
+  /** What it holds, in the home currency. */
+  amount: number;
+  /** Target − actual, in fraction points: positive when it's short. */
+  gap: number;
+  /** Target share × tagged investable value − what it holds, in the home currency. */
+  gapAmount: number;
+  state: TargetState;
+};
+
+/**
+ * The investable picture against the target. Shares are of the tagged investable value only:
+ * value with no asset class is left out and reported in `untagged`.
+ */
+export type TargetComparison = {
+  profile: TargetProfile;
+  /** Tagged investable value, in the home currency: what the shares are of. */
+  tagged: number;
+  /** Investable value with no asset class, in the home currency, left out of the shares. */
+  untagged: number;
+  /**
+   * Each class with a target above 0 or something held, in the asset-class list's order. A
+   * class at 0% that isn't held is left out.
+   */
+  classes: TargetClass[];
 };
 
 /**
@@ -159,13 +210,34 @@ export function buildPortfolio(snapshot: PortfolioSnapshot): Portfolio {
     }),
   ];
 
-  const investable = positions.filter((p) => p.investable);
+  const investablePositions = positions.filter((p) => p.investable);
+  const investable = picture(investablePositions);
   return {
     total: picture(positions),
-    investable: picture(investable),
-    homeBias: homeBias(investable, snapshot.homeBiasThreshold),
+    investable,
+    homeBias: homeBias(investablePositions, snapshot.homeBiasThreshold),
     checklist: checklist(snapshot),
+    target: snapshot.target && compareToTarget(investable, snapshot.target),
   };
+}
+
+/** The investable picture's asset classes against the target. */
+function compareToTarget(investable: PortfolioPicture, target: Target): TargetComparison {
+  const held = new Map(investable.assetClass.map((b) => [b.bucket, b.amount]));
+  const untagged = held.get(UNTAGGED) ?? 0;
+  const tagged = investable.amount - untagged;
+  const classes = ASSET_CLASSES.flatMap((assetClass): TargetClass[] => {
+    const share = (target.percents[assetClass] ?? 0) / 100;
+    const amount = held.get(assetClass) ?? 0;
+    if (share === 0 && amount === 0) return [];
+    const actual = tagged === 0 ? 0 : amount / tagged;
+    const gap = share - actual;
+    const state = Math.abs(gap) * 100 <= ON_TARGET_POINTS ? "on" : gap > 0 ? "under" : "over";
+    return [
+      { assetClass, target: share, actual, amount, gap, gapAmount: share * tagged - amount, state },
+    ];
+  });
+  return { profile: target.profile, tagged, untagged, classes };
 }
 
 /**

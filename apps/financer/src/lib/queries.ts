@@ -9,6 +9,7 @@ import {
   financerIncomeSources,
   financerSpendingCategories,
   financerSplits,
+  financerTargets,
   financerUserSettings,
   getMonthCpi,
   getMonthExchangeRates,
@@ -20,8 +21,13 @@ import { FI_DEFAULTS, HOME_BIAS_DEFAULT } from "./constants";
 import { accountValue } from "./holdings";
 import type { InsightsInput, InsightsRange } from "./insights";
 import { type Rates, monthConverter } from "./month-rates";
-import type { PortfolioSnapshot, SplitRow } from "./portfolio";
-import { SPLIT_DIMENSIONS, type SplitDimension } from "./portfolio-lists";
+import type { PortfolioSnapshot, SplitRow, Target } from "./portfolio";
+import {
+  SPLIT_DIMENSIONS,
+  type SplitDimension,
+  isAssetClass,
+  isTargetProfile,
+} from "./portfolio-lists";
 
 function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
@@ -383,52 +389,57 @@ export async function getPortfolioSnapshot(
   rates: Rates,
   homeCurrency: string
 ): Promise<PortfolioSnapshot> {
-  const [sources, entries, holdings, values, splits, homeBiasThreshold] = await Promise.all([
-    db
-      .select({
-        id: financerAssetSources.id,
-        name: financerAssetSources.name,
-        kind: financerAssetSources.kind,
-        currency: financerAssetSources.currency,
-        investable: financerAssetSources.investable,
-        createdAt: financerAssetSources.createdAt,
-      })
-      .from(financerAssetSources)
-      .where(eq(financerAssetSources.userId, userId)),
-    db
-      .select({ sourceId: financerAssetEntries.sourceId, value: financerAssetEntries.value })
-      .from(financerAssetEntries)
-      .where(and(eq(financerAssetEntries.userId, userId), eq(financerAssetEntries.month, month))),
-    db
-      .select({
-        id: financerHoldings.id,
-        accountId: financerHoldings.accountId,
-        name: financerHoldings.name,
-        currency: financerHoldings.currency,
-        createdAt: financerHoldings.createdAt,
-      })
-      .from(financerHoldings)
-      .where(eq(financerHoldings.userId, userId)),
-    db
-      .select({
-        holdingId: financerHoldingValues.holdingId,
-        value: financerHoldingValues.value,
-        quantity: financerHoldingValues.quantity,
-      })
-      .from(financerHoldingValues)
-      .where(and(eq(financerHoldingValues.userId, userId), eq(financerHoldingValues.month, month))),
-    db
-      .select({
-        holdingId: financerSplits.holdingId,
-        sourceId: financerSplits.sourceId,
-        dimension: financerSplits.dimension,
-        bucket: financerSplits.bucket,
-        percent: financerSplits.percent,
-      })
-      .from(financerSplits)
-      .where(eq(financerSplits.userId, userId)),
-    getHomeBiasThreshold(userId),
-  ]);
+  const [sources, entries, holdings, values, splits, homeBiasThreshold, target] = await Promise.all(
+    [
+      db
+        .select({
+          id: financerAssetSources.id,
+          name: financerAssetSources.name,
+          kind: financerAssetSources.kind,
+          currency: financerAssetSources.currency,
+          investable: financerAssetSources.investable,
+          createdAt: financerAssetSources.createdAt,
+        })
+        .from(financerAssetSources)
+        .where(eq(financerAssetSources.userId, userId)),
+      db
+        .select({ sourceId: financerAssetEntries.sourceId, value: financerAssetEntries.value })
+        .from(financerAssetEntries)
+        .where(and(eq(financerAssetEntries.userId, userId), eq(financerAssetEntries.month, month))),
+      db
+        .select({
+          id: financerHoldings.id,
+          accountId: financerHoldings.accountId,
+          name: financerHoldings.name,
+          currency: financerHoldings.currency,
+          createdAt: financerHoldings.createdAt,
+        })
+        .from(financerHoldings)
+        .where(eq(financerHoldings.userId, userId)),
+      db
+        .select({
+          holdingId: financerHoldingValues.holdingId,
+          value: financerHoldingValues.value,
+          quantity: financerHoldingValues.quantity,
+        })
+        .from(financerHoldingValues)
+        .where(
+          and(eq(financerHoldingValues.userId, userId), eq(financerHoldingValues.month, month))
+        ),
+      db
+        .select({
+          holdingId: financerSplits.holdingId,
+          sourceId: financerSplits.sourceId,
+          dimension: financerSplits.dimension,
+          bucket: financerSplits.bucket,
+          percent: financerSplits.percent,
+        })
+        .from(financerSplits)
+        .where(eq(financerSplits.userId, userId)),
+      getHomeBiasThreshold(userId),
+      getTarget(userId),
+    ]
+  );
 
   const sourceValues = new Map<string, number>();
   for (const entry of entries) {
@@ -455,6 +466,7 @@ export async function getPortfolioSnapshot(
     homeCurrency,
     rates,
     homeBiasThreshold,
+    target,
     sources: sources.sort(byCreation).map(({ createdAt: _, ...s }) => ({
       ...s,
       kind: toAssetKind(s.kind),
@@ -613,6 +625,27 @@ export async function getHomeBiasThreshold(userId: string): Promise<number> {
     .from(financerUserSettings)
     .where(eq(financerUserSettings.userId, userId));
   return row ? Number(row.threshold) : HOME_BIAS_DEFAULT;
+}
+
+/** The Portfolio target: its percents and the profile it started from; null until one is picked. */
+export async function getTarget(userId: string): Promise<Target | null> {
+  const [[settings], rows] = await Promise.all([
+    db
+      .select({ profile: financerUserSettings.targetProfile })
+      .from(financerUserSettings)
+      .where(eq(financerUserSettings.userId, userId)),
+    db
+      .select({ assetClass: financerTargets.assetClass, percent: financerTargets.percent })
+      .from(financerTargets)
+      .where(eq(financerTargets.userId, userId)),
+  ]);
+  const profile = settings?.profile;
+  if (!profile || !isTargetProfile(profile)) return null;
+  const percents: Target["percents"] = {};
+  for (const row of rows) {
+    if (isAssetClass(row.assetClass)) percents[row.assetClass] = Number(row.percent);
+  }
+  return { profile, percents };
 }
 
 export async function getFiAssumptions(
