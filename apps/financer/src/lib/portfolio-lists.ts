@@ -121,3 +121,28 @@ export function splitSum(parts: SplitPart[]): number {
 export function isCompleteSplit(parts: SplitPart[]): boolean {
   return parts.length > 0 && Math.abs(splitSum(parts) - 100) < 0.001;
 }
+
+/** The starting points a target is picked from. */
+export const TARGET_PROFILES = ["conservative", "balanced", "growth"] as const;
+
+export type TargetProfile = (typeof TARGET_PROFILES)[number];
+
+export const TARGET_PROFILE_LABELS: Record<TargetProfile, string> = {
+  conservative: "Conservative",
+  balanced: "Balanced",
+  growth: "Growth",
+};
+
+/**
+ * Each profile's percent per asset class; a class left out is 0. Real estate, crypto and
+ * private stay at 0: land and a home aren't investable.
+ */
+export const TARGET_PROFILE_PERCENTS: Record<TargetProfile, Partial<Record<AssetClass, number>>> = {
+  conservative: { equity: 30, bonds: 50, cash: 15, commodities: 5 },
+  balanced: { equity: 60, bonds: 30, cash: 7, commodities: 3 },
+  growth: { equity: 85, bonds: 10, cash: 3, commodities: 2 },
+};
+
+export function isTargetProfile(value: string): value is TargetProfile {
+  return (TARGET_PROFILES as readonly string[]).includes(value);
+}

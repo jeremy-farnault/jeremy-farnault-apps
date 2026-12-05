@@ -4,6 +4,7 @@ import {
   type SnapshotHolding,
   type SnapshotSource,
   type SplitRow,
+  type TargetClass,
   buildPortfolio,
 } from "./portfolio";
 
@@ -48,6 +49,7 @@ function snapshot(partial: Partial<PortfolioSnapshot>): PortfolioSnapshot {
     sources: [],
     holdings: [],
     homeBiasThreshold: 0.3,
+    target: null,
     ...partial,
   };
 }
@@ -517,5 +519,148 @@ describe("buildPortfolio, the this-month checklist", () => {
         })
       ).checklist
     ).toEqual([]);
+  });
+});
+
+describe("buildPortfolio, target vs actual", () => {
+  const balanced = {
+    profile: "balanced" as const,
+    percents: { equity: 60, bonds: 30, cash: 7, commodities: 3 },
+  };
+  const byClass = (classes: TargetClass[]): Partial<Record<string, TargetClass>> =>
+    Object.fromEntries(classes.map((c) => [c.assetClass, c]));
+
+  it("has no comparison without a target", () => {
+    const { target } = buildPortfolio(
+      snapshot({ sources: [source({ id: "fund", value: 1000, splits: tag("equity") })] })
+    );
+    expect(target).toBeNull();
+  });
+
+  it("compares the investable picture's asset classes with the target", () => {
+    const { target } = buildPortfolio(
+      snapshot({
+        target: balanced,
+        sources: [
+          source({ id: "fund", value: 7000, splits: tag("equity", "global") }),
+          source({ id: "bond fund", value: 2000, splits: tag("bonds", "global") }),
+          source({ id: "savings", value: 1000, splits: tag("cash", "nordics") }),
+        ],
+      })
+    );
+    expect(target?.profile).toBe("balanced");
+    expect(target?.tagged).toBe(10000);
+    expect(target?.untagged).toBe(0);
+    const classes = byClass(target?.classes ?? []);
+    expect(Object.keys(classes)).toEqual(["equity", "bonds", "cash", "commodities"]);
+    expect(classes.equity).toMatchObject({ target: 0.6, actual: 0.7, amount: 7000, state: "over" });
+    expect(classes.equity?.gap).toBeCloseTo(-0.1);
+    expect(classes.equity?.gapAmount).toBeCloseTo(-1000);
+    expect(classes.bonds).toMatchObject({ actual: 0.2, state: "under" });
+    expect(classes.bonds?.gapAmount).toBeCloseTo(1000);
+    expect(classes.cash).toMatchObject({ actual: 0.1, state: "over" });
+    expect(classes.commodities).toMatchObject({ actual: 0, amount: 0, state: "under" });
+    expect(classes.commodities?.gapAmount).toBeCloseTo(300);
+  });
+
+  it("leaves non-investable assets out", () => {
+    const { target } = buildPortfolio(
+      snapshot({
+        target: balanced,
+        sources: [
+          source({ id: "fund", value: 6000, splits: tag("equity") }),
+          source({ id: "bonds", value: 4000, splits: tag("bonds") }),
+          source({ id: "land", value: 50000, investable: false, splits: tag("realEstate") }),
+        ],
+      })
+    );
+    expect(target?.tagged).toBe(10000);
+    expect(byClass(target?.classes ?? []).realEstate).toBeUndefined();
+    expect(byClass(target?.classes ?? []).equity).toMatchObject({ actual: 0.6, state: "on" });
+  });
+
+  it("leaves untagged investable value out of the shares and reports it", () => {
+    const { target } = buildPortfolio(
+      snapshot({
+        target: balanced,
+        sources: [
+          source({ id: "fund", value: 6000, splits: tag("equity") }),
+          source({ id: "bonds", value: 4000, splits: tag("bonds") }),
+          source({ id: "mystery", value: 5000, splits: tag(undefined, "nordics") }),
+        ],
+      })
+    );
+    expect(target?.untagged).toBe(5000);
+    expect(target?.tagged).toBe(10000);
+    expect(byClass(target?.classes ?? []).equity?.actual).toBeCloseTo(0.6);
+  });
+
+  it("counts a split holding in each of its classes, converted at the month's rates", () => {
+    const { target } = buildPortfolio(
+      snapshot({
+        target: balanced,
+        sources: [source({ id: "nordnet", kind: "holdings" })],
+        holdings: [
+          holding({
+            id: "mixed",
+            accountId: "nordnet",
+            currency: "USD",
+            value: 1000,
+            splits: [
+              { dimension: "assetClass", bucket: "equity", percent: 80 },
+              { dimension: "assetClass", bucket: "bonds", percent: 20 },
+            ],
+          }),
+        ],
+      })
+    );
+    const classes = byClass(target?.classes ?? []);
+    expect(target?.tagged).toBeCloseTo(10000);
+    expect(classes.equity?.amount).toBeCloseTo(8000);
+    expect(classes.bonds?.actual).toBeCloseTo(0.2);
+  });
+
+  it("is on target within 2 points either way, and under or over past them", () => {
+    const { target } = buildPortfolio(
+      snapshot({
+        target: { profile: "balanced", percents: { equity: 50, bonds: 30, cash: 20 } },
+        sources: [
+          source({ id: "equity", value: 5150, splits: tag("equity") }),
+          source({ id: "bonds", value: 2850, splits: tag("bonds") }),
+          source({ id: "cash", value: 2000, splits: tag("cash") }),
+        ],
+      })
+    );
+    const classes = byClass(target?.classes ?? []);
+    expect(classes.equity?.state).toBe("on");
+    expect(classes.bonds?.state).toBe("on");
+    expect(classes.cash?.state).toBe("on");
+
+    const { target: drifted } = buildPortfolio(
+      snapshot({
+        target: { profile: "balanced", percents: { equity: 50, bonds: 50 } },
+        sources: [
+          source({ id: "equity", value: 5300, splits: tag("equity") }),
+          source({ id: "bonds", value: 4700, splits: tag("bonds") }),
+        ],
+      })
+    );
+    expect(byClass(drifted?.classes ?? []).equity?.state).toBe("over");
+    expect(byClass(drifted?.classes ?? []).bonds?.state).toBe("under");
+  });
+
+  it("shows a class held at a 0% target as over, and leaves out one at 0% not held", () => {
+    const { target } = buildPortfolio(
+      snapshot({
+        target: balanced,
+        sources: [
+          source({ id: "fund", value: 9000, splits: tag("equity") }),
+          source({ id: "coins", value: 1000, splits: tag("crypto") }),
+        ],
+      })
+    );
+    const classes = byClass(target?.classes ?? []);
+    expect(classes.crypto).toMatchObject({ target: 0, actual: 0.1, state: "over" });
+    expect(classes.private).toBeUndefined();
   });
 });

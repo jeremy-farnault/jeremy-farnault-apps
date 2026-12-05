@@ -20,6 +20,7 @@ import { useId, useState, useTransition } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { toast } from "sonner";
 import { assetClassLabel, regionLabel } from "./portfolio-tags";
+import { PortfolioTarget } from "./portfolio-target";
 
 function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -70,7 +71,8 @@ const DIMENSIONS: Dimension[] = [
 /**
  * The month's allocation by asset class, region and currency, for the total picture
  * (everything owned) or the investable one (what can be steered), switched with a toggle,
- * Total by default. Then home bias, always from the investable picture.
+ * Total by default. Then home bias, always from the investable picture, and the target, shown
+ * on the investable picture only.
  */
 export function PortfolioAllocation({
   portfolio,
@@ -121,6 +123,20 @@ export function PortfolioAllocation({
         </div>
       )}
       <HomeBiasLine homeBias={portfolio.homeBias} />
+      {picture === "investable" ? (
+        <PortfolioTarget comparison={portfolio.target} homeCurrency={homeCurrency} />
+      ) : (
+        <p className="text-sm text-(--text-muted)">
+          Targets apply to your investable wealth.{" "}
+          <button
+            type="button"
+            onClick={() => setPicture("investable")}
+            className="font-medium text-(--text-secondary) underline-offset-4 hover:underline"
+          >
+            See the Investable view
+          </button>
+        </p>
+      )}
     </div>
   );
 }

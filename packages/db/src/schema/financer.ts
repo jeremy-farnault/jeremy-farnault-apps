@@ -154,6 +154,23 @@ export const financerSplits = pgTable(
   ]
 );
 
+// The user's target mix for the Portfolio tab: one row per asset class with its percent of the
+// investable picture. A class without a row is 0. Together they add up to 100. The class list
+// lives in Financer's code; the profile it started from is on the user settings.
+export const financerTargets = pgTable(
+  "financer_targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    assetClass: text("asset_class").notNull(),
+    percent: numeric("percent", { precision: 6, scale: 3 }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [unique().on(table.userId, table.assetClass)]
+);
+
 export const financerIncomeSources = pgTable("financer_income_sources", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id")
@@ -233,5 +250,8 @@ export const financerUserSettings = pgTable("financer_user_settings", {
   homeBiasThreshold: numeric("home_bias_threshold", { precision: 5, scale: 4 })
     .notNull()
     .default("0.30"),
+  // The profile the Portfolio target started from ("conservative", "balanced", "growth");
+  // null until the user picks one, which means no target.
+  targetProfile: text("target_profile"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
