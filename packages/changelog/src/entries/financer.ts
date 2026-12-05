@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-portfolio-targets",
+    date: "2026-12-05",
+    kind: "new",
+    title: "Set a target mix and split your next contribution",
+    description:
+      "Pick a conservative, balanced or growth profile and adjust it to your taste. The Portfolio tab shows where each asset class stands against your target, and tells you how to split the money you're about to invest so your portfolio moves toward it, without selling anything.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-portfolio-allocation",
     date: "2026-12-05",
     kind: "new",

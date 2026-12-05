@@ -7,6 +7,7 @@ import {
   type TargetClass,
   buildPortfolio,
   isCustomTarget,
+  splitContribution,
 } from "./portfolio";
 
 // USD-based rates, as the month rates are stored.
@@ -701,5 +702,102 @@ describe("isCustomTarget", () => {
     );
     expect(target?.custom).toBe(true);
     expect(target?.percents).toEqual(percents);
+  });
+});
+
+describe("splitContribution", () => {
+  const balanced = { equity: 60, bonds: 30, cash: 7, commodities: 3 };
+  const comparisonFor = (
+    held: Partial<Record<string, number>>,
+    percents: Partial<Record<string, number>> = balanced
+  ) => {
+    const { target } = buildPortfolio(
+      snapshot({
+        target: { profile: "balanced", percents },
+        sources: Object.entries(held).map(([assetClass, value]) =>
+          source({ id: assetClass, value: value ?? 0, splits: tag(assetClass) })
+        ),
+      })
+    );
+    if (!target) throw new Error("expected a comparison");
+    return target;
+  };
+  const amounts = (lines: { assetClass: string; amount: number }[]) =>
+    Object.fromEntries(lines.map((l) => [l.assetClass, l.amount]));
+  const sum = (lines: { amount: number }[]) => lines.reduce((s, l) => s + l.amount, 0);
+
+  it("fills every shortfall and spreads the rest by the target when the amount covers them", () => {
+    // After 10 000: equity 6 000 (holds 6 000), bonds 3 000 (holds 2 000), cash 700 (holds 0),
+    // commodities 300 (holds 0). Shortfalls 2 000, leaving 0 to spread.
+    const split = splitContribution(comparisonFor({ equity: 6000, bonds: 2000 }), 2000);
+    expect(amounts(split.lines)).toEqual({ bonds: 1000, cash: 700, commodities: 300 });
+    expect(split.short).toBeNull();
+
+    const big = splitContribution(comparisonFor({ equity: 6000, bonds: 2000 }), 12000);
+    // After 20 000: shortfalls equity 6 000, bonds 4 000, cash 1 400, commodities 600 = 12 000.
+    expect(amounts(big.lines)).toEqual({
+      equity: 6000,
+      bonds: 4000,
+      cash: 1400,
+      commodities: 600,
+    });
+    const onTarget = splitContribution(
+      comparisonFor({ equity: 6000, bonds: 3000, cash: 700, commodities: 300 }),
+      1000
+    );
+    expect(amounts(onTarget.lines)).toEqual({ equity: 600, bonds: 300, cash: 70, commodities: 30 });
+  });
+
+  it("gives each class the same fraction of its shortfall when the amount can't cover them", () => {
+    // After 11 000: equity 6 600 (holds 9 000, over), bonds 3 300 (holds 0), cash 770,
+    // commodities 330. Shortfalls 4 400 for 1 000: each gets 1 000 / 4 400 of its own.
+    const split = splitContribution(comparisonFor({ equity: 9000, cash: 1000 }, balanced), 1000);
+    expect(split.lines.map((l) => l.assetClass)).toEqual(["bonds", "commodities"]);
+    expect(sum(split.lines)).toBe(1000);
+    expect(amounts(split.lines).bonds).toBeGreaterThan(amounts(split.lines).commodities ?? 0);
+    // Equity at 9 000 is 60% of 15 000: 5 000 more than today's 10 000.
+    expect(split.short).toEqual({ needed: 5000, contributions: 5 });
+  });
+
+  it("never buys a class over its target or at 0%", () => {
+    const split = splitContribution(
+      comparisonFor({ equity: 9000, crypto: 1000 }, { equity: 50, bonds: 50 }),
+      3000
+    );
+    expect(Object.keys(amounts(split.lines))).toEqual(["bonds"]);
+    expect(amounts(split.lines).bonds).toBe(3000);
+  });
+
+  it("rounds to whole units that add up exactly to the amount", () => {
+    for (const amount of [1, 7, 999, 1234.4, 10001]) {
+      const split = splitContribution(
+        comparisonFor(
+          { equity: 3333, bonds: 1111, cash: 77 },
+          { equity: 33.3, bonds: 33.3, cash: 33.4 }
+        ),
+        amount
+      );
+      expect(sum(split.lines)).toBe(Math.round(amount));
+      for (const line of split.lines) expect(Number.isInteger(line.amount)).toBe(true);
+    }
+  });
+
+  it("gives each class's share after buying, next to its target", () => {
+    const split = splitContribution(comparisonFor({ equity: 6000, bonds: 2000 }), 2000);
+    const bonds = split.lines.find((l) => l.assetClass === "bonds");
+    expect(bonds?.after).toBeCloseTo(0.3);
+    expect(bonds?.target).toBeCloseTo(0.3);
+  });
+
+  it("splits by the target when nothing is tagged yet, and ignores amounts that aren't positive", () => {
+    const empty = comparisonFor({});
+    expect(amounts(splitContribution(empty, 1000).lines)).toEqual({
+      equity: 600,
+      bonds: 300,
+      cash: 70,
+      commodities: 30,
+    });
+    expect(splitContribution(empty, 0)).toEqual({ lines: [], short: null });
+    expect(splitContribution(empty, -50)).toEqual({ lines: [], short: null });
   });
 });
