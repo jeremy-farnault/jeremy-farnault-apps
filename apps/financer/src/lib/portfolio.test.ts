@@ -497,6 +497,35 @@ describe("buildPortfolio, the this-month checklist", () => {
     ).toEqual([]);
   });
 
+  it("checks tags only on investable assets and investable accounts' holdings", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({ id: "prefon", value: 3000, investable: false }),
+            source({ id: "fund", value: 1000, splits: tag(undefined, "global") }),
+            source({ id: "locked", kind: "holdings", investable: false }),
+          ],
+          holdings: [holding({ id: "inside", accountId: "locked", value: 500 })],
+        })
+      )
+    ).toEqual(["untagged source fund assetClass", "regionUnsplit source fund region"]);
+  });
+
+  it("still flags a missing value on a non-investable source or account", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({ id: "prefon", investable: false }),
+            source({ id: "locked", kind: "holdings", investable: false }),
+          ],
+          holdings: [holding({ id: "inside", accountId: "locked" })],
+        })
+      )
+    ).toEqual(["accountWithoutValues source locked", "sourceWithoutValue source prefon"]);
+  });
+
   it("is empty for a complete month", () => {
     expect(
       buildPortfolio(
