@@ -4,7 +4,16 @@ import { db } from "./client";
 import { type Rates, resolveMonthRates } from "./month-rates";
 import { exchangeRates, monthExchangeRates } from "./schema/exchange-rates";
 
-export const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "SEK", "NZD", "JPY", "CAD"] as const;
+export const SUPPORTED_CURRENCIES = [
+  "USD",
+  "EUR",
+  "GBP",
+  "SEK",
+  "NZD",
+  "JPY",
+  "CAD",
+  "AUD",
+] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;

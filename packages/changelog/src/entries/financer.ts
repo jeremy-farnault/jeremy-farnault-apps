@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-aud",
+    date: "2026-12-05",
+    kind: "improved",
+    title: "Australian dollars",
+    description:
+      "Financer now handles AUD: log spending, income, assets and holdings in Australian dollars, converted at each month's rate like the other currencies.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-checklist-investable-tags",
     date: "2026-12-05",
     kind: "improved",

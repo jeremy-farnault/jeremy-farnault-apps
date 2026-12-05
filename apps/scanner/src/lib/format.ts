@@ -48,6 +48,8 @@ function localeFor(currency: string): string {
       return "ja-JP";
     case "NZD":
       return "en-NZ";
+    case "AUD":
+      return "en-AU";
     case "GBP":
       return "en-GB";
     case "CAD":
