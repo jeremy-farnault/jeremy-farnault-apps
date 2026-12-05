@@ -15,7 +15,12 @@ import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { TagChips, TagModal, type TagTarget } from "./portfolio-tags";
+import { TagChips, useTagModal } from "./portfolio-tags";
+
+/** The id of an account's card, so the checklist can scroll to it. */
+export function accountAnchor(accountId: string): string {
+  return `portfolio-account-${accountId}`;
+}
 
 function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -150,7 +155,7 @@ export function PortfolioAccounts({
   homeCurrency,
   holdingSplits,
 }: PortfolioAccountsProps) {
-  const [tagging, setTagging] = useState<TagTarget | null>(null);
+  const openTags = useTagModal();
   const [addingTo, setAddingTo] = useState<PortfolioAccount | null>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("");
@@ -315,8 +320,9 @@ export function PortfolioAccounts({
           return (
             <li
               key={account.id}
+              id={accountAnchor(account.id)}
               style={{ borderLeft: `4px solid ${color}` }}
-              className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3"
+              className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3 scroll-mt-4"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm font-medium text-(--text)">{account.name}</span>
@@ -355,7 +361,7 @@ export function PortfolioAccounts({
                         splits={splits}
                         onEdit={() => openEdit(holding)}
                         onTag={() =>
-                          setTagging({
+                          openTags({
                             owner: { holdingId: holding.id },
                             name: holding.name,
                             splits,
@@ -379,7 +385,6 @@ export function PortfolioAccounts({
         })}
       </ul>
 
-      <TagModal target={tagging} onClose={() => setTagging(null)} />
       <ActionModal
         isOpen={!!addingTo}
         onClose={handleAddClose}

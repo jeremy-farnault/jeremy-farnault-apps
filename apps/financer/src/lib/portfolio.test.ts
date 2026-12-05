@@ -397,3 +397,125 @@ describe("buildPortfolio, splits", () => {
     expect(homeBias.over).toBe(false);
   });
 });
+
+describe("buildPortfolio, the this-month checklist", () => {
+  const items = (s: PortfolioSnapshot) =>
+    buildPortfolio(s).checklist.map((i) =>
+      [i.kind, i.about.type, i.about.id, i.dimension].filter(Boolean).join(" ")
+    );
+
+  it("flags an account with holdings without values this month", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [source({ id: "nordnet", kind: "holdings", value: 5000 })],
+          holdings: [
+            holding({ id: "fund", accountId: "nordnet", splits: tag("equity", "nordics") }),
+          ],
+        })
+      )
+    ).toEqual(["accountWithoutValues source nordnet"]);
+  });
+
+  it("flags a single-value asset or a debt without a value this month", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({ id: "pension", splits: tag("equity", "nordics") }),
+            source({ id: "loan", kind: "debt" }),
+          ],
+        })
+      )
+    ).toEqual(["sourceWithoutValue source pension", "sourceWithoutValue source loan"]);
+  });
+
+  it("flags a holding or an asset missing an asset class or a region", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({ id: "nordnet", kind: "holdings" }),
+            source({ id: "gold", value: 1000, splits: tag("commodities") }),
+          ],
+          holdings: [
+            holding({
+              id: "fund",
+              accountId: "nordnet",
+              value: 100,
+              splits: tag(undefined, "nordics"),
+            }),
+          ],
+        })
+      )
+    ).toEqual(["untagged holding fund assetClass", "untagged source gold region"]);
+  });
+
+  it("flags a split not at 100% and a region left global (unsplit)", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({
+              id: "fund",
+              value: 1000,
+              splits: [
+                { dimension: "assetClass", bucket: "equity", percent: 70 },
+                { dimension: "assetClass", bucket: "bonds", percent: 20 },
+                ...tag(undefined, "global"),
+              ],
+            }),
+          ],
+        })
+      )
+    ).toEqual(["splitNotComplete source fund assetClass", "regionUnsplit source fund region"]);
+  });
+
+  it("leaves out a holding without a value this month, and debts' tags", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({ id: "nordnet", kind: "holdings" }),
+            source({ id: "loan", kind: "debt", value: -1000 }),
+          ],
+          holdings: [
+            holding({
+              id: "fund",
+              accountId: "nordnet",
+              value: 100,
+              splits: tag("equity", "nordics"),
+            }),
+            holding({ id: "sold", accountId: "nordnet" }),
+          ],
+        })
+      )
+    ).toEqual([]);
+  });
+
+  it("is empty for a complete month", () => {
+    expect(
+      buildPortfolio(
+        snapshot({
+          sources: [
+            source({ id: "nordnet", kind: "holdings" }),
+            source({ id: "pension", value: 4000, splits: tag("equity", "nordics") }),
+            source({ id: "loan", kind: "debt", value: -1000 }),
+          ],
+          holdings: [
+            holding({
+              id: "fund",
+              accountId: "nordnet",
+              value: 100,
+              splits: [
+                ...tag("equity"),
+                { dimension: "region", bucket: "northAmerica", percent: 60 },
+                { dimension: "region", bucket: "europeExNordics", percent: 40 },
+              ],
+            }),
+          ],
+        })
+      ).checklist
+    ).toEqual([]);
+  });
+});

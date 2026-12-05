@@ -1,8 +1,7 @@
 "use client";
 
 import type { Splits } from "@/lib/portfolio-lists";
-import { useState } from "react";
-import { TagChips, TagModal, type TagTarget } from "./portfolio-tags";
+import { TagChips, useTagModal } from "./portfolio-tags";
 
 /** A single-value asset as the Portfolio tab lists it. */
 export type PortfolioAsset = {
@@ -28,7 +27,7 @@ export function PortfolioAssets({
   assets: PortfolioAsset[];
   homeCurrency: string;
 }) {
-  const [tagging, setTagging] = useState<TagTarget | null>(null);
+  const openTags = useTagModal();
   if (assets.length === 0) return null;
 
   return (
@@ -57,7 +56,7 @@ export function PortfolioAssets({
               name={asset.name}
               splits={asset.splits}
               onEdit={() =>
-                setTagging({
+                openTags({
                   owner: { sourceId: asset.id },
                   name: asset.name,
                   splits: asset.splits,
@@ -67,7 +66,6 @@ export function PortfolioAssets({
           </li>
         ))}
       </ul>
-      <TagModal target={tagging} onClose={() => setTagging(null)} />
     </section>
   );
 }

@@ -1,6 +1,15 @@
 import type { AssetKind } from "./asset-kinds";
 import { type Rates, monthConverter } from "./month-rates";
-import { ASSET_CLASSES, REGIONS, type SplitDimension, UNTAGGED, isBucket } from "./portfolio-lists";
+import {
+  ASSET_CLASSES,
+  REGIONS,
+  SPLIT_DIMENSIONS,
+  type SplitDimension,
+  UNTAGGED,
+  isBucket,
+  isCompleteSplit,
+  splitsOf,
+} from "./portfolio-lists";
 
 /** One row of a split: a bucket of a dimension and its share in percent (a tag is one at 100). */
 export type SplitRow = { dimension: SplitDimension; bucket: string; percent: number };
@@ -69,6 +78,32 @@ export type Portfolio = {
   /** What can be steered: investable assets and the holdings of investable accounts. */
   investable: PortfolioPicture;
   homeBias: HomeBias;
+  /** What's missing for the month, in `CHECKLIST_KINDS` order; empty when it's complete. */
+  checklist: ChecklistItem[];
+};
+
+/**
+ * What the checklist can flag, in the order it lists them: an account with holdings without
+ * values this month, an asset or debt without a value this month, a holding or asset missing a
+ * dimension, a split not at 100%, a region left global (unsplit).
+ */
+export const CHECKLIST_KINDS = [
+  "accountWithoutValues",
+  "sourceWithoutValue",
+  "untagged",
+  "splitNotComplete",
+  "regionUnsplit",
+] as const;
+
+export type ChecklistKind = (typeof CHECKLIST_KINDS)[number];
+
+/** One thing missing for the month, and what it's about. */
+export type ChecklistItem = {
+  kind: ChecklistKind;
+  /** A source (account, asset or debt) or a holding. */
+  about: { type: "source" | "holding"; id: string; name: string };
+  /** The dimension, for untagged and split items. */
+  dimension?: SplitDimension;
 };
 
 /** The two pictures the Portfolio tab switches between. */
@@ -129,7 +164,56 @@ export function buildPortfolio(snapshot: PortfolioSnapshot): Portfolio {
     total: picture(positions),
     investable: picture(investable),
     homeBias: homeBias(investable, snapshot.homeBiasThreshold),
+    checklist: checklist(snapshot),
   };
+}
+
+/**
+ * What's missing for the month. A holding is checked only when it has a value this month (one
+ * sold or not entered yet doesn't count); a single-value asset is checked whether or not it has
+ * one, since its tags don't depend on the month.
+ */
+function checklist(snapshot: PortfolioSnapshot): ChecklistItem[] {
+  const items: ChecklistItem[] = [];
+  const valuedHoldings = snapshot.holdings.filter((h) => h.value !== null);
+
+  for (const s of snapshot.sources) {
+    const about = { type: "source" as const, id: s.id, name: s.name };
+    if (s.kind === "holdings" && !valuedHoldings.some((h) => h.accountId === s.id)) {
+      items.push({ kind: "accountWithoutValues", about });
+    }
+    if (s.kind !== "holdings" && s.value === null) {
+      items.push({ kind: "sourceWithoutValue", about });
+    }
+  }
+
+  const accountIds = new Set(
+    snapshot.sources.filter((s) => s.kind === "holdings").map((s) => s.id)
+  );
+  const tagged = [
+    ...valuedHoldings
+      .filter((h) => accountIds.has(h.accountId))
+      .map((h) => ({
+        about: { type: "holding" as const, id: h.id, name: h.name },
+        rows: h.splits,
+      })),
+    ...snapshot.sources
+      .filter((s) => s.kind === "asset")
+      .map((s) => ({ about: { type: "source" as const, id: s.id, name: s.name }, rows: s.splits })),
+  ];
+  for (const { about, rows } of tagged) {
+    const splits = splitsOf(rows);
+    for (const dimension of SPLIT_DIMENSIONS) {
+      const parts = splits[dimension];
+      if (parts.length === 0) items.push({ kind: "untagged", about, dimension });
+      else if (!isCompleteSplit(parts)) items.push({ kind: "splitNotComplete", about, dimension });
+    }
+    if (splits.region.some((p) => p.bucket === "global")) {
+      items.push({ kind: "regionUnsplit", about, dimension: "region" });
+    }
+  }
+
+  return items.sort((a, b) => CHECKLIST_KINDS.indexOf(a.kind) - CHECKLIST_KINDS.indexOf(b.kind));
 }
 
 function picture(positions: Position[]): PortfolioPicture {
