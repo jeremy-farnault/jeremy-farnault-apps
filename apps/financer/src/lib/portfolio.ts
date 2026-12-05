@@ -1,0 +1,297 @@
+import type { AssetKind } from "./asset-kinds";
+import { type Rates, monthConverter } from "./month-rates";
+import {
+  ASSET_CLASSES,
+  REGIONS,
+  SPLIT_DIMENSIONS,
+  type SplitDimension,
+  UNTAGGED,
+  isBucket,
+  isCompleteSplit,
+  splitsOf,
+} from "./portfolio-lists";
+
+/** One row of a split: a bucket of a dimension and its share in percent (a tag is one at 100). */
+export type SplitRow = { dimension: SplitDimension; bucket: string; percent: number };
+
+/** An asset source as the month snapshot sees it. */
+export type SnapshotSource = {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  currency: string;
+  /** Counts in the investable picture; an account's holdings follow it. */
+  investable: boolean;
+  /** Its stored value for the month in its currency (signed: a debt's is negative); null when none. */
+  value: number | null;
+  splits: SplitRow[];
+};
+
+/** A holding as the month snapshot sees it. */
+export type SnapshotHolding = {
+  id: string;
+  /** The account with holdings it belongs to. */
+  accountId: string;
+  name: string;
+  currency: string;
+  /** Its market value for the month in its currency; null when it has none that month. */
+  value: number | null;
+  quantity: number | null;
+  splits: SplitRow[];
+};
+
+/** Everything the Portfolio tab computes from, for one month. */
+export type PortfolioSnapshot = {
+  month: string;
+  homeCurrency: string;
+  /** The month's rates (the live ones for the current month). */
+  rates: Rates;
+  sources: SnapshotSource[];
+  holdings: SnapshotHolding[];
+  /** The Nordic share of investable equity above which home bias warns, as a fraction. */
+  homeBiasThreshold: number;
+};
+
+/** One bucket of an allocation: its amount in the home currency and its share of the picture. */
+export type AllocationBucket = { bucket: string; amount: number; share: number };
+
+/** One picture of the portfolio: its value in the home currency and its allocations. */
+export type PortfolioPicture = {
+  amount: number;
+  assetClass: AllocationBucket[];
+  region: AllocationBucket[];
+  /** By each holding's own currency, or the single-value source's; largest first. */
+  currency: AllocationBucket[];
+};
+
+/** How much of the investable equity sits in the Nordics, where home is. */
+export type HomeBias = {
+  /** Nordic equity ÷ all equity; null when the investable picture holds no equity. */
+  share: number | null;
+  threshold: number;
+  over: boolean;
+};
+
+export type Portfolio = {
+  /** Everything owned: single-value assets and the holdings of every account. Debts are out. */
+  total: PortfolioPicture;
+  /** What can be steered: investable assets and the holdings of investable accounts. */
+  investable: PortfolioPicture;
+  homeBias: HomeBias;
+  /** What's missing for the month, in `CHECKLIST_KINDS` order; empty when it's complete. */
+  checklist: ChecklistItem[];
+};
+
+/**
+ * What the checklist can flag, in the order it lists them: an account with holdings without
+ * values this month, an asset or debt without a value this month, a holding or asset missing a
+ * dimension, a split not at 100%, a region left global (unsplit).
+ */
+export const CHECKLIST_KINDS = [
+  "accountWithoutValues",
+  "sourceWithoutValue",
+  "untagged",
+  "splitNotComplete",
+  "regionUnsplit",
+] as const;
+
+export type ChecklistKind = (typeof CHECKLIST_KINDS)[number];
+
+/** One thing missing for the month, and what it's about. */
+export type ChecklistItem = {
+  kind: ChecklistKind;
+  /** A source (account, asset or debt) or a holding. */
+  about: { type: "source" | "holding"; id: string; name: string };
+  /** The dimension, for untagged and split items. */
+  dimension?: SplitDimension;
+};
+
+/** The two pictures the Portfolio tab switches between. */
+export const PORTFOLIO_PICTURES = ["total", "investable"] as const;
+
+export type PortfolioPictureName = (typeof PORTFOLIO_PICTURES)[number];
+
+/**
+ * A piece of the portfolio: what it's worth in the home currency, its own currency, how it
+ * splits, and whether it counts in the investable picture.
+ */
+type Position = { amount: number; currency: string; splits: SplitRow[]; investable: boolean };
+
+/** The Nordics: home, for home bias. */
+const HOME_REGION = "nordics";
+
+/**
+ * The month's portfolio from its snapshot. An account with holdings counts as its holdings,
+ * each converted at the month's rates, never as its stored value; debts never count.
+ */
+export function buildPortfolio(snapshot: PortfolioSnapshot): Portfolio {
+  const toHome = monthConverter({ [snapshot.month]: snapshot.rates }, snapshot.homeCurrency);
+  const convert = (value: number, currency: string) => toHome(value, currency, snapshot.month);
+
+  const accounts = new Map(
+    snapshot.sources.filter((s) => s.kind === "holdings").map((s) => [s.id, s])
+  );
+  const positions: Position[] = [
+    ...snapshot.sources.flatMap((s) =>
+      s.kind === "asset" && s.value !== null
+        ? [
+            {
+              amount: convert(s.value, s.currency),
+              currency: s.currency,
+              splits: s.splits,
+              investable: s.investable,
+            },
+          ]
+        : []
+    ),
+    ...snapshot.holdings.flatMap((h) => {
+      const account = accounts.get(h.accountId);
+      return account && h.value !== null
+        ? [
+            {
+              amount: convert(h.value, h.currency),
+              currency: h.currency,
+              splits: h.splits,
+              investable: account.investable,
+            },
+          ]
+        : [];
+    }),
+  ];
+
+  const investable = positions.filter((p) => p.investable);
+  return {
+    total: picture(positions),
+    investable: picture(investable),
+    homeBias: homeBias(investable, snapshot.homeBiasThreshold),
+    checklist: checklist(snapshot),
+  };
+}
+
+/**
+ * What's missing for the month. A holding is checked only when it has a value this month (one
+ * sold or not entered yet doesn't count); a single-value asset is checked whether or not it has
+ * one, since its tags don't depend on the month.
+ */
+function checklist(snapshot: PortfolioSnapshot): ChecklistItem[] {
+  const items: ChecklistItem[] = [];
+  const valuedHoldings = snapshot.holdings.filter((h) => h.value !== null);
+
+  for (const s of snapshot.sources) {
+    const about = { type: "source" as const, id: s.id, name: s.name };
+    if (s.kind === "holdings" && !valuedHoldings.some((h) => h.accountId === s.id)) {
+      items.push({ kind: "accountWithoutValues", about });
+    }
+    if (s.kind !== "holdings" && s.value === null) {
+      items.push({ kind: "sourceWithoutValue", about });
+    }
+  }
+
+  const accountIds = new Set(
+    snapshot.sources.filter((s) => s.kind === "holdings").map((s) => s.id)
+  );
+  const tagged = [
+    ...valuedHoldings
+      .filter((h) => accountIds.has(h.accountId))
+      .map((h) => ({
+        about: { type: "holding" as const, id: h.id, name: h.name },
+        rows: h.splits,
+      })),
+    ...snapshot.sources
+      .filter((s) => s.kind === "asset")
+      .map((s) => ({ about: { type: "source" as const, id: s.id, name: s.name }, rows: s.splits })),
+  ];
+  for (const { about, rows } of tagged) {
+    const splits = splitsOf(rows);
+    for (const dimension of SPLIT_DIMENSIONS) {
+      const parts = splits[dimension];
+      if (parts.length === 0) items.push({ kind: "untagged", about, dimension });
+      else if (!isCompleteSplit(parts)) items.push({ kind: "splitNotComplete", about, dimension });
+    }
+    if (splits.region.some((p) => p.bucket === "global")) {
+      items.push({ kind: "regionUnsplit", about, dimension: "region" });
+    }
+  }
+
+  return items.sort((a, b) => CHECKLIST_KINDS.indexOf(a.kind) - CHECKLIST_KINDS.indexOf(b.kind));
+}
+
+function picture(positions: Position[]): PortfolioPicture {
+  const amount = positions.reduce((sum, p) => sum + p.amount, 0);
+  const byCurrency = new Map<string, number>();
+  for (const p of positions)
+    byCurrency.set(p.currency, (byCurrency.get(p.currency) ?? 0) + p.amount);
+  return {
+    amount,
+    assetClass: allocate(positions, "assetClass", ASSET_CLASSES, amount),
+    region: allocate(positions, "region", REGIONS, amount),
+    currency: buckets(byCurrency, [...byCurrency.keys()], amount).sort(
+      (a, b) => b.amount - a.amount
+    ),
+  };
+}
+
+/**
+ * Nordic equity ÷ all equity. A position counts as equity by its asset-class share, and as
+ * Nordic by its region share, so a fund split across regions counts per region.
+ */
+function homeBias(positions: Position[], threshold: number): HomeBias {
+  let equity = 0;
+  let homeEquity = 0;
+  for (const p of positions) {
+    const asEquity = p.amount * (fractions(p, "assetClass").get("equity") ?? 0);
+    equity += asEquity;
+    homeEquity += asEquity * (fractions(p, "region").get(HOME_REGION) ?? 0);
+  }
+  const share = equity > 0 ? homeEquity / equity : null;
+  return { share, threshold, over: share !== null && share > threshold };
+}
+
+/**
+ * The fraction of a position in each bucket of a dimension, by its split. What the split
+ * doesn't cover (no tag, or rows under 100%) is `untagged`; rows over 100% are scaled down.
+ */
+function fractions(position: Position, dimension: SplitDimension): Map<string, number> {
+  const rows = position.splits.filter(
+    (r) => r.dimension === dimension && r.percent > 0 && isBucket(dimension, r.bucket)
+  );
+  const sum = rows.reduce((s, r) => s + r.percent, 0);
+  const scale = sum > 100 ? 100 / sum : 1;
+  const result = new Map<string, number>();
+  for (const row of rows) {
+    result.set(row.bucket, (result.get(row.bucket) ?? 0) + (row.percent * scale) / 100);
+  }
+  if (sum < 100) result.set(UNTAGGED, (100 - sum) / 100);
+  return result;
+}
+
+/**
+ * Spreads each position over a dimension's buckets by its split. Buckets come in the list's
+ * order, `untagged` last; empty ones are left out.
+ */
+function allocate(
+  positions: Position[],
+  dimension: SplitDimension,
+  order: readonly string[],
+  total: number
+): AllocationBucket[] {
+  const amounts = new Map<string, number>();
+  for (const position of positions) {
+    for (const [bucket, fraction] of fractions(position, dimension)) {
+      amounts.set(bucket, (amounts.get(bucket) ?? 0) + position.amount * fraction);
+    }
+  }
+  return buckets(amounts, [...order, UNTAGGED], total);
+}
+
+function buckets(
+  amounts: Map<string, number>,
+  order: readonly string[],
+  total: number
+): AllocationBucket[] {
+  return order.flatMap((bucket) => {
+    const amount = amounts.get(bucket) ?? 0;
+    if (amount === 0) return [];
+    return [{ bucket, amount, share: total === 0 ? 0 : amount / total }];
+  });
+}

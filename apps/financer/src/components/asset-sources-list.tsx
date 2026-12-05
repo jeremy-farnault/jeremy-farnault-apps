@@ -54,6 +54,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
   const [currency, setCurrency] = useState("");
   const [kind, setKind] = useState<AssetKind>("asset");
   const [locked, setLocked] = useState(false);
+  const [investable, setInvestable] = useState(true);
   const [logValue, setLogValue] = useState("");
   const [logValueError, setLogValueError] = useState<string | undefined>();
   const [editingEntry, setEditingEntry] = useState<AssetEntryRow | null>(null);
@@ -75,6 +76,8 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     setCurrency(source.currency);
     setKind(source.kind);
     setLocked(source.kind === "debt" ? false : source.locked);
+    // A debt turned back into an asset starts investable, like a new source.
+    setInvestable(source.kind === "debt" ? true : source.investable);
   }
 
   function handleEditClose() {
@@ -83,13 +86,20 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     setCurrency("");
     setKind("asset");
     setLocked(false);
+    setInvestable(true);
   }
 
   function handleEditSubmit() {
     if (!editingSource || !name.trim() || !currency.trim()) return;
     startTransition(async () => {
       try {
-        await updateAssetSource(editingSource.id, { name, currency, kind, locked });
+        await updateAssetSource(editingSource.id, {
+          name,
+          currency,
+          kind,
+          locked,
+          investable,
+        });
         toast.success("Source updated");
         handleEditClose();
       } catch (err) {
@@ -380,6 +390,13 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                 checked={locked}
                 onCheckedChange={setLocked}
                 label="Locked until retirement (left out of runway)"
+              />
+            )}
+            {kind !== "debt" && (
+              <Switch
+                checked={investable}
+                onCheckedChange={setInvestable}
+                label="Investable (counts in the Portfolio tab's investable picture)"
               />
             )}
           </div>

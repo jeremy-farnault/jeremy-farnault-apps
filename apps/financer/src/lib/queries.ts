@@ -8,6 +8,7 @@ import {
   financerIncomeEntries,
   financerIncomeSources,
   financerSpendingCategories,
+  financerSplits,
   financerUserSettings,
   getMonthCpi,
   getMonthExchangeRates,
@@ -15,10 +16,12 @@ import {
 } from "@jf/db";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { type AssetKind, toAssetKind } from "./asset-kinds";
-import { FI_DEFAULTS } from "./constants";
+import { FI_DEFAULTS, HOME_BIAS_DEFAULT } from "./constants";
 import { accountValue } from "./holdings";
 import type { InsightsInput, InsightsRange } from "./insights";
-import { monthConverter } from "./month-rates";
+import { type Rates, monthConverter } from "./month-rates";
+import type { PortfolioSnapshot, SplitRow } from "./portfolio";
+import { SPLIT_DIMENSIONS, type SplitDimension } from "./portfolio-lists";
 
 function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
@@ -61,6 +64,8 @@ export type AssetSourceRow = {
   kind: AssetKind;
   /** Locked until retirement (a pension): left out of runway. Never set on a debt. */
   locked: boolean;
+  /** Counts in the Portfolio tab's investable picture. Never set on a debt. */
+  investable: boolean;
   hasEntries: boolean;
   /** An account with holdings that still holds something: it can't change kind. */
   hasHoldings: boolean;
@@ -252,6 +257,7 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
         color: financerAssetSources.color,
         kind: financerAssetSources.kind,
         locked: financerAssetSources.locked,
+        investable: financerAssetSources.investable,
         createdAt: financerAssetSources.createdAt,
       })
       .from(financerAssetSources)
@@ -364,6 +370,107 @@ export async function getPortfolioAccounts(
       startFrom: valued.length === 0 ? (latestEarlierMonth.get(account.id) ?? null) : null,
     };
   });
+}
+
+/**
+ * The month snapshot the portfolio module computes from: every asset source with its value
+ * for the month (its entries summed) and its splits, every holding with its value, quantity
+ * and splits for the month, at the month's `rates`.
+ */
+export async function getPortfolioSnapshot(
+  userId: string,
+  month: string,
+  rates: Rates,
+  homeCurrency: string
+): Promise<PortfolioSnapshot> {
+  const [sources, entries, holdings, values, splits, homeBiasThreshold] = await Promise.all([
+    db
+      .select({
+        id: financerAssetSources.id,
+        name: financerAssetSources.name,
+        kind: financerAssetSources.kind,
+        currency: financerAssetSources.currency,
+        investable: financerAssetSources.investable,
+        createdAt: financerAssetSources.createdAt,
+      })
+      .from(financerAssetSources)
+      .where(eq(financerAssetSources.userId, userId)),
+    db
+      .select({ sourceId: financerAssetEntries.sourceId, value: financerAssetEntries.value })
+      .from(financerAssetEntries)
+      .where(and(eq(financerAssetEntries.userId, userId), eq(financerAssetEntries.month, month))),
+    db
+      .select({
+        id: financerHoldings.id,
+        accountId: financerHoldings.accountId,
+        name: financerHoldings.name,
+        currency: financerHoldings.currency,
+        createdAt: financerHoldings.createdAt,
+      })
+      .from(financerHoldings)
+      .where(eq(financerHoldings.userId, userId)),
+    db
+      .select({
+        holdingId: financerHoldingValues.holdingId,
+        value: financerHoldingValues.value,
+        quantity: financerHoldingValues.quantity,
+      })
+      .from(financerHoldingValues)
+      .where(and(eq(financerHoldingValues.userId, userId), eq(financerHoldingValues.month, month))),
+    db
+      .select({
+        holdingId: financerSplits.holdingId,
+        sourceId: financerSplits.sourceId,
+        dimension: financerSplits.dimension,
+        bucket: financerSplits.bucket,
+        percent: financerSplits.percent,
+      })
+      .from(financerSplits)
+      .where(eq(financerSplits.userId, userId)),
+    getHomeBiasThreshold(userId),
+  ]);
+
+  const sourceValues = new Map<string, number>();
+  for (const entry of entries) {
+    sourceValues.set(entry.sourceId, (sourceValues.get(entry.sourceId) ?? 0) + Number(entry.value));
+  }
+  const valueByHolding = new Map(values.map((v) => [v.holdingId, v]));
+  const splitsOf = (owner: "holdingId" | "sourceId", id: string): SplitRow[] =>
+    splits.flatMap((row) =>
+      row[owner] === id && (SPLIT_DIMENSIONS as readonly string[]).includes(row.dimension)
+        ? [
+            {
+              dimension: row.dimension as SplitDimension,
+              bucket: row.bucket,
+              percent: Number(row.percent),
+            },
+          ]
+        : []
+    );
+  const byCreation = (a: { createdAt: Date }, b: { createdAt: Date }) =>
+    a.createdAt.getTime() - b.createdAt.getTime();
+
+  return {
+    month,
+    homeCurrency,
+    rates,
+    homeBiasThreshold,
+    sources: sources.sort(byCreation).map(({ createdAt: _, ...s }) => ({
+      ...s,
+      kind: toAssetKind(s.kind),
+      value: sourceValues.get(s.id) ?? null,
+      splits: splitsOf("sourceId", s.id),
+    })),
+    holdings: holdings.sort(byCreation).map(({ createdAt: _, ...h }) => {
+      const v = valueByHolding.get(h.id);
+      return {
+        ...h,
+        value: v ? Number(v.value) : null,
+        quantity: v?.quantity != null ? Number(v.quantity) : null,
+        splits: splitsOf("holdingId", h.id),
+      };
+    }),
+  };
 }
 
 export async function getIncomeForMonth(userId: string, month: string): Promise<IncomeRow[]> {
@@ -499,6 +606,15 @@ export async function getHomeCurrency(userId: string): Promise<string> {
 }
 
 /** Insights' FI assumptions, as fractions: the user's own, or the defaults. */
+/** The home-bias threshold, as a fraction; the default until the user sets one. */
+export async function getHomeBiasThreshold(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ threshold: financerUserSettings.homeBiasThreshold })
+    .from(financerUserSettings)
+    .where(eq(financerUserSettings.userId, userId));
+  return row ? Number(row.threshold) : HOME_BIAS_DEFAULT;
+}
+
 export async function getFiAssumptions(
   userId: string
 ): Promise<{ withdrawalRate: number; realReturn: number }> {

@@ -13,6 +13,10 @@ import { MonthNav } from "@/components/month-nav";
 import { OverviewChart } from "@/components/overview-chart";
 import { type OverviewSub, OverviewSubToggle } from "@/components/overview-sub-toggle";
 import { PortfolioAccounts } from "@/components/portfolio-accounts";
+import { PortfolioAllocation } from "@/components/portfolio-allocation";
+import { type PortfolioAsset, PortfolioAssets } from "@/components/portfolio-assets";
+import { PortfolioChecklist } from "@/components/portfolio-checklist";
+import { TagModalProvider } from "@/components/portfolio-tags";
 import { RangePicker } from "@/components/range-picker";
 import { SpendingCategoriesList } from "@/components/spending-categories-list";
 import { SpendingChart } from "@/components/spending-chart";
@@ -27,6 +31,9 @@ import {
   SPENDING_CATEGORY_COLORS,
 } from "@/lib/constants";
 import { INSIGHTS_RANGES, type InsightsRange, buildInsights } from "@/lib/insights";
+import { monthConverter } from "@/lib/month-rates";
+import { type PortfolioSnapshot, buildPortfolio } from "@/lib/portfolio";
+import { type Splits, splitsOf } from "@/lib/portfolio-lists";
 import {
   type AssetEntryRow,
   type AssetRow,
@@ -48,6 +55,7 @@ import {
   getInsightsInput,
   getMonthlyTotals,
   getPortfolioAccounts,
+  getPortfolioSnapshot,
   getSpendingCategories,
   getSpendingEntriesForMonth,
   getSpendingForMonth,
@@ -179,6 +187,25 @@ async function getRatesForMonth(month: string): Promise<Record<string, number>> 
   return rates[month] ?? {};
 }
 
+// The Portfolio tab's splits per holding, and its single-value assets, from the month snapshot.
+function holdingSplits(snapshot: PortfolioSnapshot): Record<string, Splits> {
+  return Object.fromEntries(snapshot.holdings.map((h) => [h.id, splitsOf(h.splits)]));
+}
+
+function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
+  const toHome = monthConverter({ [snapshot.month]: snapshot.rates }, snapshot.homeCurrency);
+  return snapshot.sources
+    .filter((s) => s.kind === "asset")
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      currency: s.currency,
+      value: s.value,
+      homeValue: s.value === null ? null : toHome(s.value, s.currency, snapshot.month),
+      splits: splitsOf(s.splits),
+    }));
+}
+
 function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
 }
@@ -288,10 +315,14 @@ export default async function FinancerPage({
     view === "portfolio"
       ? await Promise.all([getRatesForMonth(month), getHomeCurrency(userId)])
       : [{}, "USD"];
-  const portfolioAccounts =
+  const [portfolioAccounts, portfolioSnapshot] =
     view === "portfolio"
-      ? await getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency)
-      : [];
+      ? await Promise.all([
+          getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency),
+          getPortfolioSnapshot(userId, month, portfolioRates, portfolioHomeCurrency),
+        ])
+      : [[], null];
+  const portfolio = portfolioSnapshot ? buildPortfolio(portfolioSnapshot) : null;
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
   const categoryColors = colorsForCategories(typedSpendingCategories);
@@ -452,12 +483,30 @@ export default async function FinancerPage({
           )}
         />
       )}
-      {view === "portfolio" && (
-        <PortfolioAccounts
-          accounts={portfolioAccounts}
-          month={month}
-          homeCurrency={portfolioHomeCurrency}
-        />
+      {view === "portfolio" && portfolio && portfolioSnapshot && (
+        <TagModalProvider>
+          <PortfolioChecklist
+            items={portfolio.checklist}
+            month={month}
+            splitsById={{
+              ...holdingSplits(portfolioSnapshot),
+              ...Object.fromEntries(
+                portfolioAssets(portfolioSnapshot).map((a) => [a.id, a.splits])
+              ),
+            }}
+          />
+          <PortfolioAllocation portfolio={portfolio} homeCurrency={portfolioHomeCurrency} />
+          <PortfolioAccounts
+            accounts={portfolioAccounts}
+            month={month}
+            homeCurrency={portfolioHomeCurrency}
+            holdingSplits={holdingSplits(portfolioSnapshot)}
+          />
+          <PortfolioAssets
+            assets={portfolioAssets(portfolioSnapshot)}
+            homeCurrency={portfolioHomeCurrency}
+          />
+        </TagModalProvider>
       )}
       {view === "overview" && sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />

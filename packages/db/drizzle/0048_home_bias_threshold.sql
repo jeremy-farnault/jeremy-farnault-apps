@@ -1,0 +1,1 @@
+ALTER TABLE "financer_user_settings" ADD COLUMN "home_bias_threshold" numeric(5, 4) DEFAULT '0.30' NOT NULL;

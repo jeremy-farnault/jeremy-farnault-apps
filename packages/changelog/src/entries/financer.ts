@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-portfolio-allocation",
+    date: "2026-12-05",
+    kind: "new",
+    title: "See what your wealth is made of",
+    description:
+      "A new Portfolio tab breaks your broker accounts into the funds, shares and cash they hold, and shows everything you own by asset class, region and currency, for your whole wealth or just what you can invest. It warns you when too much of your equity sits close to home, and a monthly checklist tells you what's still missing.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-debts-net-worth",
     date: "2026-12-02",
     kind: "new",
