@@ -202,6 +202,7 @@ function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
       currency: s.currency,
       value: s.value,
       homeValue: s.value === null ? null : toHome(s.value, s.currency, snapshot.month),
+      investable: s.investable,
       splits: splitsOf(s.splits),
     }));
 }

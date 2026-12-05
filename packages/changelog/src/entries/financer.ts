@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-checklist-investable-tags",
+    date: "2026-12-05",
+    kind: "improved",
+    title: "A monthly checklist you can actually finish",
+    description:
+      "The Portfolio checklist now asks for tags only on what you can invest, so a pension you can't steer no longer keeps the month incomplete. It still asks for every value. Assets you can't invest sit in their own collapsed group.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-portfolio-targets",
     date: "2026-12-05",
     kind: "new",

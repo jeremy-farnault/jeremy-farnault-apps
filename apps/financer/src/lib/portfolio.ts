@@ -262,9 +262,10 @@ export function isCustomTarget(target: Target): boolean {
 }
 
 /**
- * What's missing for the month. A holding is checked only when it has a value this month (one
- * sold or not entered yet doesn't count); a single-value asset is checked whether or not it has
- * one, since its tags don't depend on the month.
+ * What's missing for the month. Every source needs its value; only investable ones need their
+ * tags. A holding is checked only when it has a value this month (one sold or not entered yet
+ * doesn't count); a single-value asset is checked whether or not it has one, since its tags
+ * don't depend on the month.
  */
 function checklist(snapshot: PortfolioSnapshot): ChecklistItem[] {
   const items: ChecklistItem[] = [];
@@ -280,8 +281,10 @@ function checklist(snapshot: PortfolioSnapshot): ChecklistItem[] {
     }
   }
 
+  // Tags are checked only where they steer something: investable assets and the holdings of
+  // investable accounts. Values are checked on every source, above.
   const accountIds = new Set(
-    snapshot.sources.filter((s) => s.kind === "holdings").map((s) => s.id)
+    snapshot.sources.filter((s) => s.kind === "holdings" && s.investable).map((s) => s.id)
   );
   const tagged = [
     ...valuedHoldings
@@ -291,7 +294,7 @@ function checklist(snapshot: PortfolioSnapshot): ChecklistItem[] {
         rows: h.splits,
       })),
     ...snapshot.sources
-      .filter((s) => s.kind === "asset")
+      .filter((s) => s.kind === "asset" && s.investable)
       .map((s) => ({ about: { type: "source" as const, id: s.id, name: s.name }, rows: s.splits })),
   ];
   for (const { about, rows } of tagged) {
