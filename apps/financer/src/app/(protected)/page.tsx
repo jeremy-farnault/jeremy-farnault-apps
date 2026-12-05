@@ -15,6 +15,8 @@ import { type OverviewSub, OverviewSubToggle } from "@/components/overview-sub-t
 import { PortfolioAccounts } from "@/components/portfolio-accounts";
 import { PortfolioAllocation } from "@/components/portfolio-allocation";
 import { type PortfolioAsset, PortfolioAssets } from "@/components/portfolio-assets";
+import { PortfolioChecklist } from "@/components/portfolio-checklist";
+import { TagModalProvider } from "@/components/portfolio-tags";
 import { RangePicker } from "@/components/range-picker";
 import { SpendingCategoriesList } from "@/components/spending-categories-list";
 import { SpendingChart } from "@/components/spending-chart";
@@ -482,7 +484,17 @@ export default async function FinancerPage({
         />
       )}
       {view === "portfolio" && portfolio && portfolioSnapshot && (
-        <>
+        <TagModalProvider>
+          <PortfolioChecklist
+            items={portfolio.checklist}
+            month={month}
+            splitsById={{
+              ...holdingSplits(portfolioSnapshot),
+              ...Object.fromEntries(
+                portfolioAssets(portfolioSnapshot).map((a) => [a.id, a.splits])
+              ),
+            }}
+          />
           <PortfolioAllocation portfolio={portfolio} homeCurrency={portfolioHomeCurrency} />
           <PortfolioAccounts
             accounts={portfolioAccounts}
@@ -494,7 +506,7 @@ export default async function FinancerPage({
             assets={portfolioAssets(portfolioSnapshot)}
             homeCurrency={portfolioHomeCurrency}
           />
-        </>
+        </TagModalProvider>
       )}
       {view === "overview" && sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />

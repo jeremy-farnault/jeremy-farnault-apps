@@ -1,0 +1,122 @@
+"use client";
+
+import type { ChecklistItem } from "@/lib/portfolio";
+import { NO_SPLITS, type Splits, splitSum } from "@/lib/portfolio-lists";
+import { CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import Link from "next/link";
+import { accountAnchor } from "./portfolio-accounts";
+import { useTagModal } from "./portfolio-tags";
+
+function formatMonth(month: string): string {
+  return new Date(`${month}-01`).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+const DIMENSION_NAMES = { assetClass: "asset class", region: "region" } as const;
+
+/** What an item says is missing. */
+function itemText(item: ChecklistItem, month: string, splits: Splits): string {
+  const dimension = item.dimension ? DIMENSION_NAMES[item.dimension] : "";
+  switch (item.kind) {
+    case "accountWithoutValues":
+      return `No holding values for ${formatMonth(month)}`;
+    case "sourceWithoutValue":
+      return `No value for ${formatMonth(month)}`;
+    case "untagged":
+      return `No ${dimension}`;
+    case "splitNotComplete": {
+      const sum = item.dimension ? splitSum(splits[item.dimension]) : 0;
+      return `${dimension[0]?.toUpperCase()}${dimension.slice(1)} split adds up to ${Number(sum.toFixed(3))}%`;
+    }
+    case "regionUnsplit":
+      return "Region left global (unsplit)";
+  }
+}
+
+/**
+ * The "this month" checklist at the top of the Portfolio tab: what's missing for the month,
+ * each item taking the user to its fix: the account's card, the Assets tab, or the tag modal.
+ */
+export function PortfolioChecklist({
+  items,
+  month,
+  splitsById,
+}: {
+  items: ChecklistItem[];
+  month: string;
+  /** Each holding's and single-value asset's splits, by id, for the tag modal. */
+  splitsById: Record<string, Splits>;
+}) {
+  const openTags = useTagModal();
+
+  if (items.length === 0) {
+    return (
+      <p className="flex items-center gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3 text-sm text-(--text-secondary)">
+        <CheckCircleIcon size={18} className="shrink-0 text-(--green-400)" />
+        Everything's in for {formatMonth(month)}.
+      </p>
+    );
+  }
+
+  const rowClass =
+    "flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm hover:bg-(--surface-200)";
+
+  function content(item: ChecklistItem, splits: Splits) {
+    return (
+      <>
+        <span className="min-w-0 flex-1">
+          <span className="font-medium text-(--text)">{item.about.name}</span>
+          <span className="text-(--text-secondary)"> · {itemText(item, month, splits)}</span>
+        </span>
+        <CaretRightIcon size={14} className="shrink-0 text-(--text-muted)" />
+      </>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3">
+      <h2 className="text-sm font-medium text-(--text)">
+        This month: {items.length} {items.length === 1 ? "thing" : "things"} missing
+      </h2>
+      <ul className="flex flex-col">
+        {items.map((item) => {
+          const key = `${item.kind}:${item.about.id}:${item.dimension ?? ""}`;
+          const splits = splitsById[item.about.id] ?? NO_SPLITS;
+          if (item.kind === "sourceWithoutValue") {
+            return (
+              <li key={key}>
+                <Link href={{ query: { view: "assets", month } }} className={rowClass}>
+                  {content(item, splits)}
+                </Link>
+              </li>
+            );
+          }
+          const onClick =
+            item.kind === "accountWithoutValues"
+              ? () =>
+                  document
+                    .getElementById(accountAnchor(item.about.id))
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              : () =>
+                  openTags({
+                    owner:
+                      item.about.type === "holding"
+                        ? { holdingId: item.about.id }
+                        : { sourceId: item.about.id },
+                    name: item.about.name,
+                    splits,
+                  });
+          return (
+            <li key={key}>
+              <button type="button" onClick={onClick} className={rowClass}>
+                {content(item, splits)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

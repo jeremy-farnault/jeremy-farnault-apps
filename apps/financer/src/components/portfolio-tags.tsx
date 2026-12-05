@@ -20,7 +20,7 @@ import {
 } from "@/lib/portfolio-lists";
 import { ActionModal, Select, SelectItem, TextInput, cn } from "@jf/ui";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
-import { useState, useTransition } from "react";
+import { type ReactNode, createContext, useContext, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 export function assetClassLabel(bucket: string): string {
@@ -128,6 +128,24 @@ export function TagChips({
 /** What the tag modal is open for. */
 export type TagTarget = { owner: TagOwner; name: string; splits: Splits };
 
+const TagModalContext = createContext<(target: TagTarget) => void>(() => {});
+
+/** Opens the Portfolio tab's one tag modal, from a chip or a checklist item. */
+export function useTagModal(): (target: TagTarget) => void {
+  return useContext(TagModalContext);
+}
+
+/** Holds the Portfolio tab's tag modal, so anything inside can open it. */
+export function TagModalProvider({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<TagTarget | null>(null);
+  return (
+    <TagModalContext.Provider value={setTarget}>
+      {children}
+      <TagModal target={target} onClose={() => setTarget(null)} />
+    </TagModalContext.Provider>
+  );
+}
+
 /** One split row being edited: the percentage is text until it's saved. */
 type DraftRow = { id: number; bucket: string; percent: string };
 
@@ -173,7 +191,7 @@ function partsOf(draft: DraftDimension, title: string): SplitPart[] | string {
 }
 
 /** Sets an asset class and a region, each a single tag or a split, on a holding or an asset. */
-export function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () => void }) {
+function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () => void }) {
   const [drafts, setDrafts] = useState<Record<SplitDimension, DraftDimension>>({
     assetClass: draftOf([]),
     region: draftOf([]),
