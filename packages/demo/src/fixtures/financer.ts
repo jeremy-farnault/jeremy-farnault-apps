@@ -5,6 +5,7 @@ import type {
   financerIncomeEntries,
   financerIncomeSources,
   financerSpendingCategories,
+  financerTargets,
   financerUserSettings,
 } from "@jf/db";
 
@@ -13,6 +14,8 @@ import { seededRandom, stableUuid } from "./determinism";
 
 export interface FinancerFixtures {
   settings: (typeof financerUserSettings.$inferInsert)[];
+  /** The Portfolio target: Financer's Balanced profile. */
+  targets: (typeof financerTargets.$inferInsert)[];
   spendingCategories: (typeof financerSpendingCategories.$inferInsert)[];
   /**
    * Spending entries: past months already combined (one per category and currency),
@@ -30,6 +33,9 @@ export interface FinancerFixtures {
  * shows all of it, and year over year needs two years.
  */
 export const FINANCER_MONTHS = 36;
+
+/** Financer's Balanced target profile, in percent per asset class. */
+const BALANCED_TARGET = { equity: 60, bonds: 30, cash: 7, commodities: 3 };
 
 /** A big spending month, this many months back: dental work. */
 const BIG_MONTH_AGO = 15;
@@ -91,7 +97,15 @@ export function buildFinancerFixtures({
   const current = months[months.length - 1] as string;
 
   const fixtures: FinancerFixtures = {
-    settings: [{ id: id("settings"), userId, homeCurrency: "SEK" }],
+    settings: [{ id: id("settings"), userId, homeCurrency: "SEK", targetProfile: "balanced" }],
+    // Financer's Balanced profile (equity / bonds / cash / commodities), so visitors see the
+    // target section and can try the next-contribution calculator.
+    targets: Object.entries(BALANCED_TARGET).map(([assetClass, percent]) => ({
+      id: id(`target:${assetClass}`),
+      userId,
+      assetClass,
+      percent: String(percent),
+    })),
     spendingCategories: CATEGORIES.map((category) => ({
       id: id(`category:${category.name}`),
       userId,

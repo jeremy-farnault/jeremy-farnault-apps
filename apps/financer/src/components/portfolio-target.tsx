@@ -2,7 +2,12 @@
 
 import { setTarget } from "@/lib/actions";
 import { ASSET_CLASS_COLORS } from "@/lib/constants";
-import type { TargetClass, TargetComparison, TargetState } from "@/lib/portfolio";
+import {
+  type TargetClass,
+  type TargetComparison,
+  type TargetState,
+  splitContribution,
+} from "@/lib/portfolio";
 import {
   ASSET_CLASSES,
   ASSET_CLASS_LABELS,
@@ -14,7 +19,7 @@ import {
 } from "@/lib/portfolio-lists";
 import { ActionModal, Button, TextInput, cn } from "@jf/ui";
 import { WarningIcon } from "@phosphor-icons/react";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CHECKLIST_ANCHOR } from "./portfolio-checklist";
 
@@ -163,6 +168,7 @@ function Comparison({
           ))}
         </ul>
       )}
+      <Calculator comparison={comparison} homeCurrency={homeCurrency} />
     </>
   );
 }
@@ -327,5 +333,75 @@ function TargetEditor({
       closeOnBackdropClick={!isPending}
       closeOnEscapeKeyDown={!isPending}
     />
+  );
+}
+
+/**
+ * The next contribution: an amount in the home currency (never stored), split across asset
+ * classes as it's typed, buying only.
+ */
+function Calculator({
+  comparison,
+  homeCurrency,
+}: {
+  comparison: TargetComparison;
+  homeCurrency: string;
+}) {
+  const [text, setText] = useState("");
+  const inputId = useId();
+  // Spaces as thousands separators, a comma as the decimal point, as elsewhere in Financer.
+  const trimmed = text.replace(/\s/g, "").replace(",", ".");
+  const amount = trimmed === "" ? null : Number(trimmed);
+  const valid = amount !== null && Number.isFinite(amount) && Math.round(amount) > 0;
+  const split = amount !== null && valid ? splitContribution(comparison, amount) : null;
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-(--border) pt-3">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={inputId} className="text-sm font-medium text-(--text)">
+          Next contribution
+        </label>
+        <span className="text-xs text-(--text-muted)">
+          How to split new money to move toward your target, without selling.
+        </span>
+      </div>
+      <div className="flex items-center gap-2 text-sm text-(--text-secondary)">
+        <span>{homeCurrency}</span>
+        <TextInput id={inputId} value={text} onChange={setText} className="w-32" />
+      </div>
+      {amount !== null && !valid && (
+        <p className="text-xs text-red-500">Enter an amount above 0.</p>
+      )}
+      {split && (
+        <>
+          <ul className="flex flex-col gap-1.5">
+            {split.lines.map((line) => (
+              <li key={line.assetClass} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                <span
+                  className="h-2 w-2 shrink-0 self-center rounded-full"
+                  style={{ backgroundColor: ASSET_CLASS_COLORS[line.assetClass] }}
+                />
+                <span className="font-medium text-(--text)">
+                  {ASSET_CLASS_LABELS[line.assetClass]}
+                </span>
+                <span className="text-(--text)">
+                  · {homeCurrency} {formatAmount(line.amount)}
+                </span>
+                <span className="text-(--text-secondary)">
+                  → {formatShare(line.after)} (target {formatShare(line.target)})
+                </span>
+              </li>
+            ))}
+          </ul>
+          {split.short && (
+            <p className="text-sm text-(--text-secondary)">
+              Reaching your target without selling needs {homeCurrency}{" "}
+              {formatAmount(split.short.needed)}: about {split.short.contributions} contributions of{" "}
+              {homeCurrency} {formatAmount(Math.round(amount ?? 0))}.
+            </p>
+          )}
+        </>
+      )}
+    </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   financerIncomeSources,
   financerSpendingCategories,
   financerSummaries,
+  financerTargets,
   financerUserSettings,
   folders,
   gainerExercises,
@@ -139,8 +140,10 @@ export const RESETS: { [A in DemoApp]: Reset<A> } = {
       .delete(financerSpendingCategories)
       .where(eq(financerSpendingCategories.userId, userId));
     await tx.delete(financerUserSettings).where(eq(financerUserSettings.userId, userId));
+    await tx.delete(financerTargets).where(eq(financerTargets.userId, userId));
 
     await tx.insert(financerUserSettings).values(fixtures.settings);
+    await tx.insert(financerTargets).values(fixtures.targets);
     await tx.insert(financerSpendingCategories).values(fixtures.spendingCategories);
     await insertInChunks(fixtures.entries, (c) => tx.insert(financerEntries).values(c));
     await tx.insert(financerIncomeSources).values(fixtures.incomeSources);

@@ -388,3 +388,77 @@ function buckets(
     return [{ bucket, amount, share: total === 0 ? 0 : amount / total }];
   });
 }
+
+/** One asset class's part of a contribution. */
+export type ContributionLine = {
+  assetClass: AssetClass;
+  /** What to buy, in whole units of the home currency. */
+  amount: number;
+  /** Its share of the tagged investable value after buying, as a fraction. */
+  after: number;
+  /** Its target share, as a fraction. */
+  target: number;
+};
+
+/** How to split a contribution across asset classes, buying only. */
+export type ContributionSplit = {
+  /** Each class that gets money, in the asset-class list's order; they add up to the amount. */
+  lines: ContributionLine[];
+  /**
+   * When this contribution can't bring every targeted class up to its target without selling:
+   * the total needed, and roughly how many contributions of this size that is (no growth).
+   */
+  short: { needed: number; contributions: number } | null;
+};
+
+/**
+ * Splits a contribution (in the home currency, rounded to whole units) across asset classes,
+ * buying only. Each class's shortfall is its target share of the value after the contribution,
+ * minus what it holds. When the amount covers every shortfall, each gets its shortfall and the
+ * rest is spread by the target; otherwise each gets the same fraction of its shortfall. A class
+ * over its target, or at 0%, gets nothing.
+ */
+export function splitContribution(comparison: TargetComparison, amount: number): ContributionSplit {
+  const total = Math.round(amount);
+  if (!(total > 0)) return { lines: [], short: null };
+
+  const held = new Map(comparison.classes.map((c) => [c.assetClass, c.amount]));
+  const targets = ASSET_CLASSES.map((assetClass) => ({
+    assetClass,
+    target: (comparison.percents[assetClass] ?? 0) / 100,
+    held: held.get(assetClass) ?? 0,
+  }));
+  const after = comparison.tagged + total;
+  const shortfalls = targets.map((c) => Math.max(0, c.target * after - c.held));
+  const sum = shortfalls.reduce((s, x) => s + x, 0);
+  const raw = targets.map((c, i) => {
+    const shortfall = shortfalls[i] ?? 0;
+    return sum <= total ? shortfall + (total - sum) * c.target : (shortfall * total) / sum;
+  });
+
+  // Whole units: floor each, then hand the leftover units to the largest fractional parts.
+  const floors = raw.map(Math.floor);
+  let leftover = total - floors.reduce((s, x) => s + x, 0);
+  const byFraction = raw
+    .map((x, i) => ({ i, fraction: x - Math.floor(x) }))
+    .filter(({ i }) => (raw[i] ?? 0) > 0)
+    .sort((a, b) => b.fraction - a.fraction);
+  for (const { i } of byFraction) {
+    if (leftover <= 0) break;
+    floors[i] = (floors[i] ?? 0) + 1;
+    leftover -= 1;
+  }
+
+  const lines = targets.flatMap((c, i): ContributionLine[] => {
+    const buy = floors[i] ?? 0;
+    return buy > 0
+      ? [{ assetClass: c.assetClass, amount: buy, after: (c.held + buy) / after, target: c.target }]
+      : [];
+  });
+
+  // The value every targeted class needs to be at or under its target without selling.
+  const reach = Math.max(0, ...targets.filter((c) => c.target > 0).map((c) => c.held / c.target));
+  const needed = Math.ceil(reach - comparison.tagged);
+  const short = needed > total ? { needed, contributions: Math.ceil(needed / total) } : null;
+  return { lines, short };
+}
