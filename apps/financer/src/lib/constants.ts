@@ -1,8 +1,9 @@
 import type { AssetClass, Region } from "./portfolio-lists";
 
-export const CURRENCIES = ["EUR", "GBP", "JPY", "NZD", "SEK", "USD"] as const;
+export const CURRENCIES = ["AUD", "EUR", "GBP", "JPY", "NZD", "SEK", "USD"] as const;
 
 export const CURRENCY_FLAGS: Record<(typeof CURRENCIES)[number], string> = {
+  AUD: "🇦🇺",
   EUR: "🇪🇺",
   GBP: "🇬🇧",
   JPY: "🇯🇵",
@@ -104,6 +105,7 @@ export const CURRENCY_COLORS: Record<(typeof CURRENCIES)[number], string> = {
   USD: "var(--green-400)",
   GBP: "var(--magenta-400)",
   JPY: "var(--purple-400)",
+  AUD: "var(--beige-400)",
 };
 
 /** Each asset class's colour in the Portfolio tab's allocation; untagged value is grey. */
