@@ -6,6 +6,7 @@ import {
   REGIONS,
   SPLIT_DIMENSIONS,
   type SplitDimension,
+  TARGET_PROFILE_PERCENTS,
   type TargetProfile,
   UNTAGGED,
   isBucket,
@@ -122,6 +123,10 @@ export type TargetClass = {
  */
 export type TargetComparison = {
   profile: TargetProfile;
+  /** Whether the target differs from its profile's numbers ("Custom (from Balanced)"). */
+  custom: boolean;
+  /** The target's percent per asset class (a class left out is 0), for editing. */
+  percents: Partial<Record<AssetClass, number>>;
   /** Tagged investable value, in the home currency: what the shares are of. */
   tagged: number;
   /** Investable value with no asset class, in the home currency, left out of the shares. */
@@ -237,7 +242,23 @@ function compareToTarget(investable: PortfolioPicture, target: Target): TargetCo
       { assetClass, target: share, actual, amount, gap, gapAmount: share * tagged - amount, state },
     ];
   });
-  return { profile: target.profile, tagged, untagged, classes };
+  return {
+    profile: target.profile,
+    custom: isCustomTarget(target),
+    percents: target.percents,
+    tagged,
+    untagged,
+    classes,
+  };
+}
+
+/** Whether a target's percents differ from those of the profile it started from. */
+export function isCustomTarget(target: Target): boolean {
+  const profile = TARGET_PROFILE_PERCENTS[target.profile];
+  return ASSET_CLASSES.some(
+    (assetClass) =>
+      Math.abs((target.percents[assetClass] ?? 0) - (profile[assetClass] ?? 0)) > 0.0005
+  );
 }
 
 /**

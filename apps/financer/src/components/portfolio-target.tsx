@@ -6,14 +6,15 @@ import type { TargetClass, TargetComparison, TargetState } from "@/lib/portfolio
 import {
   ASSET_CLASSES,
   ASSET_CLASS_LABELS,
+  type AssetClass,
   TARGET_PROFILES,
   TARGET_PROFILE_LABELS,
   TARGET_PROFILE_PERCENTS,
   type TargetProfile,
 } from "@/lib/portfolio-lists";
-import { Button, cn } from "@jf/ui";
+import { ActionModal, Button, TextInput, cn } from "@jf/ui";
 import { WarningIcon } from "@phosphor-icons/react";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CHECKLIST_ANCHOR } from "./portfolio-checklist";
 
@@ -114,14 +115,28 @@ function Comparison({
   comparison: TargetComparison;
   homeCurrency: string;
 }) {
+  const [editing, setEditing] = useState(false);
+  const profile = TARGET_PROFILE_LABELS[comparison.profile];
   return (
     <>
-      <h2 className="text-sm font-medium text-(--text)">
-        Target{" "}
-        <span className="text-(--text-secondary)">
-          · {TARGET_PROFILE_LABELS[comparison.profile]}
-        </span>
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 className="min-w-0 flex-1 text-sm font-medium text-(--text)">
+          Target{" "}
+          <span className="text-(--text-secondary)">
+            · {comparison.custom ? `Custom (from ${profile})` : profile}
+          </span>
+        </h2>
+        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+          Edit target
+        </Button>
+      </div>
+      {editing && (
+        <TargetEditor
+          profile={comparison.profile}
+          percents={comparison.percents}
+          onClose={() => setEditing(false)}
+        />
+      )}
       {comparison.untagged > 0 && (
         <button
           type="button"
@@ -183,5 +198,134 @@ function ClassRow({ row, homeCurrency }: { row: TargetClass; homeCurrency: strin
         />
       </div>
     </li>
+  );
+}
+
+type Draft = { profile: TargetProfile; percents: Record<AssetClass, string> };
+
+function draftOf(profile: TargetProfile, percents: Partial<Record<AssetClass, number>>): Draft {
+  return {
+    profile,
+    percents: Object.fromEntries(ASSET_CLASSES.map((c) => [c, String(percents[c] ?? 0)])) as Record<
+      AssetClass,
+      string
+    >,
+  };
+}
+
+/** A typed percent as a number; null when it isn't one between 0 and 100. */
+function parsePercent(text: string): number | null {
+  const trimmed = text.trim().replace(",", ".");
+  const value = trimmed === "" ? 0 : Number(trimmed);
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+
+/**
+ * Edits the target: a profile picker on top (picking one fills the fields, which is also the
+ * reset), then each asset class's percent and the live total. Saves only at exactly 100%.
+ */
+function TargetEditor({
+  profile,
+  percents,
+  onClose,
+}: {
+  profile: TargetProfile;
+  percents: Partial<Record<AssetClass, number>>;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(() => draftOf(profile, percents));
+  const [isPending, startTransition] = useTransition();
+
+  const parsed = ASSET_CLASSES.map((c) => [c, parsePercent(draft.percents[c])] as const);
+  const valid = parsed.every(([, value]) => value !== null);
+  const total = parsed.reduce((sum, [, value]) => sum + (value ?? 0), 0);
+  const complete = valid && Math.abs(total - 100) < 0.001;
+
+  function save() {
+    if (!complete) return;
+    startTransition(async () => {
+      try {
+        await setTarget({
+          profile: draft.profile,
+          percents: Object.fromEntries(parsed.map(([c, value]) => [c, value ?? 0])),
+        });
+        toast.success("Target saved");
+        onClose();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Something went wrong");
+      }
+    });
+  }
+
+  return (
+    <ActionModal
+      isOpen
+      onClose={onClose}
+      size="small"
+      title="Edit target"
+      content={
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-(--text-muted)">Start from a profile</span>
+            <div className="flex gap-1 rounded-[12px] bg-(--surface-150) p-1">
+              {TARGET_PROFILES.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setDraft(draftOf(p, TARGET_PROFILE_PERCENTS[p]))}
+                  aria-pressed={draft.profile === p}
+                  className={cn(
+                    "h-8 flex-1 rounded-[10px] px-2 text-xs font-medium transition-colors",
+                    draft.profile === p
+                      ? "bg-(--primary) text-(--text-on-strong-hue)"
+                      : "text-(--text-secondary) hover:bg-(--surface-200)"
+                  )}
+                >
+                  {TARGET_PROFILE_LABELS[p]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            {ASSET_CLASSES.map((assetClass) => {
+              const id = `target-${assetClass}`;
+              return (
+                <div key={assetClass} className="flex items-center gap-3 text-sm">
+                  <label htmlFor={id} className="min-w-0 flex-1 text-(--text)">
+                    {ASSET_CLASS_LABELS[assetClass]}
+                  </label>
+                  <TextInput
+                    id={id}
+                    value={draft.percents[assetClass]}
+                    onChange={(value) =>
+                      setDraft({ ...draft, percents: { ...draft.percents, [assetClass]: value } })
+                    }
+                    className={cn(
+                      "w-20 text-right",
+                      parsePercent(draft.percents[assetClass]) === null && "border-red-500"
+                    )}
+                  />
+                  <span className="w-3 text-(--text-muted)">%</span>
+                </div>
+              );
+            })}
+          </div>
+          <p
+            className={cn(
+              "text-sm font-medium",
+              complete ? "text-(--text-secondary)" : "text-red-500"
+            )}
+          >
+            Total {valid ? `${Number(total.toFixed(3))}%` : "—"}
+            {valid && !complete && " · must be 100%"}
+            {!valid && " · each class must be between 0 and 100"}
+          </p>
+        </div>
+      }
+      primaryButton={{ label: "Save", loading: isPending, disabled: !complete, onClick: save }}
+      secondaryButton={{ label: "Cancel", onClick: onClose }}
+      closeOnBackdropClick={!isPending}
+      closeOnEscapeKeyDown={!isPending}
+    />
   );
 }

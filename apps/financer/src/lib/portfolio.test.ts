@@ -6,6 +6,7 @@ import {
   type SplitRow,
   type TargetClass,
   buildPortfolio,
+  isCustomTarget,
 } from "./portfolio";
 
 // USD-based rates, as the month rates are stored.
@@ -662,5 +663,43 @@ describe("buildPortfolio, target vs actual", () => {
     const classes = byClass(target?.classes ?? []);
     expect(classes.crypto).toMatchObject({ target: 0, actual: 0.1, state: "over" });
     expect(classes.private).toBeUndefined();
+  });
+});
+
+describe("isCustomTarget", () => {
+  it("is false while the target equals its profile", () => {
+    expect(
+      isCustomTarget({
+        profile: "balanced",
+        percents: { equity: 60, bonds: 30, cash: 7, commodities: 3 },
+      })
+    ).toBe(false);
+  });
+
+  it("is true once one class differs, and false again when it's changed back", () => {
+    expect(
+      isCustomTarget({
+        profile: "balanced",
+        percents: { equity: 55, bonds: 30, cash: 7, commodities: 3, crypto: 5 },
+      })
+    ).toBe(true);
+    expect(
+      isCustomTarget({
+        profile: "growth",
+        percents: { equity: 85, bonds: 10, cash: 3, commodities: 2, crypto: 0 },
+      })
+    ).toBe(false);
+  });
+
+  it("is carried on the comparison, with the target's percents", () => {
+    const percents = { equity: 70, bonds: 30 };
+    const { target } = buildPortfolio(
+      snapshot({
+        target: { profile: "balanced", percents },
+        sources: [source({ id: "fund", value: 1000, splits: tag("equity") })],
+      })
+    );
+    expect(target?.custom).toBe(true);
+    expect(target?.percents).toEqual(percents);
   });
 });
