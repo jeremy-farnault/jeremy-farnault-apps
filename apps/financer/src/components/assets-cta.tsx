@@ -4,7 +4,7 @@ import { addAssetEntry, createAssetSource } from "@/lib/actions";
 import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/lib/asset-kinds";
 import { CURRENCIES } from "@/lib/constants";
 import type { AssetSourceRow } from "@/lib/queries";
-import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
+import { ActionModal, Select, SelectItem, Switch, TextInput } from "@jf/ui";
 import { MinusIcon, PlusCircleIcon, PlusIcon, VaultIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
   const [name, setName] = useState("");
   const [sourceCurrency, setSourceCurrency] = useState("");
   const [kind, setKind] = useState<AssetKind>("asset");
+  const [investable, setInvestable] = useState(true);
   const [isAddSourcePending, startAddSourceTransition] = useTransition();
 
   // Bulk log modal state
@@ -46,13 +47,14 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
     setName("");
     setSourceCurrency("");
     setKind("asset");
+    setInvestable(true);
   }
 
   function handleAddSourceSubmit() {
     if (!name.trim() || !sourceCurrency.trim()) return;
     startAddSourceTransition(async () => {
       try {
-        await createAssetSource({ name, currency: sourceCurrency, kind });
+        await createAssetSource({ name, currency: sourceCurrency, kind, investable });
         toast.success("Source added");
         handleAddSourceClose();
       } catch (err) {
@@ -199,6 +201,13 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
                 </SelectItem>
               ))}
             </Select>
+            {kind !== "debt" && (
+              <Switch
+                checked={investable}
+                onCheckedChange={setInvestable}
+                label="Investable (counts in the Portfolio tab's investable picture)"
+              />
+            )}
           </div>
         }
         primaryButton={{

@@ -11,6 +11,7 @@ import {
   financerIncomeEntries,
   financerIncomeSources,
   financerSpendingCategories,
+  financerSplits,
   financerUserSettings,
   getMonthExchangeRates,
   withTransaction,
@@ -35,6 +36,7 @@ import {
 } from "./combine";
 import { CURRENCIES } from "./constants";
 import { accountValue } from "./holdings";
+import { SPLIT_DIMENSIONS, type Splits, isBucket } from "./portfolio-lists";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -177,6 +179,7 @@ export async function createAssetSource(data: {
   name: string;
   currency: string;
   kind: AssetKind;
+  investable: boolean;
 }): Promise<void> {
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
@@ -187,13 +190,15 @@ export async function createAssetSource(data: {
     name: data.name.trim(),
     currency: data.currency.trim().toUpperCase(),
     kind: data.kind,
+    // A debt is never investable: what's owed stays out of the allocation.
+    investable: data.kind !== "debt" && data.investable,
   });
   revalidatePath("/", "layout");
 }
 
 export async function updateAssetSource(
   id: string,
-  data: { name: string; currency: string; kind: AssetKind; locked: boolean }
+  data: { name: string; currency: string; kind: AssetKind; locked: boolean; investable: boolean }
 ): Promise<void> {
   if (!data.name.trim()) throw new Error("Name is required");
   if (!data.currency.trim()) throw new Error("Currency is required");
@@ -224,6 +229,7 @@ export async function updateAssetSource(
         kind: data.kind,
         // A debt is never locked: the flag means "a pension I can't touch".
         locked: data.kind === "debt" ? false : data.locked,
+        investable: data.kind !== "debt" && data.investable,
         updatedAt: new Date(),
       })
       .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
@@ -235,6 +241,13 @@ export async function updateAssetSource(
         .update(financerAssetEntries)
         .set({ value: sql`-${financerAssetEntries.value}`, updatedAt: new Date() })
         .where(and(eq(financerAssetEntries.sourceId, id), eq(financerAssetEntries.userId, userId)));
+    }
+
+    // Only single-value assets carry tags: a debt has none, an account's holdings carry them.
+    if (data.kind !== "asset") {
+      await tx
+        .delete(financerSplits)
+        .where(and(eq(financerSplits.sourceId, id), eq(financerSplits.userId, userId)));
     }
   });
   revalidatePath("/", "layout");
@@ -631,6 +644,79 @@ export async function deleteHolding(holdingId: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+// ─── Tag actions ──────────────────────────────────────────────────────────────
+
+/** What a tag belongs to: a holding, or a single-value asset source. */
+export type TagOwner = { holdingId: string } | { sourceId: string };
+
+/**
+ * Sets a holding's or a single-value asset's splits: per dimension, buckets with a percent
+ * each (one at 100 is a plain tag, none leaves it untagged). Each dimension's rows are
+ * replaced. A split that doesn't sum to 100 is saved; the Portfolio tab flags it. Debts and
+ * accounts with holdings can't be tagged.
+ */
+export async function setSplits(owner: TagOwner, splits: Splits): Promise<void> {
+  for (const dimension of SPLIT_DIMENSIONS) {
+    const seen = new Set<string>();
+    for (const { bucket, percent } of splits[dimension]) {
+      if (!isBucket(dimension, bucket)) throw new Error(`Unknown tag ${bucket}`);
+      if (seen.has(bucket)) throw new Error("Each tag can appear once in a split");
+      seen.add(bucket);
+      if (!Number.isFinite(percent) || percent <= 0 || percent > 100) {
+        throw new Error("Each percentage must be above 0 and at most 100");
+      }
+    }
+  }
+  const userId = await getAuthUserId();
+  if ("holdingId" in owner) await getHolding(userId, owner.holdingId);
+  const ownerFilter =
+    "holdingId" in owner
+      ? eq(financerSplits.holdingId, owner.holdingId)
+      : eq(financerSplits.sourceId, owner.sourceId);
+
+  await withTransaction(async (tx) => {
+    if ("sourceId" in owner) {
+      // Locked, so the source can't change kind while it's being tagged.
+      const [source] = await tx
+        .select({ kind: financerAssetSources.kind })
+        .from(financerAssetSources)
+        .where(
+          and(eq(financerAssetSources.id, owner.sourceId), eq(financerAssetSources.userId, userId))
+        )
+        .for("update");
+      if (!source) throw new Error("Source not found");
+      if (toAssetKind(source.kind) !== "asset") {
+        throw new Error("Only single-value assets and holdings can be tagged");
+      }
+    }
+    for (const dimension of SPLIT_DIMENSIONS) {
+      await tx
+        .delete(financerSplits)
+        .where(
+          and(
+            ownerFilter,
+            eq(financerSplits.userId, userId),
+            eq(financerSplits.dimension, dimension)
+          )
+        );
+      const parts = splits[dimension];
+      if (parts.length > 0) {
+        await tx.insert(financerSplits).values(
+          parts.map(({ bucket, percent }) => ({
+            userId,
+            holdingId: "holdingId" in owner ? owner.holdingId : null,
+            sourceId: "sourceId" in owner ? owner.sourceId : null,
+            dimension,
+            bucket,
+            percent: percent.toFixed(3),
+          }))
+        );
+      }
+    }
+  });
+  revalidatePath("/", "layout");
+}
+
 // ─── Income actions ───────────────────────────────────────────────────────────
 
 export async function createIncomeSource(data: {
@@ -747,6 +833,20 @@ export async function setFiAssumptions(data: {
     fiRealReturn: realReturn.toFixed(4),
     updatedAt: new Date(),
   };
+  await db
+    .insert(financerUserSettings)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: financerUserSettings.userId, set: values });
+  revalidatePath("/", "layout");
+}
+
+/** Saves the home-bias threshold, a fraction from 0 to 1 (0–100% in the form). */
+export async function setHomeBiasThreshold(threshold: number): Promise<void> {
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+    throw new Error("The threshold must be between 0% and 100%");
+  }
+  const userId = await getAuthUserId();
+  const values = { homeBiasThreshold: threshold.toFixed(4), updatedAt: new Date() };
   await db
     .insert(financerUserSettings)
     .values({ userId, ...values })

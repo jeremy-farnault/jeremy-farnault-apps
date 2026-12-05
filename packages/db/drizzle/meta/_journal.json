@@ -323,6 +323,27 @@
       "when": 1796280925917,
       "tag": "0045_holdings",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796310980025,
+      "tag": "0046_splits",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796311388857,
+      "tag": "0047_source_investable",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796371052100,
+      "tag": "0048_home_bias_threshold",
+      "breakpoints": true
     }
   ]
 }

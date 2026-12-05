@@ -9,11 +9,18 @@ import {
   updateHolding,
 } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
+import { NO_SPLITS, type Splits } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { TagChips, useTagModal } from "./portfolio-tags";
+
+/** The id of an account's card, so the checklist can scroll to it. */
+export function accountAnchor(accountId: string): string {
+  return `portfolio-account-${accountId}`;
+}
 
 function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -36,18 +43,23 @@ function isValidAmount(input: string): boolean {
 
 /**
  * One holding and its value input for the month, saved on Enter or with the tick. Its name
- * opens the edit modal; below it, the ticker, the quantity and the value in the home currency.
+ * opens the edit modal; below it, the ticker, the quantity and the value in the home currency,
+ * then its tags or splits, which open the tag modal.
  */
 function HoldingRow({
   holding,
   month,
   homeCurrency,
+  splits,
   onEdit,
+  onTag,
 }: {
   holding: PortfolioHolding;
   month: string;
   homeCurrency: string;
+  splits: Splits;
   onEdit: () => void;
+  onTag: () => void;
 }) {
   const saved = holding.value === null ? "" : holding.value.toFixed(2);
   const [draft, setDraft] = useState(saved);
@@ -121,6 +133,7 @@ function HoldingRow({
         </button>
       </div>
       {error && <p className="pl-1 text-xs text-red-500">{error}</p>}
+      <TagChips name={holding.name} splits={splits} onEdit={onTag} />
     </li>
   );
 }
@@ -129,12 +142,20 @@ interface PortfolioAccountsProps {
   accounts: PortfolioAccount[];
   month: string;
   homeCurrency: string;
+  /** Each holding's splits, by holding id. */
+  holdingSplits: Record<string, Splits>;
 }
 
 // The edit modal's steps: the form, then a confirmation to remove or delete.
 type EditStep = "form" | "remove" | "delete";
 
-export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAccountsProps) {
+export function PortfolioAccounts({
+  accounts,
+  month,
+  homeCurrency,
+  holdingSplits,
+}: PortfolioAccountsProps) {
+  const openTags = useTagModal();
   const [addingTo, setAddingTo] = useState<PortfolioAccount | null>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("");
@@ -282,8 +303,8 @@ export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAc
   if (accounts.length === 0) {
     return (
       <p className="text-sm text-(--text-muted)">
-        No accounts with holdings yet. On Savings, add a source or edit one and pick "Account with
-        holdings" as its kind.
+        No accounts with holdings yet. On the Assets tab, add a source or edit one and pick "Account
+        with holdings" as its kind.
       </p>
     );
   }
@@ -299,8 +320,9 @@ export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAc
           return (
             <li
               key={account.id}
+              id={accountAnchor(account.id)}
               style={{ borderLeft: `4px solid ${color}` }}
-              className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3"
+              className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3 scroll-mt-4"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm font-medium text-(--text)">{account.name}</span>
@@ -327,16 +349,27 @@ export function PortfolioAccounts({ accounts, month, homeCurrency }: PortfolioAc
                 <p className="text-xs text-(--text-muted)">No holdings yet.</p>
               ) : (
                 <ul className="flex flex-col gap-1">
-                  {account.holdings.map((holding) => (
-                    <HoldingRow
-                      // Reset the input when the month or the saved value changes.
-                      key={`${holding.id}:${month}:${holding.value}`}
-                      holding={holding}
-                      month={month}
-                      homeCurrency={homeCurrency}
-                      onEdit={() => openEdit(holding)}
-                    />
-                  ))}
+                  {account.holdings.map((holding) => {
+                    const splits = holdingSplits[holding.id] ?? NO_SPLITS;
+                    return (
+                      <HoldingRow
+                        // Reset the input when the month or the saved value changes.
+                        key={`${holding.id}:${month}:${holding.value}`}
+                        holding={holding}
+                        month={month}
+                        homeCurrency={homeCurrency}
+                        splits={splits}
+                        onEdit={() => openEdit(holding)}
+                        onTag={() =>
+                          openTags({
+                            owner: { holdingId: holding.id },
+                            name: holding.name,
+                            splits,
+                          })
+                        }
+                      />
+                    );
+                  })}
                 </ul>
               )}
               <button
