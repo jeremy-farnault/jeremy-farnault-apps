@@ -11,7 +11,6 @@ import { IncomeSourcesList } from "@/components/income-sources-list";
 import { InsightsView } from "@/components/insights-view";
 import { MonthNav } from "@/components/month-nav";
 import { OverviewChart } from "@/components/overview-chart";
-import { type OverviewSub, OverviewSubToggle } from "@/components/overview-sub-toggle";
 import { PortfolioAccounts } from "@/components/portfolio-accounts";
 import { PortfolioAllocation } from "@/components/portfolio-allocation";
 import { type PortfolioAsset, PortfolioAssets } from "@/components/portfolio-assets";
@@ -32,6 +31,7 @@ import {
 } from "@/lib/constants";
 import { INSIGHTS_RANGES, type InsightsRange, buildInsights } from "@/lib/insights";
 import { monthConverter } from "@/lib/month-rates";
+import { AREAS, AREA_SUBS, resolveNav } from "@/lib/nav";
 import { type PortfolioSnapshot, buildPortfolio } from "@/lib/portfolio";
 import { type Splits, splitsOf } from "@/lib/portfolio-lists";
 import {
@@ -64,6 +64,7 @@ import { auth } from "@jf/auth";
 import { getMonthExchangeRates } from "@jf/db";
 import { ViewToggle } from "@jf/ui";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 function convertSpendingRows(
   data: SpendingRow[],
@@ -225,16 +226,6 @@ function isValidMonth(s?: string): s is string {
   return !!s && /^\d{4}-\d{2}$/.test(s);
 }
 
-const FINANCER_VIEWS = [
-  "spending",
-  "assets",
-  "income",
-  "overview",
-  "insights",
-  "portfolio",
-] as const;
-type FinancerView = (typeof FINANCER_VIEWS)[number];
-
 export default async function FinancerPage({
   searchParams,
 }: {
@@ -246,21 +237,34 @@ export default async function FinancerPage({
     sub: subParam,
     range: rangeParam,
   } = await searchParams;
-  const view: FinancerView = FINANCER_VIEWS.includes(viewParam as FinancerView)
-    ? (viewParam as FinancerView)
-    : "spending";
+  const nav = resolveNav(viewParam, subParam);
+  // A link from before the three areas: rewrite it to its new place, keeping month and range.
+  if (nav.moved) {
+    const params = new URLSearchParams({ view: nav.area, sub: nav.sub });
+    if (monthParam) params.set("month", monthParam);
+    if (rangeParam) params.set("range", rangeParam);
+    redirect(`/?${params.toString()}`);
+  }
+  // What the page shows: one view per area and sub-view.
+  const show = {
+    spending: nav.area === "month" && nav.sub === "spending",
+    income: nav.area === "month" && nav.sub === "income",
+    assets: nav.area === "month" && nav.sub === "assets",
+    overview: nav.area === "trends" && nav.sub !== "insights",
+    insights: nav.area === "trends" && nav.sub === "insights",
+    portfolio: nav.area === "portfolio" && nav.sub === "allocation",
+    performance: nav.area === "portfolio" && nav.sub === "performance",
+  };
   const range: InsightsRange = INSIGHTS_RANGES.includes(rangeParam as InsightsRange)
     ? (rangeParam as InsightsRange)
     : "12m";
-  const sub: OverviewSub =
-    subParam === "spending" || subParam === "assets" || subParam === "income" ? subParam : "global";
   const month = isValidMonth(monthParam) ? monthParam : getCurrentMonth();
 
   const session = await auth.api.getSession({ headers: await headers() });
   const userId = session?.user.id ?? "";
 
   const [spendingData, spendingHomeCurrency, spendingRates, spendingEntries, spendingCategories] =
-    view === "spending"
+    show.spending
       ? await Promise.all([
           getSpendingForMonth(userId, month),
           getHomeCurrency(userId),
@@ -270,30 +274,28 @@ export default async function FinancerPage({
         ])
       : [[], "USD", {}, [], []];
 
-  const [assetsData, assetSources, assetsHomeCurrency, assetsRates, assetEntries] =
-    view === "assets"
-      ? await Promise.all([
-          getAssetsForMonth(userId, month),
-          getAssetSources(userId),
-          getHomeCurrency(userId),
-          getRatesForMonth(month),
-          getAssetEntriesForMonth(userId, month),
-        ])
-      : [[], [], "USD", {}, []];
+  const [assetsData, assetSources, assetsHomeCurrency, assetsRates, assetEntries] = show.assets
+    ? await Promise.all([
+        getAssetsForMonth(userId, month),
+        getAssetSources(userId),
+        getHomeCurrency(userId),
+        getRatesForMonth(month),
+        getAssetEntriesForMonth(userId, month),
+      ])
+    : [[], [], "USD", {}, []];
 
-  const [incomeData, incomeSources, incomeHomeCurrency, incomeRates, incomeEntries] =
-    view === "income"
-      ? await Promise.all([
-          getIncomeForMonth(userId, month),
-          getIncomeSources(userId),
-          getHomeCurrency(userId),
-          getRatesForMonth(month),
-          getIncomeEntriesForMonth(userId, month),
-        ])
-      : [[], [], "USD", {}, []];
+  const [incomeData, incomeSources, incomeHomeCurrency, incomeRates, incomeEntries] = show.income
+    ? await Promise.all([
+        getIncomeForMonth(userId, month),
+        getIncomeSources(userId),
+        getHomeCurrency(userId),
+        getRatesForMonth(month),
+        getIncomeEntriesForMonth(userId, month),
+      ])
+    : [[], [], "USD", {}, []];
 
   const [monthlyTotals, overviewAssetSources, overviewIncomeSources, overviewSpendingCategories] =
-    view === "overview"
+    show.overview
       ? await Promise.all([
           getMonthlyTotals(userId, getLast12Months()),
           getAssetSources(userId),
@@ -302,27 +304,24 @@ export default async function FinancerPage({
         ])
       : [[], [], [], []];
 
-  const [insightsInput, insightsCategories, insightsIncomeSources] =
-    view === "insights"
-      ? await Promise.all([
-          getInsightsInput(userId, range, getCurrentMonth()),
-          getSpendingCategories(userId),
-          getIncomeSources(userId),
-        ])
-      : [null, [], []];
+  const [insightsInput, insightsCategories, insightsIncomeSources] = show.insights
+    ? await Promise.all([
+        getInsightsInput(userId, range, getCurrentMonth()),
+        getSpendingCategories(userId),
+        getIncomeSources(userId),
+      ])
+    : [null, [], []];
   const insights = insightsInput ? buildInsights(insightsInput) : null;
 
-  const [portfolioRates, portfolioHomeCurrency] =
-    view === "portfolio"
-      ? await Promise.all([getRatesForMonth(month), getHomeCurrency(userId)])
-      : [{}, "USD"];
-  const [portfolioAccounts, portfolioSnapshot] =
-    view === "portfolio"
-      ? await Promise.all([
-          getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency),
-          getPortfolioSnapshot(userId, month, portfolioRates, portfolioHomeCurrency),
-        ])
-      : [[], null];
+  const [portfolioRates, portfolioHomeCurrency] = show.portfolio
+    ? await Promise.all([getRatesForMonth(month), getHomeCurrency(userId)])
+    : [{}, "USD"];
+  const [portfolioAccounts, portfolioSnapshot] = show.portfolio
+    ? await Promise.all([
+        getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency),
+        getPortfolioSnapshot(userId, month, portfolioRates, portfolioHomeCurrency),
+      ])
+    : [[], null];
   const portfolio = portfolioSnapshot ? buildPortfolio(portfolioSnapshot) : null;
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
@@ -369,24 +368,27 @@ export default async function FinancerPage({
   return (
     <main className="w-full px-4 pt-6 pb-24 flex flex-col gap-10 sm:gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <ViewToggle views={FINANCER_VIEWS} view={view} />
-        {view !== "overview" && view !== "insights" && (
+        {/* The areas, then the area's sub-views (under them on a phone, beside them on desktop). */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <ViewToggle views={AREAS} view={nav.area} />
+          <ViewToggle
+            views={AREA_SUBS[nav.area] as readonly string[]}
+            view={nav.sub as string}
+            param="sub"
+          />
+        </div>
+        {nav.area !== "trends" && (
           <div className="flex justify-center sm:justify-end">
             <MonthNav month={month} />
           </div>
         )}
-        {view === "overview" && (
-          <div className="flex justify-center sm:justify-end">
-            <OverviewSubToggle sub={sub} />
-          </div>
-        )}
-        {view === "insights" && (
+        {show.insights && (
           <div className="flex justify-center sm:justify-end">
             <RangePicker range={range} />
           </div>
         )}
       </div>
-      {view === "spending" && (
+      {show.spending && (
         <>
           <SpendingChart
             data={convertSpendingRows(spendingData, spendingRates, spendingHomeCurrency)}
@@ -412,7 +414,7 @@ export default async function FinancerPage({
           />
         </>
       )}
-      {view === "assets" && (
+      {show.assets && (
         <>
           <AssetsChart
             data={convertAssetRows(
@@ -432,7 +434,7 @@ export default async function FinancerPage({
           <AssetsCta viewedMonth={month} homeCurrency={assetsHomeCurrency} sources={assetSources} />
         </>
       )}
-      {view === "income" && (
+      {show.income && (
         <>
           <IncomeChart
             data={convertIncomeRows(incomeData, incomeRates, incomeHomeCurrency)}
@@ -452,24 +454,24 @@ export default async function FinancerPage({
           />
         </>
       )}
-      {view === "overview" && sub === "global" && (
+      {nav.area === "trends" && nav.sub === "all" && (
         <OverviewChart
           data={monthlyTotals}
           assetSources={overviewAssetSources}
           incomeSources={overviewIncomeSources}
         />
       )}
-      {view === "overview" && sub === "spending" && (
+      {nav.area === "trends" && nav.sub === "spending" && (
         <DetailChart
           title="Spending by category"
           months={overviewMonths}
           series={spendingDetailSeries}
         />
       )}
-      {view === "overview" && sub === "assets" && (
+      {nav.area === "trends" && nav.sub === "assets" && (
         <DetailChart title="Assets by source" months={overviewMonths} series={assetDetailSeries} />
       )}
-      {view === "insights" && insights && insightsInput && (
+      {show.insights && insights && insightsInput && (
         <InsightsView
           insights={insights}
           homeCurrency={insightsInput.homeCurrency}
@@ -484,7 +486,7 @@ export default async function FinancerPage({
           )}
         />
       )}
-      {view === "portfolio" && portfolio && portfolioSnapshot && (
+      {show.portfolio && portfolio && portfolioSnapshot && (
         <TagModalProvider>
           <PortfolioChecklist
             items={portfolio.checklist}
@@ -509,7 +511,13 @@ export default async function FinancerPage({
           />
         </TagModalProvider>
       )}
-      {view === "overview" && sub === "income" && (
+      {show.performance && (
+        <p className="text-sm text-(--text-secondary)">
+          Performance is coming soon: returns per account, contributions vs growth, and how your mix
+          moves over time.
+        </p>
+      )}
+      {nav.area === "trends" && nav.sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />
       )}
     </main>

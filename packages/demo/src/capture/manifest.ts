@@ -85,18 +85,23 @@ export const MANIFESTS: Record<string, Shot[]> = {
     { name: "mobile", viewport: "mobile", path: "/", settleMs: 1000 },
   ],
   financer: [
-    { name: "spending", viewport: "desktop", path: "/?view=spending", settleMs: 1500 },
-    { name: "assets", viewport: "desktop", path: "/?view=assets", settleMs: 1500 },
-    { name: "overview", viewport: "desktop", path: "/?view=overview", settleMs: 1500 },
+    { name: "spending", viewport: "desktop", path: "/?view=month&sub=spending", settleMs: 1500 },
+    { name: "assets", viewport: "desktop", path: "/?view=month&sub=assets", settleMs: 1500 },
+    { name: "overview", viewport: "desktop", path: "/?view=trends&sub=all", settleMs: 1500 },
     {
       name: "category",
       viewport: "desktop",
-      path: "/?view=overview&sub=spending",
+      path: "/?view=trends&sub=spending",
       settleMs: 1500,
     },
     // Insights over all time: the three years of demo history.
-    { name: "insights", viewport: "desktop", path: "/?view=insights&range=all", settleMs: 1500 },
-    { name: "mobile", viewport: "mobile", path: "/?view=spending", settleMs: 1500 },
+    {
+      name: "insights",
+      viewport: "desktop",
+      path: "/?view=trends&sub=insights&range=all",
+      settleMs: 1500,
+    },
+    { name: "mobile", viewport: "mobile", path: "/?view=month&sub=spending", settleMs: 1500 },
   ],
   gainer: [
     { name: "log", viewport: "desktop", path: "/" },
