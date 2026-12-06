@@ -313,7 +313,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                 </button>
                 {source.kind === "holdings" ? (
                   <Link
-                    href={`/?view=portfolio&month=${month}`}
+                    href={`/?view=portfolio&sub=allocation&month=${month}`}
                     className="ml-auto flex h-7 items-center gap-1 px-3 rounded-[8px] text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
                   >
                     Holdings
