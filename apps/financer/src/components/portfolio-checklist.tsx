@@ -5,6 +5,7 @@ import { NO_SPLITS, type Splits, splitSum } from "@/lib/portfolio-lists";
 import { CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { accountAnchor } from "./portfolio-accounts";
+import { assetAnchor } from "./portfolio-assets";
 import { useTagModal } from "./portfolio-tags";
 
 function formatMonth(month: string): string {
@@ -24,6 +25,8 @@ function itemText(item: ChecklistItem, month: string, splits: Splits): string {
       return `No holding values for ${formatMonth(month)}`;
     case "sourceWithoutValue":
       return `No value for ${formatMonth(month)}`;
+    case "flowMissing":
+      return `No net flow for ${formatMonth(month)}`;
     case "untagged":
       return `No ${dimension}`;
     case "splitNotComplete": {
@@ -96,27 +99,38 @@ export function PortfolioChecklist({
           if (item.kind === "sourceWithoutValue") {
             return (
               <li key={key}>
-                <Link href={{ query: { view: "assets", month } }} className={rowClass}>
+                <Link
+                  href={{ query: { view: "month", sub: "assets", month } }}
+                  className={rowClass}
+                >
                   {content(item, splits)}
                 </Link>
               </li>
             );
           }
+          // A missing value or flow is fixed on the source's card: an account's, or an asset's.
+          // The first anchor on the page wins, looked up on click (never while rendering).
+          const scrollTo =
+            (...anchors: string[]) =>
+            () =>
+              anchors
+                .map((anchor) => document.getElementById(anchor))
+                .find((el) => el !== null)
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
           const onClick =
             item.kind === "accountWithoutValues"
-              ? () =>
-                  document
-                    .getElementById(accountAnchor(item.about.id))
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              : () =>
-                  openTags({
-                    owner:
-                      item.about.type === "holding"
-                        ? { holdingId: item.about.id }
-                        : { sourceId: item.about.id },
-                    name: item.about.name,
-                    splits,
-                  });
+              ? scrollTo(accountAnchor(item.about.id))
+              : item.kind === "flowMissing"
+                ? scrollTo(accountAnchor(item.about.id), assetAnchor(item.about.id))
+                : () =>
+                    openTags({
+                      owner:
+                        item.about.type === "holding"
+                          ? { holdingId: item.about.id }
+                          : { sourceId: item.about.id },
+                      name: item.about.name,
+                      splits,
+                    });
           return (
             <li key={key}>
               <button type="button" onClick={onClick} className={rowClass}>

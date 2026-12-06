@@ -204,6 +204,7 @@ function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
       value: s.value,
       homeValue: s.value === null ? null : toHome(s.value, s.currency, snapshot.month),
       investable: s.investable,
+      flow: s.flow,
       splits: splitsOf(s.splits),
     }));
 }
@@ -507,6 +508,7 @@ export default async function FinancerPage({
           />
           <PortfolioAssets
             assets={portfolioAssets(portfolioSnapshot)}
+            month={month}
             homeCurrency={portfolioHomeCurrency}
           />
         </TagModalProvider>

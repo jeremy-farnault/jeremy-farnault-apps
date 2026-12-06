@@ -6,6 +6,7 @@ import {
   financerAssetEntries,
   financerAssetSources,
   financerEntries,
+  financerFlows,
   financerHoldingValues,
   financerHoldings,
   financerIncomeEntries,
@@ -543,6 +544,57 @@ export async function setHoldingValue(
       });
     await writeAccountValues(tx, userId, holding.account, [month], monthRates);
   });
+  revalidatePath("/", "layout");
+}
+
+/**
+ * One of the user's sources that takes a net flow: owned (not a debt) and investable. Throws
+ * otherwise, so a flow can't land where no return is computed.
+ */
+async function getFlowSource(userId: string, sourceId: string): Promise<void> {
+  const [source] = await db
+    .select({ kind: financerAssetSources.kind, investable: financerAssetSources.investable })
+    .from(financerAssetSources)
+    .where(and(eq(financerAssetSources.id, sourceId), eq(financerAssetSources.userId, userId)));
+  if (!source) throw new Error("Source not found");
+  if (toAssetKind(source.kind) === "debt") throw new Error("A debt has no net flow");
+  if (!source.investable) throw new Error("Only an investable source has a net flow");
+}
+
+/**
+ * Records a source's net flow for a month, in its currency: positive for money in, negative
+ * for money out, 0 for a month where nothing moved. Replaces the month's flow if there is one.
+ */
+export async function setFlow(sourceId: string, month: string, amount: string): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+  const value = amount.trim();
+  if (!value || !Number.isFinite(Number(value))) throw new Error("Flow must be a valid number");
+  const userId = await getAuthUserId();
+  await getFlowSource(userId, sourceId);
+  const stored = Number(value).toFixed(2);
+  await db
+    .insert(financerFlows)
+    .values({ userId, sourceId, month, amount: stored })
+    .onConflictDoUpdate({
+      target: [financerFlows.sourceId, financerFlows.month],
+      set: { amount: stored, updatedAt: new Date() },
+    });
+  revalidatePath("/", "layout");
+}
+
+/** Clears a source's net flow for a month: it's missing again, not 0. */
+export async function clearFlow(sourceId: string, month: string): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+  const userId = await getAuthUserId();
+  await db
+    .delete(financerFlows)
+    .where(
+      and(
+        eq(financerFlows.userId, userId),
+        eq(financerFlows.sourceId, sourceId),
+        eq(financerFlows.month, month)
+      )
+    );
   revalidatePath("/", "layout");
 }
 

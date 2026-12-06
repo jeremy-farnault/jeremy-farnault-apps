@@ -27,6 +27,8 @@ export type SnapshotSource = {
   investable: boolean;
   /** Its stored value for the month in its currency (signed: a debt's is negative); null when none. */
   value: number | null;
+  /** Its net flow for the month in its currency; null when none is recorded (0 is a recorded zero). */
+  flow: number | null;
   splits: SplitRow[];
 };
 
@@ -140,12 +142,14 @@ export type TargetComparison = {
 
 /**
  * What the checklist can flag, in the order it lists them: an account with holdings without
- * values this month, an asset or debt without a value this month, a holding or asset missing a
- * dimension, a split not at 100%, a region left global (unsplit).
+ * values this month, an asset or debt without a value this month, an investable source with a
+ * value but no net flow, a holding or asset missing a dimension, a split not at 100%, a region
+ * left global (unsplit).
  */
 export const CHECKLIST_KINDS = [
   "accountWithoutValues",
   "sourceWithoutValue",
+  "flowMissing",
   "untagged",
   "splitNotComplete",
   "regionUnsplit",
@@ -278,6 +282,10 @@ function checklist(snapshot: PortfolioSnapshot): ChecklistItem[] {
     }
     if (s.kind !== "holdings" && s.value === null) {
       items.push({ kind: "sourceWithoutValue", about });
+    }
+    // Without its flow, the month has no return: a forgotten deposit must never read as growth.
+    if (s.kind !== "debt" && s.investable && s.value !== null && s.flow === null) {
+      items.push({ kind: "flowMissing", about });
     }
   }
 
