@@ -3,6 +3,7 @@ import {
   financerAssetEntries,
   financerAssetSources,
   financerEntries,
+  financerFlows,
   financerHoldingValues,
   financerHoldings,
   financerIncomeEntries,
@@ -94,6 +95,10 @@ export type PortfolioAccount = {
   name: string;
   currency: string;
   color: string | null;
+  /** Counts in the investable picture, so it takes a monthly net flow. */
+  investable: boolean;
+  /** Its net flow for the month in its currency; null when none is recorded. */
+  flow: number | null;
   holdings: PortfolioHolding[];
   /** The month's value in the account's currency, from its holdings; null without values. */
   value: number | null;
@@ -301,13 +306,14 @@ export async function getPortfolioAccounts(
   rates: Record<string, number>,
   homeCurrency: string
 ): Promise<PortfolioAccount[]> {
-  const [accounts, holdings, values, earlierMonths] = await Promise.all([
+  const [accounts, holdings, values, earlierMonths, flows] = await Promise.all([
     db
       .select({
         id: financerAssetSources.id,
         name: financerAssetSources.name,
         currency: financerAssetSources.currency,
         color: financerAssetSources.color,
+        investable: financerAssetSources.investable,
         createdAt: financerAssetSources.createdAt,
       })
       .from(financerAssetSources)
@@ -339,6 +345,7 @@ export async function getPortfolioAccounts(
       .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
       .where(and(eq(financerHoldingValues.userId, userId), lt(financerHoldingValues.month, month)))
       .groupBy(financerHoldings.accountId),
+    getFlowsForMonth(userId, month),
   ]);
 
   const valueByHolding = new Map(values.map((v) => [v.holdingId, v]));
@@ -371,11 +378,21 @@ export async function getPortfolioAccounts(
     );
     return {
       ...account,
+      flow: flows.get(account.id) ?? null,
       holdings: accountHoldings,
       value: accountValue(valued, account.currency, rates),
       startFrom: valued.length === 0 ? (latestEarlierMonth.get(account.id) ?? null) : null,
     };
   });
+}
+
+/** Each source's recorded net flow for the month, by source id. */
+async function getFlowsForMonth(userId: string, month: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ sourceId: financerFlows.sourceId, amount: financerFlows.amount })
+    .from(financerFlows)
+    .where(and(eq(financerFlows.userId, userId), eq(financerFlows.month, month)));
+  return new Map(rows.map((r) => [r.sourceId, Number(r.amount)]));
 }
 
 /**
@@ -389,8 +406,8 @@ export async function getPortfolioSnapshot(
   rates: Rates,
   homeCurrency: string
 ): Promise<PortfolioSnapshot> {
-  const [sources, entries, holdings, values, splits, homeBiasThreshold, target] = await Promise.all(
-    [
+  const [sources, entries, holdings, values, splits, homeBiasThreshold, target, flows] =
+    await Promise.all([
       db
         .select({
           id: financerAssetSources.id,
@@ -438,8 +455,8 @@ export async function getPortfolioSnapshot(
         .where(eq(financerSplits.userId, userId)),
       getHomeBiasThreshold(userId),
       getTarget(userId),
-    ]
-  );
+      getFlowsForMonth(userId, month),
+    ]);
 
   const sourceValues = new Map<string, number>();
   for (const entry of entries) {
@@ -471,6 +488,7 @@ export async function getPortfolioSnapshot(
       ...s,
       kind: toAssetKind(s.kind),
       value: sourceValues.get(s.id) ?? null,
+      flow: flows.get(s.id) ?? null,
       splits: splitsOf("sourceId", s.id),
     })),
     holdings: holdings.sort(byCreation).map(({ createdAt: _, ...h }) => {

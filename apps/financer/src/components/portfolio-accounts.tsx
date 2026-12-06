@@ -15,6 +15,7 @@ import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { FlowField } from "./portfolio-flow";
 import { TagChips, useTagModal } from "./portfolio-tags";
 
 /** The id of an account's card, so the checklist can scroll to it. */
@@ -332,6 +333,17 @@ export function PortfolioAccounts({
                     : `${account.currency} ${formatAmount(account.value)}`}
                 </span>
               </div>
+              {account.investable && (
+                <FlowField
+                  // Reset the input when the month or the recorded flow changes.
+                  key={`${account.id}:${month}:${account.flow}`}
+                  sourceId={account.id}
+                  name={account.name}
+                  currency={account.currency}
+                  month={month}
+                  flow={account.flow}
+                />
+              )}
               {account.startFrom && (
                 <button
                   type="button"

@@ -25,6 +25,8 @@ function source(partial: Partial<SnapshotSource> & Pick<SnapshotSource, "id">): 
     currency: "SEK",
     investable: true,
     value: null,
+    // A recorded zero, so tests about something else don't flag a missing flow.
+    flow: 0,
     splits: [],
     ...partial,
   };
@@ -432,6 +434,48 @@ describe("buildPortfolio, the this-month checklist", () => {
         })
       )
     ).toEqual(["sourceWithoutValue source pension", "sourceWithoutValue source loan"]);
+  });
+
+  it("flags an investable source with a value but no net flow", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({ id: "kiwisaver", value: 9000, flow: null, splits: tag("equity", "oceania") }),
+            source({ id: "nordnet", kind: "holdings", value: 5000, flow: null }),
+          ],
+          holdings: [
+            holding({
+              id: "fund",
+              accountId: "nordnet",
+              value: 5000,
+              splits: tag("equity", "nordics"),
+            }),
+          ],
+        })
+      )
+    ).toEqual(["flowMissing source kiwisaver", "flowMissing source nordnet"]);
+  });
+
+  it("asks no flow of a debt, a non-investable source, a source without a value, or a recorded 0", () => {
+    expect(
+      items(
+        snapshot({
+          sources: [
+            source({ id: "loan", kind: "debt", value: -2000, flow: null }),
+            source({
+              id: "house",
+              value: 500000,
+              investable: false,
+              flow: null,
+              splits: tag("realEstate", "oceania"),
+            }),
+            source({ id: "gold", flow: null, splits: tag("commodities", "europeExNordics") }),
+            source({ id: "cash", value: 100, flow: 0, splits: tag("cash", "nordics") }),
+          ],
+        })
+      )
+    ).toEqual(["sourceWithoutValue source gold"]);
   });
 
   it("flags a holding or an asset missing an asset class or a region", () => {

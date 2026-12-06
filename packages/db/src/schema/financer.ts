@@ -75,6 +75,28 @@ export const financerAssetEntries = pgTable("financer_asset_entries", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// The net money that crossed an investable source's edge in one month, in the source's
+// currency: deposits and contributions positive, withdrawals and paid-out dividends negative.
+// A row with 0 is a recorded zero; no row means the flow is missing, so that month has no return.
+// Only owned, investable sources get one (Financer's actions enforce it).
+export const financerFlows = pgTable(
+  "financer_flows",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceId: uuid("source_id")
+      .notNull()
+      .references(() => financerAssetSources.id, { onDelete: "cascade" }),
+    month: text("month").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [unique().on(table.sourceId, table.month)]
+);
+
 // What an account with holdings holds: a fund, a share, or cash in one currency.
 export const financerHoldings = pgTable(
   "financer_holdings",
