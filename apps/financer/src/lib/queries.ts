@@ -22,6 +22,7 @@ import { FI_DEFAULTS, HOME_BIAS_DEFAULT } from "./constants";
 import { accountValue } from "./holdings";
 import type { InsightsInput, InsightsRange } from "./insights";
 import { type Rates, monthConverter } from "./month-rates";
+import type { PerformanceInput } from "./performance";
 import type { PortfolioSnapshot, SplitRow, Target } from "./portfolio";
 import {
   SPLIT_DIMENSIONS,
@@ -769,6 +770,66 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
  * Everything the Insights tab reads: the whole history, each row in its own currency, with
  * the month rates for every month in it and the home currency. `buildInsights` does the rest.
  */
+/**
+ * What the performance module computes from: every asset source, every asset entry and net
+ * flow, the month rates for every month they touch plus the current and viewed months.
+ */
+export async function getPerformanceInput(
+  userId: string,
+  range: InsightsRange,
+  currentMonth: string,
+  month: string
+): Promise<PerformanceInput> {
+  const [sources, values, flows, homeCurrency] = await Promise.all([
+    db
+      .select({
+        id: financerAssetSources.id,
+        name: financerAssetSources.name,
+        kind: financerAssetSources.kind,
+        investable: financerAssetSources.investable,
+        currency: financerAssetSources.currency,
+        color: financerAssetSources.color,
+        createdAt: financerAssetSources.createdAt,
+      })
+      .from(financerAssetSources)
+      .where(eq(financerAssetSources.userId, userId)),
+    db
+      .select({
+        sourceId: financerAssetEntries.sourceId,
+        month: financerAssetEntries.month,
+        value: financerAssetEntries.value,
+      })
+      .from(financerAssetEntries)
+      .where(eq(financerAssetEntries.userId, userId)),
+    db
+      .select({
+        sourceId: financerFlows.sourceId,
+        month: financerFlows.month,
+        amount: financerFlows.amount,
+      })
+      .from(financerFlows)
+      .where(eq(financerFlows.userId, userId)),
+    getHomeCurrency(userId),
+  ]);
+  const months = [
+    ...new Set([...values, ...flows].map((row) => row.month).concat(currentMonth, month)),
+  ];
+  const monthRates = await getMonthExchangeRates(months);
+
+  return {
+    sources: sources
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map(({ createdAt: _, ...s }) => ({ ...s, kind: toAssetKind(s.kind) })),
+    values,
+    flows,
+    monthRates,
+    homeCurrency,
+    range,
+    currentMonth,
+    month,
+  };
+}
+
 export async function getInsightsInput(
   userId: string,
   range: InsightsRange,
