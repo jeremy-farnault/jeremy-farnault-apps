@@ -1,0 +1,215 @@
+import type { AssetKind } from "./asset-kinds";
+import { type InsightsRange, type Waiting, addMonths, rangeMonths } from "./insights";
+import { type Rates, monthConverter } from "./month-rates";
+
+/**
+ * Returns and performance: pure, with no database or framework access. Given every source's
+ * monthly values and net flows, the month rates and a range, it computes each investable
+ * source's return and the whole investable portfolio's, by month and chained over the range.
+ */
+
+export interface PerformanceInput {
+  /** Every asset source. Only owned, investable ones count, by today's kind and flag. */
+  sources: {
+    id: string;
+    name: string;
+    kind: AssetKind;
+    investable: boolean;
+    currency: string;
+    color: string | null;
+  }[];
+  /** Asset entries in their source's currency; a source's entries in a month add up. */
+  values: { sourceId: string; month: string; value: string | number }[];
+  /** Recorded net flows in their source's currency. No row is a missing flow, not 0. */
+  flows: { sourceId: string; month: string; amount: string | number }[];
+  /** Month rates, as `getMonthExchangeRates` returns them (the current month at live rates). */
+  monthRates: Record<string, Rates>;
+  homeCurrency: string;
+  range: InsightsRange;
+  /** `YYYY-MM`: the month the ranges end on. Passed in, so the module never reads the clock. */
+  currentMonth: string;
+  /** `YYYY-MM`: the month the Portfolio area is on, whose return is shown on its own. */
+  month: string;
+}
+
+/** A month's return as a fraction (0.05 = +5%), or null when it can't be computed. */
+export interface MonthReturn {
+  month: string;
+  /** In the source's currency; always null for the portfolio, which mixes currencies. */
+  local: number | null;
+  /** In the home currency, each amount at its own month's rate. */
+  home: number | null;
+}
+
+/** Monthly returns chained over the range: (1 + r1) × (1 + r2) × … − 1. */
+export interface PeriodReturn {
+  local: number | null;
+  home: number | null;
+  /** Months with a return. */
+  months: number;
+  /** Months with a value but no return (a missing flow, a missing start value): the period is
+   * incomplete when this is above 0. */
+  missing: number;
+}
+
+export interface SourcePerformance {
+  id: string;
+  name: string;
+  currency: string;
+  color: string | null;
+  /** The viewed month's return. */
+  month: MonthReturn;
+  /** One return per month of the range. */
+  months: MonthReturn[];
+  period: PeriodReturn;
+}
+
+export type Performance =
+  | {
+      status: "ready";
+      /** The range's months, oldest first. */
+      months: string[];
+      sources: SourcePerformance[];
+      portfolio: { month: MonthReturn; months: MonthReturn[]; period: PeriodReturn };
+    }
+  | Waiting;
+
+/** The three amounts a month's return comes from, in one currency. */
+interface Leg {
+  start: number;
+  end: number;
+  flow: number;
+}
+
+/**
+ * Simple Dietz, flows assumed mid-month: (end − start − flow) ÷ (start + flow / 2). None when
+ * the denominator isn't positive (nothing invested, or more taken out than there was).
+ */
+export function dietz({ start, end, flow }: Leg): number | null {
+  const base = start + flow / 2;
+  return base > 0 ? (end - start - flow) / base : null;
+}
+
+function chain(returns: (number | null)[]): number | null {
+  const known = returns.filter((r): r is number => r !== null);
+  return known.length === 0 ? null : known.reduce((acc, r) => acc * (1 + r), 1) - 1;
+}
+
+export function buildPerformance(input: PerformanceInput): Performance {
+  const sources = input.sources.filter((s) => s.kind !== "debt" && s.investable);
+  if (sources.length === 0) {
+    return { status: "waiting", reason: "Mark an asset or an account as investable first." };
+  }
+
+  const convert = monthConverter(input.monthRates, input.homeCurrency);
+  const counted = new Set(sources.map((s) => s.id));
+  const values = new Map<string, number>();
+  for (const row of input.values) {
+    if (!counted.has(row.sourceId)) continue;
+    const key = `${row.sourceId}:${row.month}`;
+    values.set(key, (values.get(key) ?? 0) + Number(row.value));
+  }
+  const flows = new Map<string, number>();
+  for (const row of input.flows) {
+    if (counted.has(row.sourceId)) flows.set(`${row.sourceId}:${row.month}`, Number(row.amount));
+  }
+
+  const earliest = [...values.keys()].map((key) => key.slice(-7)).sort()[0];
+  const months = rangeMonths(input.range, input.currentMonth, earliest);
+
+  /** A source's month: its value, and its legs in its currency and the home currency. */
+  function legs(source: PerformanceInput["sources"][number], month: string) {
+    const end = values.get(`${source.id}:${month}`);
+    if (end === undefined) return { hasValue: false, local: null, home: null };
+    const previous = addMonths(month, -1);
+    const start = values.get(`${source.id}:${previous}`);
+    const flow = flows.get(`${source.id}:${month}`);
+    if (start === undefined || flow === undefined)
+      return { hasValue: true, local: null, home: null };
+    const local: Leg = { start, end, flow };
+    const home: Leg = {
+      start: convert(start, source.currency, previous),
+      end: convert(end, source.currency, month),
+      flow: convert(flow, source.currency, month),
+    };
+    return { hasValue: true, local, home };
+  }
+
+  function sourceMonth(source: PerformanceInput["sources"][number], month: string) {
+    const leg = legs(source, month);
+    return {
+      hasValue: leg.hasValue,
+      home: leg.home,
+      result: {
+        month,
+        local: leg.local ? dietz(leg.local) : null,
+        home: leg.home ? dietz(leg.home) : null,
+      } satisfies MonthReturn,
+    };
+  }
+
+  function period(rows: { hasValue: boolean; result: MonthReturn }[]): PeriodReturn {
+    const results = rows.map((r) => r.result);
+    return {
+      local: chain(results.map((r) => r.local)),
+      home: chain(results.map((r) => r.home)),
+      months: results.filter((r) => r.home !== null).length,
+      missing: rows.filter((r) => r.hasValue && r.result.home === null).length,
+    };
+  }
+
+  /**
+   * The portfolio's month: the same formula on the sums of the counted sources in the home
+   * currency, only when every source with a value that month has a return.
+   */
+  function portfolioMonth(month: string) {
+    const rows = sources.map((s) => sourceMonth(s, month)).filter((r) => r.hasValue);
+    const complete = rows.length > 0 && rows.every((r) => r.result.home !== null && r.home);
+    let home: number | null = null;
+    if (complete) {
+      const total = rows.reduce(
+        (sum, r) => ({
+          start: sum.start + (r.home?.start ?? 0),
+          end: sum.end + (r.home?.end ?? 0),
+          flow: sum.flow + (r.home?.flow ?? 0),
+        }),
+        { start: 0, end: 0, flow: 0 }
+      );
+      home = dietz(total);
+    }
+    return { hasValue: rows.length > 0, result: { month, local: null, home } };
+  }
+
+  const bySource: SourcePerformance[] = sources.map((source) => {
+    const rows = months.map((m) => sourceMonth(source, m));
+    return {
+      id: source.id,
+      name: source.name,
+      currency: source.currency,
+      color: source.color,
+      month: sourceMonth(source, input.month).result,
+      months: rows.map((r) => r.result),
+      period: period(rows),
+    };
+  });
+
+  if (bySource.every((s) => s.period.months === 0 && s.month.home === null)) {
+    return {
+      status: "waiting",
+      reason:
+        "A return needs a source's value for a month and the month before, and that month's net flow.",
+    };
+  }
+
+  const portfolioRows = months.map(portfolioMonth);
+  return {
+    status: "ready",
+    months,
+    sources: bySource,
+    portfolio: {
+      month: portfolioMonth(input.month).result,
+      months: portfolioRows.map((r) => r.result),
+      period: period(portfolioRows),
+    },
+  };
+}

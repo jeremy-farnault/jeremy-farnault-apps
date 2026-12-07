@@ -11,6 +11,7 @@ import { IncomeSourcesList } from "@/components/income-sources-list";
 import { InsightsView } from "@/components/insights-view";
 import { MonthNav } from "@/components/month-nav";
 import { OverviewChart } from "@/components/overview-chart";
+import { PerformanceView } from "@/components/performance-view";
 import { PortfolioAccounts } from "@/components/portfolio-accounts";
 import { PortfolioAllocation } from "@/components/portfolio-allocation";
 import { type PortfolioAsset, PortfolioAssets } from "@/components/portfolio-assets";
@@ -32,6 +33,7 @@ import {
 import { INSIGHTS_RANGES, type InsightsRange, buildInsights } from "@/lib/insights";
 import { monthConverter } from "@/lib/month-rates";
 import { AREAS, AREA_SUBS, resolveNav } from "@/lib/nav";
+import { buildPerformance } from "@/lib/performance";
 import { type PortfolioSnapshot, buildPortfolio } from "@/lib/portfolio";
 import { type Splits, splitsOf } from "@/lib/portfolio-lists";
 import {
@@ -54,6 +56,7 @@ import {
   getIncomeSources,
   getInsightsInput,
   getMonthlyTotals,
+  getPerformanceInput,
   getPortfolioAccounts,
   getPortfolioSnapshot,
   getSpendingCategories,
@@ -325,6 +328,11 @@ export default async function FinancerPage({
     : [[], null];
   const portfolio = portfolioSnapshot ? buildPortfolio(portfolioSnapshot) : null;
 
+  const performanceInput = show.performance
+    ? await getPerformanceInput(userId, range, getCurrentMonth(), month)
+    : null;
+  const performance = performanceInput ? buildPerformance(performanceInput) : null;
+
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
   const categoryColors = colorsForCategories(typedSpendingCategories);
 
@@ -383,7 +391,7 @@ export default async function FinancerPage({
             <MonthNav month={month} />
           </div>
         )}
-        {show.insights && (
+        {(show.insights || show.performance) && (
           <div className="flex justify-center sm:justify-end">
             <RangePicker range={range} />
           </div>
@@ -513,11 +521,13 @@ export default async function FinancerPage({
           />
         </TagModalProvider>
       )}
-      {show.performance && (
-        <p className="text-sm text-(--text-secondary)">
-          Performance is coming soon: returns per account, contributions vs growth, and how your mix
-          moves over time.
-        </p>
+      {show.performance && performance && performanceInput && (
+        <PerformanceView
+          performance={performance}
+          month={month}
+          range={range}
+          homeCurrency={performanceInput.homeCurrency}
+        />
       )}
       {nav.area === "trends" && nav.sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />

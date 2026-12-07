@@ -1,0 +1,335 @@
+import { describe, expect, it } from "vitest";
+import { type PerformanceInput, buildPerformance, dietz } from "./performance";
+
+// USD-based rates, as the month rates are stored. SEK weakens from 10 to 11 per USD in March.
+const monthRates = {
+  "2026-01": { USD: 1, SEK: 10, NZD: 2 },
+  "2026-02": { USD: 1, SEK: 10, NZD: 2 },
+  "2026-03": { USD: 1, SEK: 11, NZD: 2 },
+};
+
+type Source = PerformanceInput["sources"][number];
+
+function source(partial: Partial<Source> & Pick<Source, "id">): Source {
+  return {
+    name: partial.id,
+    kind: "asset",
+    investable: true,
+    currency: "SEK",
+    color: null,
+    ...partial,
+  };
+}
+
+/** Values and flows as `{ month: amount }` per source id. */
+function input(
+  sources: Source[],
+  values: Record<string, Record<string, number>>,
+  flows: Record<string, Record<string, number>>,
+  partial: Partial<PerformanceInput> = {}
+): PerformanceInput {
+  const rows = <T extends string>(data: Record<string, Record<string, number>>, key: T) =>
+    Object.entries(data).flatMap(([sourceId, months]) =>
+      Object.entries(months).map(([month, amount]) => ({ sourceId, month, [key]: amount }))
+    ) as ({ sourceId: string; month: string } & Record<T, number>)[];
+  return {
+    sources,
+    values: rows(values, "value"),
+    flows: rows(flows, "amount"),
+    monthRates,
+    homeCurrency: "SEK",
+    range: "ytd",
+    currentMonth: "2026-03",
+    month: "2026-03",
+    ...partial,
+  };
+}
+
+function ready(performance: ReturnType<typeof buildPerformance>) {
+  if (performance.status !== "ready") throw new Error(`waiting: ${performance.reason}`);
+  return performance;
+}
+
+const monthOf = (p: ReturnType<typeof ready>, id: string, month: string) =>
+  p.sources.find((s) => s.id === id)?.months.find((m) => m.month === month);
+
+describe("dietz", () => {
+  it("takes the flow out of the gain and counts half of it as invested", () => {
+    // 1000 → 1150 with 100 deposited: 50 of growth on 1000 + 100/2.
+    expect(dietz({ start: 1000, end: 1150, flow: 100 })).toBeCloseTo(50 / 1050);
+  });
+
+  it("has none when nothing was invested", () => {
+    expect(dietz({ start: 0, end: 0, flow: 0 })).toBeNull();
+    expect(dietz({ start: 100, end: 0, flow: -300 })).toBeNull();
+  });
+});
+
+describe("buildPerformance, a source's month", () => {
+  it("doesn't count a deposit as growth", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2026-01": 1000, "2026-02": 1150 } },
+          {
+            nordnet: { "2026-02": 100 },
+          }
+        )
+      )
+    );
+    expect(monthOf(p, "nordnet", "2026-02")?.local).toBeCloseTo(50 / 1050);
+  });
+
+  it("doesn't count a withdrawal as a loss", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2026-01": 1000, "2026-02": 900 } },
+          {
+            nordnet: { "2026-02": -100 },
+          }
+        )
+      )
+    );
+    expect(monthOf(p, "nordnet", "2026-02")?.local).toBeCloseTo(0);
+  });
+
+  it("has no return without a recorded flow, but a return with a recorded 0", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "a" }), source({ id: "b" })],
+          { a: { "2026-01": 1000, "2026-02": 1100 }, b: { "2026-01": 1000, "2026-02": 1100 } },
+          { b: { "2026-02": 0 } }
+        )
+      )
+    );
+    expect(monthOf(p, "a", "2026-02")).toEqual({ month: "2026-02", local: null, home: null });
+    expect(monthOf(p, "b", "2026-02")?.local).toBeCloseTo(0.1);
+  });
+
+  it("gives a new account recorded at 0 the month before a return on its first deposit", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "new" })],
+          { new: { "2026-01": 0, "2026-02": 1050 } },
+          {
+            new: { "2026-02": 1000 },
+          }
+        )
+      )
+    );
+    expect(monthOf(p, "new", "2026-02")?.local).toBeCloseTo(50 / 500);
+  });
+
+  it("has no return in a source's first month, nor after a gap", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          // Nordnet has a return, so the result isn't waiting.
+          [source({ id: "kiwisaver" }), source({ id: "nordnet" })],
+          {
+            kiwisaver: { "2026-01": 1000, "2026-03": 1100 },
+            nordnet: { "2026-02": 1000, "2026-03": 1100 },
+          },
+          { kiwisaver: { "2026-01": 100, "2026-03": 0 }, nordnet: { "2026-03": 0 } }
+        )
+      )
+    );
+    expect(monthOf(p, "kiwisaver", "2026-01")?.home).toBeNull();
+    expect(monthOf(p, "kiwisaver", "2026-03")?.home).toBeNull();
+  });
+
+  it("adds up a source's entries in a month", () => {
+    const p = ready(
+      buildPerformance({
+        ...input([source({ id: "cash" })], {}, { cash: { "2026-02": 0 } }),
+        values: [
+          { sourceId: "cash", month: "2026-01", value: 600 },
+          { sourceId: "cash", month: "2026-01", value: 400 },
+          { sourceId: "cash", month: "2026-02", value: "1100" },
+        ],
+      })
+    );
+    expect(monthOf(p, "cash", "2026-02")?.local).toBeCloseTo(0.1);
+  });
+});
+
+describe("buildPerformance, currencies", () => {
+  it("converts the start at the month before's rate, and the end and flow at the month's", () => {
+    // NZD 1000 → 1000, no flow: flat in NZD. In SEK, 5000 at February's rate → 5500 at March's.
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "sharesies", currency: "NZD" })],
+          { sharesies: { "2026-02": 1000, "2026-03": 1000 } },
+          { sharesies: { "2026-03": 0 } }
+        )
+      )
+    );
+    const march = monthOf(p, "sharesies", "2026-03");
+    expect(march?.local).toBeCloseTo(0);
+    expect(march?.home).toBeCloseTo(0.1);
+  });
+
+  it("converts a flow at its own month's rate", () => {
+    // NZD 1000 + 100 deposited → 1100: flat in NZD. In SEK: 5000 → 6050 with 550 in.
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "sharesies", currency: "NZD" })],
+          { sharesies: { "2026-02": 1000, "2026-03": 1100 } },
+          { sharesies: { "2026-03": 100 } }
+        )
+      )
+    );
+    expect(monthOf(p, "sharesies", "2026-03")?.home).toBeCloseTo(500 / 5275);
+  });
+});
+
+describe("buildPerformance, the range", () => {
+  it("chains the months that have a return and counts the ones missing", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2025-12": 1000, "2026-01": 1100, "2026-02": 1210, "2026-03": 1300 } },
+          { nordnet: { "2026-01": 0, "2026-02": 0 } }
+        )
+      )
+    );
+    const nordnet = p.sources[0];
+    expect(p.months).toEqual(["2026-01", "2026-02", "2026-03"]);
+    expect(nordnet?.period.local).toBeCloseTo(0.21);
+    expect(nordnet?.period.months).toBe(2);
+    // March has a value but no flow.
+    expect(nordnet?.period.missing).toBe(1);
+  });
+
+  it("doesn't count months without a value as missing", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "new" })],
+          { new: { "2026-02": 1000, "2026-03": 1100 } },
+          {
+            new: { "2026-03": 0 },
+          }
+        )
+      )
+    );
+    // January has no value; February is the first month, so it has none either.
+    expect(p.sources[0]?.period).toMatchObject({ months: 1, missing: 1 });
+  });
+
+  it("shows the viewed month's return, even outside the range", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2025-11": 1000, "2025-12": 1100, "2026-01": 1100 } },
+          { nordnet: { "2025-12": 0, "2026-01": 0 } },
+          { month: "2025-12" }
+        )
+      )
+    );
+    expect(p.sources[0]?.month.local).toBeCloseTo(0.1);
+  });
+
+  it("covers every month from the first value for all time", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2025-11": 1000, "2025-12": 1100 } },
+          {
+            nordnet: { "2025-12": 0 },
+          },
+          { range: "all" }
+        )
+      )
+    );
+    expect(p.months[0]).toBe("2025-11");
+    expect(p.months.at(-1)).toBe("2026-03");
+  });
+});
+
+describe("buildPerformance, the portfolio", () => {
+  it("sums the sources in the home currency", () => {
+    // SEK 1000 → 1100 (+100); NZD 500 → 500, flat in NZD but +500 SEK from the rate.
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" }), source({ id: "sharesies", currency: "NZD" })],
+          {
+            nordnet: { "2026-02": 1000, "2026-03": 1100 },
+            sharesies: { "2026-02": 500, "2026-03": 500 },
+          },
+          { nordnet: { "2026-03": 0 }, sharesies: { "2026-03": 0 } }
+        )
+      )
+    );
+    // Start 1000 + 2500 = 3500 SEK; end 1100 + 2750 = 3850.
+    expect(p.portfolio.month.home).toBeCloseTo(350 / 3500);
+    expect(p.portfolio.month.local).toBeNull();
+  });
+
+  it("has no month when one source with a value lacks a return", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" }), source({ id: "kiwisaver" })],
+          {
+            nordnet: { "2026-02": 1000, "2026-03": 1100 },
+            kiwisaver: { "2026-02": 1000, "2026-03": 1100 },
+          },
+          { nordnet: { "2026-03": 0 } }
+        )
+      )
+    );
+    expect(p.portfolio.month.home).toBeNull();
+    // February is the first month (no start), March lacks KiwiSaver's flow.
+    expect(p.portfolio.period).toMatchObject({ home: null, months: 0, missing: 2 });
+  });
+
+  it("leaves out debts and non-investable sources", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [
+            source({ id: "nordnet" }),
+            source({ id: "house", investable: false }),
+            source({ id: "loan", kind: "debt" }),
+          ],
+          {
+            nordnet: { "2026-02": 1000, "2026-03": 1100 },
+            house: { "2026-02": 100000, "2026-03": 200000 },
+            loan: { "2026-02": -5000, "2026-03": -4000 },
+          },
+          { nordnet: { "2026-03": 0 } }
+        )
+      )
+    );
+    expect(p.sources.map((s) => s.id)).toEqual(["nordnet"]);
+    expect(p.portfolio.month.home).toBeCloseTo(0.1);
+  });
+});
+
+describe("buildPerformance, waiting", () => {
+  it("waits without an investable source", () => {
+    expect(
+      buildPerformance(input([source({ id: "house", investable: false })], {}, {})).status
+    ).toBe("waiting");
+  });
+
+  it("waits until some month has a return", () => {
+    expect(
+      buildPerformance(
+        input([source({ id: "nordnet" })], { nordnet: { "2026-02": 1000, "2026-03": 1100 } }, {})
+      ).status
+    ).toBe("waiting");
+  });
+});
