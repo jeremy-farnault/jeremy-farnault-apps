@@ -1,7 +1,14 @@
 "use client";
 
-import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
-import type { Contributions, CurrencyVsMarket, Drawdown, RiskVsReturn } from "@/lib/performance";
+import { ASSET_CLASS_COLORS, ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
+import type {
+  AllocationOverTime,
+  Contributions,
+  CurrencyVsMarket,
+  Drawdown,
+  RiskVsReturn,
+} from "@/lib/performance";
+import { ASSET_CLASSES, UNTAGGED } from "@/lib/portfolio-lists";
 import { Select, SelectItem } from "@jf/ui";
 import { useState } from "react";
 import {
@@ -21,6 +28,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
+import { assetClassLabel } from "./portfolio-tags";
 
 const VALUE_COLOR = "var(--primary)";
 const CONTRIBUTIONS_COLOR = "var(--text-subtle)";
@@ -52,7 +60,11 @@ function formatPct(value: number | null | undefined): string {
   return `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct).toFixed(1)}%`;
 }
 
-type TooltipItem = { dataKey?: string; value?: number | null };
+type TooltipItem = {
+  dataKey?: string;
+  value?: number | null;
+  payload?: Record<string, unknown>;
+};
 
 function ChartTooltip({
   active,
@@ -63,7 +75,10 @@ function ChartTooltip({
   active?: boolean;
   payload?: TooltipItem[];
   label?: string;
-  lines: (value: (key: string) => number | null | undefined) => [string, string][];
+  lines: (
+    value: (key: string) => number | null | undefined,
+    point: Record<string, unknown>
+  ) => [string, string][];
 }) {
   if (!active || !payload?.length) return null;
   const value = (key: string) => payload.find((p) => p.dataKey === key)?.value;
@@ -78,7 +93,7 @@ function ChartTooltip({
       }}
     >
       <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
-      {lines(value).map(([name, text]) => (
+      {lines(value, payload[0]?.payload ?? {}).map(([name, text]) => (
         <p key={name} style={{ margin: 0 }}>
           {name}: {text}
         </p>
@@ -478,6 +493,133 @@ export function RiskReturnChart({ risk }: { risk: Extract<RiskVsReturn, { status
           {risk.short.map((s) => `${s.name} (${s.months})`).join(", ")}.
         </p>
       )}
+    </div>
+  );
+}
+
+const ALLOCATION_BUCKETS = [...ASSET_CLASSES, UNTAGGED] as const;
+
+function bucketColor(bucket: string): string {
+  return ASSET_CLASS_COLORS[bucket as keyof typeof ASSET_CLASS_COLORS] ?? FALLBACK_COLOR;
+}
+
+/**
+ * Asset-class shares month by month, stacked to 100%, for the investable picture or the total.
+ * Past months use today's tags; a broker account's months before its holdings are untagged.
+ */
+export function AllocationChart({
+  allocation,
+  currency,
+}: {
+  allocation: Extract<AllocationOverTime, { status: "ready" }>;
+  currency: string;
+}) {
+  const [picture, setPicture] = useState<"investable" | "total">("investable");
+  const present = ALLOCATION_BUCKETS.filter((bucket) =>
+    allocation.months.some((m) => m[picture].some((b) => b.bucket === bucket && b.amount > 0))
+  );
+  const points = allocation.months.map((m) => ({
+    month: m.month,
+    ...Object.fromEntries(
+      present.map((bucket) => {
+        const found = m[picture].find((b) => b.bucket === bucket);
+        return [bucket, m[picture].length === 0 ? null : (found?.share ?? 0) * 100];
+      })
+    ),
+    ...Object.fromEntries(
+      present.map((bucket) => [
+        `${bucket}Amount`,
+        m[picture].find((b) => b.bucket === bucket)?.amount ?? 0,
+      ])
+    ),
+  }));
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-1 self-start rounded-[12px] bg-(--surface-150) p-1">
+        {(["investable", "total"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={picture === v}
+            onClick={() => setPicture(v)}
+            className={`h-8 px-3 rounded-[10px] text-xs font-medium capitalize transition-colors ${
+              picture === v
+                ? "bg-(--primary) text-(--text-on-strong-hue)"
+                : "text-(--text-secondary) hover:bg-(--surface-200)"
+            }`}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      <ResponsiveContainer width="100%" height={220}>
+        <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis
+            dataKey="month"
+            tickFormatter={formatMonthLabel}
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+          />
+          <YAxis
+            domain={[0, 100]}
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+            width={44}
+            tickFormatter={(v: number) => `${v.toFixed(0)}%`}
+          />
+          <Tooltip
+            content={
+              <ChartTooltip
+                lines={(value, point) =>
+                  [...present].reverse().flatMap((bucket): [string, string][] => {
+                    const share = value(bucket);
+                    if (!share) return [];
+                    // Untagged shows its amount too: how much is waiting to be tagged.
+                    const amount = point[`${bucket}Amount`];
+                    const text =
+                      bucket === UNTAGGED && typeof amount === "number"
+                        ? `${share.toFixed(1)}% (${formatMoney(amount, currency)})`
+                        : `${share.toFixed(1)}%`;
+                    return [[assetClassLabel(bucket), text]];
+                  })
+                }
+              />
+            }
+            isAnimationActive={false}
+            wrapperStyle={{ zIndex: 100 }}
+          />
+          {present.map((bucket) => (
+            <Area
+              key={bucket}
+              dataKey={bucket}
+              stackId="allocation"
+              stroke={bucketColor(bucket)}
+              fill={bucketColor(bucket)}
+              fillOpacity={0.6}
+              type="monotone"
+            />
+          ))}
+        </AreaChart>
+      </ResponsiveContainer>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-(--text-secondary)">
+        {present.map((bucket) => (
+          <span key={bucket} className="flex items-center gap-1.5">
+            <span
+              className="inline-block h-2 w-2 rounded-full"
+              style={{ backgroundColor: bucketColor(bucket) }}
+            />
+            {assetClassLabel(bucket)}
+          </span>
+        ))}
+      </div>
+      <p className="text-xs text-(--text-subtle)">
+        Every month uses today's tags. A broker account's months before its holdings were entered
+        count as untagged.
+      </p>
     </div>
   );
 }

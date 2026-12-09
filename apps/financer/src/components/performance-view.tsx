@@ -3,6 +3,7 @@ import type { InsightsRange } from "@/lib/insights";
 import type { MonthReturn, Performance, PeriodReturn } from "@/lib/performance";
 import { InsightCard, WaitingFor } from "./insights-view";
 import {
+  AllocationChart,
   ContributionsChart,
   CurrencyMarketChart,
   DrawdownChart,
@@ -171,6 +172,14 @@ export function PerformanceView({
           <WaitingFor waiting={performance.riskVsReturn} />
         ) : (
           <RiskReturnChart risk={performance.riskVsReturn} />
+        )}
+      </InsightCard>
+
+      <InsightCard title="Allocation over time">
+        {performance.allocation.status === "waiting" ? (
+          <WaitingFor waiting={performance.allocation} />
+        ) : (
+          <AllocationChart allocation={performance.allocation} currency={homeCurrency} />
         )}
       </InsightCard>
     </div>

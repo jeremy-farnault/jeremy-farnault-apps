@@ -613,3 +613,69 @@ describe("buildPerformance, risk vs return", () => {
     expect(volatility([0.02, 0, 0.02, 0])).toBeCloseTo(Math.sqrt(0.0004 / 3) * Math.sqrt(12));
   });
 });
+
+describe("buildPerformance, allocation over time", () => {
+  const tagged = (assetClass: string, percent = 100) => ({
+    dimension: "assetClass" as const,
+    bucket: assetClass,
+    percent,
+  });
+  const byClass = (buckets: { bucket: string; amount: number }[] | undefined) =>
+    Object.fromEntries((buckets ?? []).map((b) => [b.bucket, b.amount]));
+
+  // Nordnet: typed 1000 SEK in February, then a fund (70/30) worth 1100 SEK in March.
+  const base = input(
+    [
+      source({ id: "nordnet", kind: "holdings" }),
+      source({ id: "kiwisaver", currency: "NZD", splits: [tagged("equity")] }),
+      source({ id: "house", investable: false, splits: [tagged("realEstate")] }),
+      source({ id: "loan", kind: "debt" }),
+    ],
+    {
+      nordnet: { "2026-02": 1000, "2026-03": 1100 },
+      kiwisaver: { "2026-02": 100, "2026-03": 100 },
+      house: { "2026-02": 5000, "2026-03": 5000 },
+      loan: { "2026-02": -2000, "2026-03": -2000 },
+    },
+    { nordnet: { "2026-03": 0 } },
+    {
+      holdings: [
+        {
+          id: "fund",
+          accountId: "nordnet",
+          currency: "SEK",
+          splits: [tagged("equity", 70), tagged("bonds", 30)],
+        },
+      ],
+      holdingValues: [{ holdingId: "fund", month: "2026-03", value: 1100 }],
+    }
+  );
+
+  const allocation = () => {
+    const p = ready(buildPerformance(base));
+    if (p.allocation.status !== "ready") throw new Error(p.allocation.reason);
+    return p.allocation.months;
+  };
+
+  it("counts a broker account's typed-only month as untagged, then splits its holdings", () => {
+    const [, february, march] = allocation();
+    expect(byClass(february?.investable)).toEqual({ untagged: 1000, equity: 500 });
+    expect(byClass(march?.investable)).toEqual({
+      equity: expect.closeTo(770 + 550),
+      bonds: expect.closeTo(330),
+    });
+  });
+
+  it("keeps non-investable sources in the total picture only, and debts out of both", () => {
+    const [, , march] = allocation();
+    expect(byClass(march?.total).realEstate).toBe(5000);
+    expect(byClass(march?.investable).realEstate).toBeUndefined();
+  });
+
+  it("converts each month at its own rate", () => {
+    const [, february, march] = allocation();
+    // KiwiSaver: 100 NZD at 5 SEK in February, at 5.5 in March.
+    expect(byClass(february?.investable).equity).toBeCloseTo(500);
+    expect(byClass(march?.investable).equity).toBeCloseTo(770 + 550);
+  });
+});
