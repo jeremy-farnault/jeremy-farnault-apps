@@ -64,6 +64,48 @@ export interface SourcePerformance {
   period: PeriodReturn;
 }
 
+/** A month of contributions vs growth, in the home currency; growth = value − contributions. */
+export interface ContributionPoint {
+  month: string;
+  /** The value that month; null when there's none. */
+  value: number | null;
+  /** The money put in so far: the first value in the range, then each month's flow added. Null
+   * from the first month with a value but no flow: the line breaks rather than guess. */
+  contributions: number | null;
+}
+
+export interface ContributionSeries {
+  /** A source's id, or "total". */
+  id: string;
+  name: string;
+  points: ContributionPoint[];
+}
+
+export type Contributions =
+  | { status: "ready"; total: ContributionSeries; sources: ContributionSeries[] }
+  | Waiting;
+
+/** A month's home-currency return split in two: market + currency = home. */
+export interface CurrencyPoint {
+  month: string;
+  /** The return in the source's own currency. */
+  market: number | null;
+  /** What the exchange rate added: the home-currency return minus the market one. */
+  currency: number | null;
+}
+
+export interface CurrencySplit {
+  id: string;
+  name: string;
+  currency: string;
+  points: CurrencyPoint[];
+  /** The same split on the chained period returns. */
+  period: { market: number | null; currency: number | null };
+}
+
+/** Only sources in another currency than the home one: the others have no currency part. */
+export type CurrencyVsMarket = { status: "ready"; sources: CurrencySplit[] } | Waiting;
+
 export type Performance =
   | {
       status: "ready";
@@ -71,6 +113,8 @@ export type Performance =
       months: string[];
       sources: SourcePerformance[];
       portfolio: { month: MonthReturn; months: MonthReturn[]; period: PeriodReturn };
+      contributions: Contributions;
+      currencyVsMarket: CurrencyVsMarket;
     }
   | Waiting;
 
@@ -201,6 +245,84 @@ export function buildPerformance(input: PerformanceInput): Performance {
     };
   }
 
+  /** A source's contributions vs value over the range, in the home currency. */
+  function contributionSeries(source: PerformanceInput["sources"][number]): ContributionSeries {
+    let contributions: number | null | undefined;
+    const points = months.map((month): ContributionPoint => {
+      const end = values.get(`${source.id}:${month}`);
+      if (end === undefined) {
+        return { month, value: null, contributions: contributions ?? null };
+      }
+      const value = convert(end, source.currency, month);
+      if (contributions === undefined) {
+        contributions = value;
+      } else if (contributions !== null) {
+        const flow = flows.get(`${source.id}:${month}`);
+        contributions =
+          flow === undefined ? null : contributions + convert(flow, source.currency, month);
+      }
+      return { month, value, contributions };
+    });
+    return { id: source.id, name: source.name, points };
+  }
+
+  const contributionSources = sources.map(contributionSeries);
+  const total: ContributionSeries = {
+    id: "total",
+    name: "Total",
+    points: months.map((month, i) => {
+      const rows = contributionSources
+        .map((series) => series.points[i])
+        .filter((p): p is ContributionPoint => p !== undefined && p.value !== null);
+      const complete = rows.length > 0 && rows.every((p) => p.contributions !== null);
+      return {
+        month,
+        value: rows.length > 0 ? rows.reduce((sum, p) => sum + (p.value ?? 0), 0) : null,
+        contributions: complete ? rows.reduce((sum, p) => sum + (p.contributions ?? 0), 0) : null,
+      };
+    }),
+  };
+  // A first month alone says nothing: a line needs a second month with its flow, in the total
+  // or in one source (the total breaks as soon as one source misses a flow).
+  const hasLine = (series: ContributionSeries) =>
+    series.points.some(
+      (p, i) => i > 0 && p.contributions !== null && series.points[i - 1]?.contributions != null
+    );
+  const contributions: Contributions = [total, ...contributionSources].some(hasLine)
+    ? {
+        status: "ready",
+        total,
+        sources: contributionSources.filter((series) =>
+          series.points.some((p) => p.value !== null)
+        ),
+      }
+    : {
+        status: "waiting",
+        reason: "Contributions need two months in a row with a value and the second's net flow.",
+      };
+
+  const foreign = bySource.filter((s) => s.currency !== input.homeCurrency);
+  const split = (local: number | null, home: number | null) => ({
+    market: local,
+    currency: local !== null && home !== null ? home - local : null,
+  });
+  const currencyVsMarket: CurrencyVsMarket =
+    foreign.length === 0
+      ? {
+          status: "waiting",
+          reason: `Every investable source is in ${input.homeCurrency}: there's no currency effect.`,
+        }
+      : {
+          status: "ready",
+          sources: foreign.map((s) => ({
+            id: s.id,
+            name: s.name,
+            currency: s.currency,
+            points: s.months.map((m) => ({ month: m.month, ...split(m.local, m.home) })),
+            period: split(s.period.local, s.period.home),
+          })),
+        };
+
   const portfolioRows = months.map(portfolioMonth);
   return {
     status: "ready",
@@ -211,6 +333,8 @@ export function buildPerformance(input: PerformanceInput): Performance {
       months: portfolioRows.map((r) => r.result),
       period: period(portfolioRows),
     },
+    contributions,
+    currencyVsMarket,
   };
 }
 

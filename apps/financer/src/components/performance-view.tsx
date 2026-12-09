@@ -2,6 +2,7 @@ import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { InsightsRange } from "@/lib/insights";
 import type { MonthReturn, Performance, PeriodReturn } from "@/lib/performance";
 import { InsightCard, WaitingFor } from "./insights-view";
+import { ContributionsChart, CurrencyMarketChart } from "./performance-charts";
 
 const RANGE_LABELS: Record<InsightsRange, string> = {
   "12m": "12 months",
@@ -134,6 +135,22 @@ export function PerformanceView({
             );
           })}
         </div>
+      </InsightCard>
+
+      <InsightCard title="Contributions vs growth">
+        {performance.contributions.status === "waiting" ? (
+          <WaitingFor waiting={performance.contributions} />
+        ) : (
+          <ContributionsChart contributions={performance.contributions} currency={homeCurrency} />
+        )}
+      </InsightCard>
+
+      <InsightCard title="Currency vs market">
+        {performance.currencyVsMarket.status === "waiting" ? (
+          <WaitingFor waiting={performance.currencyVsMarket} />
+        ) : (
+          <CurrencyMarketChart split={performance.currencyVsMarket} homeCurrency={homeCurrency} />
+        )}
       </InsightCard>
     </div>
   );
