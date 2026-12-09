@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-returns-performance",
+    date: "2026-12-09",
+    kind: "new",
+    title: "See how your investments really performed",
+    description:
+      "Log the money you put in or take out of each account every month, and Financer shows each account's return and your whole portfolio's, with your own contributions taken out. Charts show how much of your wealth is growth, how much a currency moved your returns, how far you sit below your last peak, how bumpy each account is for what it gives, and how your mix of asset classes shifts over time. A table fills a year of past flows in one sitting, and the app is now grouped into three areas: Month, Trends and Portfolio.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-aud",
     date: "2026-12-05",
     kind: "improved",

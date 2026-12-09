@@ -6,6 +6,7 @@ import type {
   Contributions,
   CurrencyVsMarket,
   Drawdown,
+  HoldingPoint,
   RiskVsReturn,
 } from "@/lib/performance";
 import { ASSET_CLASSES, UNTAGGED } from "@/lib/portfolio-lists";
@@ -621,5 +622,65 @@ export function AllocationChart({
         count as untagged.
       </p>
     </div>
+  );
+}
+
+/**
+ * A holding's value over time in the home currency, with its own-currency value in the tooltip,
+ * so a change that comes from the exchange rate shows. Opened from the holding's row.
+ */
+export function HoldingValueLine({
+  points,
+  currency,
+  homeCurrency,
+}: {
+  points: HoldingPoint[];
+  currency: string;
+  homeCurrency: string;
+}) {
+  const valued = points.filter((p) => p.home !== null);
+  if (valued.length < 2) {
+    const only = valued[0];
+    return (
+      <p className="px-1 text-xs text-(--text-subtle)">
+        {only
+          ? `${formatMoney(only.home, homeCurrency)} in ${formatMonthLabel(only.month)}. The line fills month by month.`
+          : "No value yet."}
+      </p>
+    );
+  }
+  return (
+    <ResponsiveContainer width="100%" height={100}>
+      <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+        <XAxis
+          dataKey="month"
+          tickFormatter={formatMonthLabel}
+          tickLine={false}
+          axisLine={false}
+          tick={axisTick}
+          minTickGap={16}
+        />
+        <YAxis hide domain={["auto", "auto"]} />
+        <Tooltip
+          content={
+            <ChartTooltip
+              lines={(value, point) => {
+                const local = point.local;
+                const lines: [string, string][] = [
+                  ["Value", formatMoney(value("home"), homeCurrency)],
+                ];
+                if (currency !== homeCurrency && typeof local === "number") {
+                  lines.push([currency, formatMoney(local, currency)]);
+                }
+                return lines;
+              }}
+            />
+          }
+          isAnimationActive={false}
+          wrapperStyle={{ zIndex: 100 }}
+        />
+        <Line dataKey="home" stroke={VALUE_COLOR} strokeWidth={2} dot={{ r: 2 }} type="monotone" />
+      </LineChart>
+    </ResponsiveContainer>
   );
 }
