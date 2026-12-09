@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type PerformanceInput, buildPerformance, dietz, pastFlowsTable } from "./performance";
+import {
+  type PerformanceInput,
+  buildPerformance,
+  dietz,
+  pastFlowsTable,
+  volatility,
+} from "./performance";
 
 // USD-based rates, as the month rates are stored. SEK weakens from 10 to 11 per USD in March.
 const monthRates = {
@@ -494,5 +500,116 @@ describe("buildPerformance, currency vs market", () => {
       )
     );
     expect(p.currencyVsMarket.status).toBe("waiting");
+  });
+});
+
+describe("buildPerformance, drawdown", () => {
+  const drawdown = (p: ReturnType<typeof ready>) => {
+    if (p.drawdown.status !== "ready") throw new Error(p.drawdown.reason);
+    return p.drawdown;
+  };
+
+  it("measures the fall from the last peak, and resets at a new one", () => {
+    // +10%, −20%, +50%.
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2025-12": 1000, "2026-01": 1100, "2026-02": 880, "2026-03": 1320 } },
+          { nordnet: { "2026-01": 0, "2026-02": 0, "2026-03": 0 } }
+        )
+      )
+    );
+    const points = drawdown(p).points;
+    expect(points.map((pt) => pt.drawdown)).toEqual([0, expect.closeTo(-0.2), 0]);
+    expect(drawdown(p).worst).toBeCloseTo(-0.2);
+  });
+
+  it("doesn't count a withdrawal as a fall", () => {
+    // Half taken out, the rest flat.
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2026-01": 1000, "2026-02": 500 } },
+          {
+            nordnet: { "2026-02": -500 },
+          }
+        )
+      )
+    );
+    expect(drawdown(p).worst).toBeCloseTo(0);
+  });
+
+  it("carries the index flat through a month without a return", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2025-12": 1000, "2026-01": 900, "2026-02": 950, "2026-03": 950 } },
+          { nordnet: { "2026-01": 0, "2026-03": 0 } }
+        )
+      )
+    );
+    expect(drawdown(p).points.map((pt) => pt.index)).toEqual([
+      expect.closeTo(0.9),
+      expect.closeTo(0.9),
+      expect.closeTo(0.9),
+    ]);
+  });
+});
+
+describe("buildPerformance, risk vs return", () => {
+  // Twelve months, April 2025 to March 2026, alternating +2% and −1% (13 values).
+  const months = Array.from({ length: 13 }, (_, i) => {
+    const d = new Date(2025, 2 + i, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const steady: Record<string, number> = {};
+  const zeroFlows: Record<string, number> = {};
+  let value = 1000;
+  months.forEach((month, i) => {
+    if (i > 0) {
+      value *= i % 2 === 1 ? 1.02 : 0.99;
+      zeroFlows[month] = 0;
+    }
+    steady[month] = value;
+  });
+
+  it("plots a source with 12 monthly returns and lists the others with their count", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" }), source({ id: "kiwisaver" })],
+          { nordnet: steady, kiwisaver: { "2026-02": 100, "2026-03": 110 } },
+          { nordnet: zeroFlows, kiwisaver: { "2026-03": 0 } },
+          { range: "12m" }
+        )
+      )
+    );
+    if (p.riskVsReturn.status !== "ready") throw new Error(p.riskVsReturn.reason);
+    expect(p.riskVsReturn.points.map((pt) => [pt.id, pt.months])).toEqual([["nordnet", 12]]);
+    expect(p.riskVsReturn.points[0]?.return).toBeCloseTo(1.02 ** 6 * 0.99 ** 6 - 1);
+    expect(p.riskVsReturn.short).toEqual([{ id: "kiwisaver", name: "kiwisaver", months: 1 }]);
+  });
+
+  it("waits below 12 monthly returns", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2026-02": 100, "2026-03": 110 } },
+          {
+            nordnet: { "2026-03": 0 },
+          }
+        )
+      )
+    );
+    expect(p.riskVsReturn.status).toBe("waiting");
+  });
+
+  it("annualises the sample standard deviation of monthly returns", () => {
+    // Mean 0.01; deviations ±0.01 over 4 returns: variance 0.0004 / 3.
+    expect(volatility([0.02, 0, 0.02, 0])).toBeCloseTo(Math.sqrt(0.0004 / 3) * Math.sqrt(12));
   });
 });

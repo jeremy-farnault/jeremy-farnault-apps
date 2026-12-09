@@ -106,6 +106,46 @@ export interface CurrencySplit {
 /** Only sources in another currency than the home one: the others have no currency part. */
 export type CurrencyVsMarket = { status: "ready"; sources: CurrencySplit[] } | Waiting;
 
+/** The portfolio's growth of 1 unit and how far it sits below its running peak. */
+export interface DrawdownPoint {
+  month: string;
+  /** The chained return index; a month without a return carries it flat. */
+  index: number;
+  /** index ÷ peak − 1: 0 at a new peak, negative below it. */
+  drawdown: number;
+}
+
+export type Drawdown =
+  | {
+      status: "ready";
+      points: DrawdownPoint[] /** The lowest drawdown in the range. */;
+      worst: number;
+    }
+  | Waiting;
+
+/** The months of returns a source needs before its volatility means anything. */
+export const RISK_MIN_MONTHS = 12;
+
+export interface RiskPoint {
+  id: string;
+  name: string;
+  color: string | null;
+  /** Standard deviation of its monthly home-currency returns, annualised (× √12). */
+  volatility: number;
+  /** Its chained home-currency return over the range. */
+  return: number;
+  months: number;
+}
+
+export type RiskVsReturn =
+  | {
+      status: "ready";
+      points: RiskPoint[];
+      /** Sources not plotted yet, with how many monthly returns they have. */
+      short: { id: string; name: string; months: number }[];
+    }
+  | Waiting;
+
 export type Performance =
   | {
       status: "ready";
@@ -115,6 +155,8 @@ export type Performance =
       portfolio: { month: MonthReturn; months: MonthReturn[]; period: PeriodReturn };
       contributions: Contributions;
       currencyVsMarket: CurrencyVsMarket;
+      drawdown: Drawdown;
+      riskVsReturn: RiskVsReturn;
     }
   | Waiting;
 
@@ -132,6 +174,14 @@ interface Leg {
 export function dietz({ start, end, flow }: Leg): number | null {
   const base = start + flow / 2;
   return base > 0 ? (end - start - flow) / base : null;
+}
+
+/** Sample standard deviation of monthly returns, annualised: × √12. */
+export function volatility(returns: number[]): number {
+  if (returns.length < 2) return 0;
+  const mean = returns.reduce((sum, r) => sum + r, 0) / returns.length;
+  const variance = returns.reduce((sum, r) => sum + (r - mean) ** 2, 0) / (returns.length - 1);
+  return Math.sqrt(variance) * Math.sqrt(12);
 }
 
 function chain(returns: (number | null)[]): number | null {
@@ -324,6 +374,51 @@ export function buildPerformance(input: PerformanceInput): Performance {
         };
 
   const portfolioRows = months.map(portfolioMonth);
+
+  let index = 1;
+  let peak = 1;
+  const drawdownPoints = portfolioRows.map(({ result }): DrawdownPoint => {
+    if (result.home !== null) index *= 1 + result.home;
+    peak = Math.max(peak, index);
+    return { month: result.month, index, drawdown: index / peak - 1 };
+  });
+  const drawdown: Drawdown = portfolioRows.some((r) => r.result.home !== null)
+    ? {
+        status: "ready",
+        points: drawdownPoints,
+        worst: Math.min(...drawdownPoints.map((p) => p.drawdown)),
+      }
+    : { status: "waiting", reason: "Drawdown needs a month with the portfolio's return." };
+
+  const riskRows = bySource.map((s) => {
+    const returns = s.months.map((m) => m.home).filter((r): r is number => r !== null);
+    return { source: s, returns };
+  });
+  const plotted = riskRows.filter((r) => r.returns.length >= RISK_MIN_MONTHS);
+  const riskVsReturn: RiskVsReturn =
+    plotted.length === 0
+      ? {
+          status: "waiting",
+          reason: `A source shows once it has ${RISK_MIN_MONTHS} monthly returns in the range; the most any has is ${Math.max(0, ...riskRows.map((r) => r.returns.length))}.`,
+        }
+      : {
+          status: "ready",
+          points: plotted.map(({ source, returns }) => ({
+            id: source.id,
+            name: source.name,
+            color: source.color,
+            volatility: volatility(returns),
+            return: source.period.home ?? 0,
+            months: returns.length,
+          })),
+          short: riskRows
+            .filter((r) => r.returns.length < RISK_MIN_MONTHS)
+            .map(({ source, returns }) => ({
+              id: source.id,
+              name: source.name,
+              months: returns.length,
+            })),
+        };
   return {
     status: "ready",
     months,
@@ -335,6 +430,8 @@ export function buildPerformance(input: PerformanceInput): Performance {
     },
     contributions,
     currencyVsMarket,
+    drawdown,
+    riskVsReturn,
   };
 }
 
