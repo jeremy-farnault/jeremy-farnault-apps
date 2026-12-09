@@ -1,6 +1,14 @@
 import type { AssetKind } from "./asset-kinds";
 import { type InsightsRange, type Waiting, addMonths, rangeMonths } from "./insights";
 import { type Rates, monthConverter } from "./month-rates";
+import {
+  type AllocationBucket,
+  type PortfolioSnapshot,
+  type SnapshotHolding,
+  type SnapshotSource,
+  type SplitRow,
+  buildPortfolio,
+} from "./portfolio";
 
 /**
  * Returns and performance: pure, with no database or framework access. Given every source's
@@ -17,7 +25,13 @@ export interface PerformanceInput {
     investable: boolean;
     currency: string;
     color: string | null;
+    /** A single-value source's splits (none for an account with holdings, or a debt). */
+    splits?: SplitRow[];
   }[];
+  /** Holdings with their splits, for allocation over time. */
+  holdings?: { id: string; accountId: string; currency: string; splits: SplitRow[] }[];
+  /** Holding values in the holding's currency, by month. */
+  holdingValues?: { holdingId: string; month: string; value: string | number }[];
   /** Asset entries in their source's currency; a source's entries in a month add up. */
   values: { sourceId: string; month: string; value: string | number }[];
   /** Recorded net flows in their source's currency. No row is a missing flow, not 0. */
@@ -106,6 +120,15 @@ export interface CurrencySplit {
 /** Only sources in another currency than the home one: the others have no currency part. */
 export type CurrencyVsMarket = { status: "ready"; sources: CurrencySplit[] } | Waiting;
 
+/** One month's asset-class allocation, both pictures, from the portfolio module. */
+export interface AllocationMonth {
+  month: string;
+  total: AllocationBucket[];
+  investable: AllocationBucket[];
+}
+
+export type AllocationOverTime = { status: "ready"; months: AllocationMonth[] } | Waiting;
+
 /** The portfolio's growth of 1 unit and how far it sits below its running peak. */
 export interface DrawdownPoint {
   month: string;
@@ -157,6 +180,7 @@ export type Performance =
       currencyVsMarket: CurrencyVsMarket;
       drawdown: Drawdown;
       riskVsReturn: RiskVsReturn;
+      allocation: AllocationOverTime;
     }
   | Waiting;
 
@@ -432,7 +456,73 @@ export function buildPerformance(input: PerformanceInput): Performance {
     currencyVsMarket,
     drawdown,
     riskVsReturn,
+    allocation: allocationOverTime(input, months),
   };
+}
+
+/**
+ * Asset-class allocation per month of the range, through the portfolio module, with today's
+ * tags. A broker account's month with a typed value but no holding values (before its holdings
+ * were entered) counts as untagged: its value is known, not what it's made of.
+ */
+function allocationOverTime(input: PerformanceInput, months: string[]): AllocationOverTime {
+  const sourceValues = new Map<string, number>();
+  for (const row of input.values) {
+    const key = `${row.sourceId}:${row.month}`;
+    sourceValues.set(key, (sourceValues.get(key) ?? 0) + Number(row.value));
+  }
+  const holdingValues = new Map(
+    (input.holdingValues ?? []).map((v) => [`${v.holdingId}:${v.month}`, Number(v.value)] as const)
+  );
+  const holdings = input.holdings ?? [];
+
+  const result = months.map((month): AllocationMonth => {
+    const monthHoldings: SnapshotHolding[] = holdings.map((h) => ({
+      id: h.id,
+      accountId: h.accountId,
+      name: h.id,
+      currency: h.currency,
+      value: holdingValues.get(`${h.id}:${month}`) ?? null,
+      quantity: null,
+      splits: h.splits,
+    }));
+    const sources: SnapshotSource[] = input.sources.map((s) => {
+      const value = sourceValues.get(`${s.id}:${month}`) ?? null;
+      const typedOnly =
+        s.kind === "holdings" &&
+        value !== null &&
+        !monthHoldings.some((h) => h.accountId === s.id && h.value !== null);
+      return {
+        id: s.id,
+        name: s.name,
+        kind: typedOnly ? "asset" : s.kind,
+        currency: s.currency,
+        investable: s.investable,
+        value,
+        flow: null,
+        splits: typedOnly ? [] : (s.splits ?? []),
+      };
+    });
+    const snapshot: PortfolioSnapshot = {
+      month,
+      homeCurrency: input.homeCurrency,
+      rates: input.monthRates[month] ?? {},
+      sources,
+      holdings: monthHoldings,
+      homeBiasThreshold: 1,
+      target: null,
+    };
+    const portfolio = buildPortfolio(snapshot);
+    return {
+      month,
+      total: portfolio.total.assetClass,
+      investable: portfolio.investable.assetClass,
+    };
+  });
+
+  return result.some((m) => m.total.length > 0)
+    ? { status: "ready", months: result }
+    : { status: "waiting", reason: "Allocation over time needs a month with values." };
 }
 
 /** One source's row in the past-flows table: a cell per month. */

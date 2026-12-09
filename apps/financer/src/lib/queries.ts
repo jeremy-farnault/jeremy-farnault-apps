@@ -780,37 +780,77 @@ export async function getPerformanceInput(
   currentMonth: string,
   month: string
 ): Promise<PerformanceInput> {
-  const [sources, values, flows, homeCurrency] = await Promise.all([
-    db
-      .select({
-        id: financerAssetSources.id,
-        name: financerAssetSources.name,
-        kind: financerAssetSources.kind,
-        investable: financerAssetSources.investable,
-        currency: financerAssetSources.currency,
-        color: financerAssetSources.color,
-        createdAt: financerAssetSources.createdAt,
-      })
-      .from(financerAssetSources)
-      .where(eq(financerAssetSources.userId, userId)),
-    db
-      .select({
-        sourceId: financerAssetEntries.sourceId,
-        month: financerAssetEntries.month,
-        value: financerAssetEntries.value,
-      })
-      .from(financerAssetEntries)
-      .where(eq(financerAssetEntries.userId, userId)),
-    db
-      .select({
-        sourceId: financerFlows.sourceId,
-        month: financerFlows.month,
-        amount: financerFlows.amount,
-      })
-      .from(financerFlows)
-      .where(eq(financerFlows.userId, userId)),
-    getHomeCurrency(userId),
-  ]);
+  const [sources, values, flows, homeCurrency, holdings, holdingValues, splits] = await Promise.all(
+    [
+      db
+        .select({
+          id: financerAssetSources.id,
+          name: financerAssetSources.name,
+          kind: financerAssetSources.kind,
+          investable: financerAssetSources.investable,
+          currency: financerAssetSources.currency,
+          color: financerAssetSources.color,
+          createdAt: financerAssetSources.createdAt,
+        })
+        .from(financerAssetSources)
+        .where(eq(financerAssetSources.userId, userId)),
+      db
+        .select({
+          sourceId: financerAssetEntries.sourceId,
+          month: financerAssetEntries.month,
+          value: financerAssetEntries.value,
+        })
+        .from(financerAssetEntries)
+        .where(eq(financerAssetEntries.userId, userId)),
+      db
+        .select({
+          sourceId: financerFlows.sourceId,
+          month: financerFlows.month,
+          amount: financerFlows.amount,
+        })
+        .from(financerFlows)
+        .where(eq(financerFlows.userId, userId)),
+      getHomeCurrency(userId),
+      db
+        .select({
+          id: financerHoldings.id,
+          accountId: financerHoldings.accountId,
+          currency: financerHoldings.currency,
+        })
+        .from(financerHoldings)
+        .where(eq(financerHoldings.userId, userId)),
+      db
+        .select({
+          holdingId: financerHoldingValues.holdingId,
+          month: financerHoldingValues.month,
+          value: financerHoldingValues.value,
+        })
+        .from(financerHoldingValues)
+        .where(eq(financerHoldingValues.userId, userId)),
+      db
+        .select({
+          holdingId: financerSplits.holdingId,
+          sourceId: financerSplits.sourceId,
+          dimension: financerSplits.dimension,
+          bucket: financerSplits.bucket,
+          percent: financerSplits.percent,
+        })
+        .from(financerSplits)
+        .where(eq(financerSplits.userId, userId)),
+    ]
+  );
+  const splitsOf = (owner: "holdingId" | "sourceId", id: string): SplitRow[] =>
+    splits.flatMap((row) =>
+      row[owner] === id && (SPLIT_DIMENSIONS as readonly string[]).includes(row.dimension)
+        ? [
+            {
+              dimension: row.dimension as SplitDimension,
+              bucket: row.bucket,
+              percent: Number(row.percent),
+            },
+          ]
+        : []
+    );
   const months = [
     ...new Set([...values, ...flows].map((row) => row.month).concat(currentMonth, month)),
   ];
@@ -819,7 +859,13 @@ export async function getPerformanceInput(
   return {
     sources: sources
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .map(({ createdAt: _, ...s }) => ({ ...s, kind: toAssetKind(s.kind) })),
+      .map(({ createdAt: _, ...s }) => ({
+        ...s,
+        kind: toAssetKind(s.kind),
+        splits: splitsOf("sourceId", s.id),
+      })),
+    holdings: holdings.map((h) => ({ ...h, splits: splitsOf("holdingId", h.id) })),
+    holdingValues,
     values,
     flows,
     monthRates,
