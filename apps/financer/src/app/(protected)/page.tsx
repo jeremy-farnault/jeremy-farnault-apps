@@ -11,6 +11,7 @@ import { IncomeSourcesList } from "@/components/income-sources-list";
 import { InsightsView } from "@/components/insights-view";
 import { MonthNav } from "@/components/month-nav";
 import { OverviewChart } from "@/components/overview-chart";
+import { PastFlowsTable } from "@/components/past-flows-table";
 import { PerformanceView } from "@/components/performance-view";
 import { PortfolioAccounts } from "@/components/portfolio-accounts";
 import { PortfolioAllocation } from "@/components/portfolio-allocation";
@@ -33,7 +34,7 @@ import {
 import { INSIGHTS_RANGES, type InsightsRange, buildInsights } from "@/lib/insights";
 import { monthConverter } from "@/lib/month-rates";
 import { AREAS, AREA_SUBS, resolveNav } from "@/lib/nav";
-import { buildPerformance } from "@/lib/performance";
+import { buildPerformance, pastFlowsTable } from "@/lib/performance";
 import { type PortfolioSnapshot, buildPortfolio } from "@/lib/portfolio";
 import { type Splits, splitsOf } from "@/lib/portfolio-lists";
 import {
@@ -332,6 +333,7 @@ export default async function FinancerPage({
     ? await getPerformanceInput(userId, range, getCurrentMonth(), month)
     : null;
   const performance = performanceInput ? buildPerformance(performanceInput) : null;
+  const pastFlows = performanceInput ? pastFlowsTable(performanceInput) : null;
 
   const typedSpendingCategories = spendingCategories as SpendingCategoryRow[];
   const categoryColors = colorsForCategories(typedSpendingCategories);
@@ -522,12 +524,15 @@ export default async function FinancerPage({
         </TagModalProvider>
       )}
       {show.performance && performance && performanceInput && (
-        <PerformanceView
-          performance={performance}
-          month={month}
-          range={range}
-          homeCurrency={performanceInput.homeCurrency}
-        />
+        <>
+          <PerformanceView
+            performance={performance}
+            month={month}
+            range={range}
+            homeCurrency={performanceInput.homeCurrency}
+          />
+          {pastFlows && <PastFlowsTable table={pastFlows} />}
+        </>
       )}
       {nav.area === "trends" && nav.sub === "income" && (
         <DetailChart title="Income by source" months={overviewMonths} series={incomeDetailSeries} />

@@ -213,3 +213,66 @@ export function buildPerformance(input: PerformanceInput): Performance {
     },
   };
 }
+
+/** One source's row in the past-flows table: a cell per month. */
+export interface PastFlowsRow {
+  id: string;
+  name: string;
+  currency: string;
+  color: string | null;
+  cells: {
+    month: string;
+    /** The source has a value that month; a month without one takes no flow. */
+    hasValue: boolean;
+    /** The recorded flow; null when none is. */
+    flow: number | null;
+  }[];
+}
+
+export interface PastFlowsTable {
+  /** From the first month with a value to the month before the current one, oldest first. */
+  months: string[];
+  /** The investable owned sources with a value in one of those months. */
+  rows: PastFlowsRow[];
+}
+
+/**
+ * The past-flows table: every investable owned source against every past month, so a year of
+ * flows can be filled from statements in one sitting. The current month is left to Allocation.
+ */
+export function pastFlowsTable(
+  input: Pick<PerformanceInput, "sources" | "values" | "flows" | "currentMonth">
+): PastFlowsTable {
+  const sources = input.sources.filter((s) => s.kind !== "debt" && s.investable);
+  const counted = new Set(sources.map((s) => s.id));
+  const valued = new Set(
+    input.values
+      .filter((v) => counted.has(v.sourceId) && v.month < input.currentMonth)
+      .map((v) => `${v.sourceId}:${v.month}`)
+  );
+  const first = [...valued].map((key) => key.slice(-7)).sort()[0];
+  if (first === undefined) return { months: [], rows: [] };
+
+  const months: string[] = [];
+  for (let m = first; m < input.currentMonth; m = addMonths(m, 1)) months.push(m);
+  const flows = new Map(
+    input.flows.map((f) => [`${f.sourceId}:${f.month}`, Number(f.amount)] as const)
+  );
+
+  return {
+    months,
+    rows: sources
+      .filter((s) => months.some((m) => valued.has(`${s.id}:${m}`)))
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        currency: s.currency,
+        color: s.color,
+        cells: months.map((month) => ({
+          month,
+          hasValue: valued.has(`${s.id}:${month}`),
+          flow: flows.get(`${s.id}:${month}`) ?? null,
+        })),
+      })),
+  };
+}
