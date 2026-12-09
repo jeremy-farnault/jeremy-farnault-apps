@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type PerformanceInput, buildPerformance, dietz } from "./performance";
+import { type PerformanceInput, buildPerformance, dietz, pastFlowsTable } from "./performance";
 
 // USD-based rates, as the month rates are stored. SEK weakens from 10 to 11 per USD in March.
 const monthRates = {
@@ -331,5 +331,42 @@ describe("buildPerformance, waiting", () => {
         input([source({ id: "nordnet" })], { nordnet: { "2026-02": 1000, "2026-03": 1100 } }, {})
       ).status
     ).toBe("waiting");
+  });
+});
+
+describe("pastFlowsTable", () => {
+  it("lists investable sources against every past month from the first value", () => {
+    const table = pastFlowsTable(
+      input(
+        [
+          source({ id: "nordnet" }),
+          source({ id: "kiwisaver", currency: "NZD" }),
+          source({ id: "house", investable: false }),
+          source({ id: "loan", kind: "debt" }),
+        ],
+        {
+          nordnet: { "2025-12": 1000, "2026-02": 1100, "2026-03": 1200 },
+          kiwisaver: { "2026-01": 500 },
+          house: { "2025-11": 100000 },
+          loan: { "2025-10": -5000 },
+        },
+        { nordnet: { "2026-02": 50 }, kiwisaver: { "2026-01": 0 } }
+      )
+    );
+    // From Nordnet's first value to February: March is the current month.
+    expect(table.months).toEqual(["2025-12", "2026-01", "2026-02"]);
+    expect(table.rows.map((r) => r.id)).toEqual(["nordnet", "kiwisaver"]);
+    expect(table.rows[0]?.cells).toEqual([
+      { month: "2025-12", hasValue: true, flow: null },
+      { month: "2026-01", hasValue: false, flow: null },
+      { month: "2026-02", hasValue: true, flow: 50 },
+    ]);
+    expect(table.rows[1]?.cells[1]).toEqual({ month: "2026-01", hasValue: true, flow: 0 });
+  });
+
+  it("is empty without a past value", () => {
+    expect(
+      pastFlowsTable(input([source({ id: "nordnet" })], { nordnet: { "2026-03": 1000 } }, {}))
+    ).toEqual({ months: [], rows: [] });
   });
 });

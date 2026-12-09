@@ -74,7 +74,8 @@ export function PerformanceView({
       <InsightCard title="Returns">
         <WaitingFor waiting={performance} />
         <p className="text-xs text-(--text-subtle)">
-          Record each investable source's net flow on Allocation, every month.
+          Record each investable source's net flow on Allocation, every month, and fill past months
+          in Past flows below.
         </p>
       </InsightCard>
     );
