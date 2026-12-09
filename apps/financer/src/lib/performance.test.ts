@@ -370,3 +370,129 @@ describe("pastFlowsTable", () => {
     ).toEqual({ months: [], rows: [] });
   });
 });
+
+describe("buildPerformance, contributions vs growth", () => {
+  const contributions = (p: ReturnType<typeof ready>) => {
+    if (p.contributions.status !== "ready") throw new Error(p.contributions.reason);
+    return p.contributions;
+  };
+
+  it("starts from the first value in the range, then adds each month's flow", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2026-01": 1000, "2026-02": 1300, "2026-03": 1400 } },
+          { nordnet: { "2026-02": 200, "2026-03": 0 } }
+        )
+      )
+    );
+    expect(contributions(p).sources[0]?.points).toEqual([
+      { month: "2026-01", value: 1000, contributions: 1000 },
+      { month: "2026-02", value: 1300, contributions: 1200 },
+      { month: "2026-03", value: 1400, contributions: 1200 },
+    ]);
+  });
+
+  it("lowers contributions with a withdrawal", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2026-01": 1000, "2026-02": 800 } },
+          {
+            nordnet: { "2026-02": -300 },
+          }
+        )
+      )
+    );
+    expect(contributions(p).total.points[1]).toEqual({
+      month: "2026-02",
+      value: 800,
+      contributions: 700,
+    });
+  });
+
+  it("breaks the line from the first month without a flow", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          // Cash has its flows, so the chart isn't waiting.
+          [source({ id: "nordnet" }), source({ id: "cash" })],
+          {
+            nordnet: { "2026-01": 1000, "2026-02": 1100, "2026-03": 1200 },
+            cash: { "2026-01": 100, "2026-02": 100 },
+          },
+          { nordnet: { "2026-03": 0 }, cash: { "2026-02": 0 } }
+        )
+      )
+    );
+    expect(contributions(p).sources[0]?.points.map((pt) => pt.contributions)).toEqual([
+      1000,
+      null,
+      null,
+    ]);
+  });
+
+  it("converts to the home currency and adds the sources up", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" }), source({ id: "sharesies", currency: "NZD" })],
+          {
+            nordnet: { "2026-02": 1000, "2026-03": 1000 },
+            sharesies: { "2026-02": 100, "2026-03": 200 },
+          },
+          { nordnet: { "2026-03": 0 }, sharesies: { "2026-03": 100 } }
+        )
+      )
+    );
+    // Sharesies: 100 NZD at 5 = 500 SEK, then + 100 NZD at 5.5 = 550; value 200 × 5.5 = 1100.
+    expect(contributions(p).total.points.at(-1)).toEqual({
+      month: "2026-03",
+      value: 2100,
+      contributions: 2050,
+    });
+  });
+});
+
+describe("buildPerformance, currency vs market", () => {
+  it("splits a foreign source's return into market and currency parts that add up", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" }), source({ id: "sharesies", currency: "NZD" })],
+          {
+            nordnet: { "2026-02": 1000, "2026-03": 1100 },
+            sharesies: { "2026-02": 1000, "2026-03": 1050 },
+          },
+          { nordnet: { "2026-03": 0 }, sharesies: { "2026-03": 0 } }
+        )
+      )
+    );
+    if (p.currencyVsMarket.status !== "ready") throw new Error(p.currencyVsMarket.reason);
+    // Only the NZD source: Nordnet is in the home currency, so it has no currency part.
+    expect(p.currencyVsMarket.sources.map((s) => s.id)).toEqual(["sharesies"]);
+    const march = p.currencyVsMarket.sources[0]?.points.at(-1);
+    const home = monthOf(p, "sharesies", "2026-03")?.home ?? Number.NaN;
+    expect(march?.market).toBeCloseTo(0.05);
+    expect((march?.market ?? 0) + (march?.currency ?? 0)).toBeCloseTo(home);
+    // 1000 NZD × 5 → 1050 × 5.5: +15.5% in SEK, of which 10.5 points from the rate.
+    expect(march?.currency).toBeCloseTo(0.105);
+  });
+
+  it("waits when every source is in the home currency", () => {
+    const p = ready(
+      buildPerformance(
+        input(
+          [source({ id: "nordnet" })],
+          { nordnet: { "2026-02": 1000, "2026-03": 1100 } },
+          {
+            nordnet: { "2026-03": 0 },
+          }
+        )
+      )
+    );
+    expect(p.currencyVsMarket.status).toBe("waiting");
+  });
+});

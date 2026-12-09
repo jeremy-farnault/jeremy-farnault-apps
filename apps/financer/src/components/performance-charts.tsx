@@ -1,0 +1,316 @@
+"use client";
+
+import type { Contributions, CurrencyVsMarket } from "@/lib/performance";
+import { Select, SelectItem } from "@jf/ui";
+import { useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+const VALUE_COLOR = "var(--primary)";
+const CONTRIBUTIONS_COLOR = "var(--text-subtle)";
+const MARKET_COLOR = "var(--primary)";
+const CURRENCY_COLOR = "var(--teal-400)";
+
+const axisTick = { fontSize: 10, fill: "var(--text-subtle)" };
+
+function formatMonthLabel(month: string): string {
+  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+}
+
+function formatAxisMoney(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
+  return `${Math.round(value)}`;
+}
+
+function formatMoney(value: number | null | undefined, currency: string): string {
+  if (value == null) return "—";
+  const sign = value < 0 ? "−" : "";
+  return `${sign}${currency} ${Math.round(Math.abs(value)).toLocaleString("en-US")}`;
+}
+
+function formatPct(value: number | null | undefined): string {
+  if (value == null) return "—";
+  const pct = value * 100;
+  return `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct).toFixed(1)}%`;
+}
+
+type TooltipItem = { dataKey?: string; value?: number | null };
+
+function ChartTooltip({
+  active,
+  payload,
+  label,
+  lines,
+}: {
+  active?: boolean;
+  payload?: TooltipItem[];
+  label?: string;
+  lines: (value: (key: string) => number | null | undefined) => [string, string][];
+}) {
+  if (!active || !payload?.length) return null;
+  const value = (key: string) => payload.find((p) => p.dataKey === key)?.value;
+  return (
+    <div
+      style={{
+        fontSize: 11,
+        borderRadius: 12,
+        backgroundColor: "var(--text-secondary)",
+        padding: "8px 12px",
+        color: "var(--text-inverse)",
+      }}
+    >
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      {lines(value).map(([name, text]) => (
+        <p key={name} style={{ margin: 0 }}>
+          {name}: {text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function Swatch({
+  color,
+  label,
+  dashed = false,
+}: { color: string; label: string; dashed?: boolean }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span
+        className="inline-block h-0.5 w-3"
+        style={
+          dashed ? { borderTop: `2px dashed ${color}` } : { backgroundColor: color, height: 2 }
+        }
+      />
+      {label}
+    </span>
+  );
+}
+
+function SourcePicker({
+  value,
+  onChange,
+  options,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+  options: { id: string; name: string }[];
+}) {
+  return (
+    <div className="w-48 max-w-full">
+      <Select value={value} onValueChange={onChange} placeholder="Source">
+        {options.map((o) => (
+          <SelectItem key={o.id} value={o.id}>
+            {o.name}
+          </SelectItem>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * The money put in (the first value, then each month's net flow) against what it's worth, for
+ * the total or one source, in the home currency: the gap between the two lines is growth.
+ */
+export function ContributionsChart({
+  contributions,
+  currency,
+}: {
+  contributions: Extract<Contributions, { status: "ready" }>;
+  currency: string;
+}) {
+  const [selected, setSelected] = useState("total");
+  const options = [contributions.total, ...contributions.sources];
+  const series = options.find((s) => s.id === selected) ?? contributions.total;
+  const latest = [...series.points]
+    .reverse()
+    .find((p) => p.value !== null && p.contributions !== null);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-(--text-secondary)">
+          {latest ? (
+            <>
+              <span className="text-2xl font-semibold text-(--text)">
+                {formatMoney((latest.value ?? 0) - (latest.contributions ?? 0), currency)}
+              </span>{" "}
+              of growth on {formatMoney(latest.contributions, currency)} put in
+            </>
+          ) : (
+            "No month with its flow yet."
+          )}
+        </p>
+        <SourcePicker value={series.id} onChange={setSelected} options={options} />
+      </div>
+      <ResponsiveContainer width="100%" height={220}>
+        <LineChart data={series.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis
+            dataKey="month"
+            tickFormatter={formatMonthLabel}
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+          />
+          <YAxis
+            domain={["auto", "auto"]}
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+            width={52}
+            tickFormatter={formatAxisMoney}
+          />
+          <Tooltip
+            content={
+              <ChartTooltip
+                lines={(value) => {
+                  const v = value("value");
+                  const c = value("contributions");
+                  return [
+                    ["Value", formatMoney(v, currency)],
+                    ["Put in", formatMoney(c, currency)],
+                    ["Growth", v != null && c != null ? formatMoney(v - c, currency) : "—"],
+                  ];
+                }}
+              />
+            }
+            isAnimationActive={false}
+            wrapperStyle={{ zIndex: 100 }}
+          />
+          <Line dataKey="value" stroke={VALUE_COLOR} strokeWidth={2} dot={false} type="monotone" />
+          <Line
+            dataKey="contributions"
+            stroke={CONTRIBUTIONS_COLOR}
+            strokeWidth={2}
+            strokeDasharray="4 3"
+            dot={false}
+            type="stepAfter"
+          />
+        </LineChart>
+      </ResponsiveContainer>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-(--text-secondary)">
+        <Swatch color={VALUE_COLOR} label="Value" />
+        <Swatch color={CONTRIBUTIONS_COLOR} label="Put in (first value + net flows)" dashed />
+      </div>
+      <p className="text-xs text-(--text-subtle)">
+        The line breaks from the first month with a value but no net flow.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * One foreign-currency source's monthly return in the home currency, as bars stacked from its
+ * market part (the return in its own currency) and its currency part (what the rate added).
+ */
+export function CurrencyMarketChart({
+  split,
+  homeCurrency,
+}: {
+  split: Extract<CurrencyVsMarket, { status: "ready" }>;
+  homeCurrency: string;
+}) {
+  const [selected, setSelected] = useState(split.sources[0]?.id ?? "");
+  const source = split.sources.find((s) => s.id === selected) ?? split.sources[0];
+  if (!source) return null;
+  const points = source.points.map((p) => ({
+    month: p.month,
+    market: p.market === null ? null : p.market * 100,
+    currency: p.currency === null ? null : p.currency * 100,
+  }));
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-(--text-secondary)">
+          Over the range:{" "}
+          <span className="font-semibold text-(--text)">{formatPct(source.period.market)}</span>{" "}
+          from the market,{" "}
+          <span className="font-semibold text-(--text)">{formatPct(source.period.currency)}</span>{" "}
+          from {source.currency} against {homeCurrency}.
+        </p>
+        <SourcePicker
+          value={source.id}
+          onChange={setSelected}
+          options={split.sources.map((s) => ({ id: s.id, name: `${s.name} (${s.currency})` }))}
+        />
+      </div>
+      <ResponsiveContainer width="100%" height={200}>
+        <BarChart
+          data={points}
+          stackOffset="sign"
+          margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+        >
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis
+            dataKey="month"
+            tickFormatter={formatMonthLabel}
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+          />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+            width={44}
+            tickFormatter={(v: number) => `${v.toFixed(0)}%`}
+          />
+          <Tooltip
+            content={
+              <ChartTooltip
+                lines={(value) => {
+                  const m = value("market");
+                  const c = value("currency");
+                  return [
+                    ["Market", formatPct(m == null ? null : m / 100)],
+                    ["Currency", formatPct(c == null ? null : c / 100)],
+                    [
+                      `In ${homeCurrency}`,
+                      formatPct(m != null && c != null ? (m + c) / 100 : null),
+                    ],
+                  ];
+                }}
+              />
+            }
+            isAnimationActive={false}
+            wrapperStyle={{ zIndex: 100 }}
+          />
+          <ReferenceLine y={0} stroke="var(--border-strong)" />
+          <Bar dataKey="market" stackId="return" fill={MARKET_COLOR} />
+          <Bar dataKey="currency" stackId="return" fill={CURRENCY_COLOR} />
+        </BarChart>
+      </ResponsiveContainer>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-(--text-secondary)">
+        <span className="flex items-center gap-1.5">
+          <span
+            className="inline-block h-2 w-2 rounded-full"
+            style={{ backgroundColor: MARKET_COLOR }}
+          />
+          Market (in {source.currency})
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="inline-block h-2 w-2 rounded-full"
+            style={{ backgroundColor: CURRENCY_COLOR }}
+          />
+          Currency ({source.currency} vs {homeCurrency})
+        </span>
+      </div>
+    </div>
+  );
+}
