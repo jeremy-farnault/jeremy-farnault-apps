@@ -1,9 +1,12 @@
 "use client";
 
-import type { Contributions, CurrencyVsMarket } from "@/lib/performance";
+import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
+import type { Contributions, CurrencyVsMarket, Drawdown, RiskVsReturn } from "@/lib/performance";
 import { Select, SelectItem } from "@jf/ui";
 import { useState } from "react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -11,9 +14,12 @@ import {
   LineChart,
   ReferenceLine,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
+  ZAxis,
 } from "recharts";
 
 const VALUE_COLOR = "var(--primary)";
@@ -311,6 +317,167 @@ export function CurrencyMarketChart({
           Currency ({source.currency} vs {homeCurrency})
         </span>
       </div>
+    </div>
+  );
+}
+
+const DRAWDOWN_COLOR = "var(--red-500)";
+
+/**
+ * How far the investable portfolio sits below its last peak each month, measured on its chained
+ * return (growth of 1), so money taken out never reads as a fall.
+ */
+export function DrawdownChart({ drawdown }: { drawdown: Extract<Drawdown, { status: "ready" }> }) {
+  const points = drawdown.points.map((p) => ({ month: p.month, drawdown: p.drawdown * 100 }));
+  const latest = drawdown.points.at(-1)?.drawdown ?? 0;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-(--text-secondary)">
+        <span className="text-2xl font-semibold text-(--text)">
+          {latest > -0.0005 ? "At its peak" : formatPct(latest)}
+        </span>{" "}
+        {latest > -0.0005 ? "" : "below the last peak"} · worst in the range{" "}
+        <span className="font-semibold text-(--text)">{formatPct(drawdown.worst)}</span>
+      </p>
+      <ResponsiveContainer width="100%" height={180}>
+        <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
+          <XAxis
+            dataKey="month"
+            tickFormatter={formatMonthLabel}
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+          />
+          <YAxis
+            domain={["auto", 0]}
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+            width={44}
+            tickFormatter={(v: number) => `${v.toFixed(0)}%`}
+          />
+          <Tooltip
+            content={
+              <ChartTooltip
+                lines={(value) => {
+                  const d = value("drawdown");
+                  return [["Below the peak", formatPct(d == null ? null : d / 100)]];
+                }}
+              />
+            }
+            isAnimationActive={false}
+            wrapperStyle={{ zIndex: 100 }}
+          />
+          <ReferenceLine y={0} stroke="var(--border-strong)" />
+          <Area
+            dataKey="drawdown"
+            stroke={DRAWDOWN_COLOR}
+            fill={DRAWDOWN_COLOR}
+            fillOpacity={0.2}
+            type="monotone"
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+type RiskDot = { name: string; volatility: number; return: number; months: number; color: string };
+
+function RiskTooltip({ active, payload }: { active?: boolean; payload?: { payload?: RiskDot }[] }) {
+  const dot = payload?.[0]?.payload;
+  if (!active || !dot) return null;
+  return (
+    <div
+      style={{
+        fontSize: 11,
+        borderRadius: 12,
+        backgroundColor: "var(--text-secondary)",
+        padding: "8px 12px",
+        color: "var(--text-inverse)",
+      }}
+    >
+      <p style={{ margin: "0 0 4px 0" }}>{dot.name}</p>
+      <p style={{ margin: 0 }}>Return: {formatPct(dot.return / 100)}</p>
+      <p style={{ margin: 0 }}>Volatility: {dot.volatility.toFixed(1)}% a year</p>
+      <p style={{ margin: 0 }}>{dot.months} monthly returns</p>
+    </div>
+  );
+}
+
+/**
+ * Each source's volatility (how bumpy its monthly returns are, annualised) against its return
+ * over the range. A source shows once it has 12 monthly returns; the others are listed.
+ */
+export function RiskReturnChart({ risk }: { risk: Extract<RiskVsReturn, { status: "ready" }> }) {
+  const dots: RiskDot[] = risk.points.map((p, i) => ({
+    name: p.name,
+    volatility: p.volatility * 100,
+    return: p.return * 100,
+    months: p.months,
+    color: p.color ?? ASSET_SOURCE_COLORS[i % ASSET_SOURCE_COLORS.length] ?? FALLBACK_COLOR,
+  }));
+  return (
+    <div className="flex flex-col gap-3">
+      <ResponsiveContainer width="100%" height={220}>
+        <ScatterChart margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
+          <CartesianGrid stroke="var(--border)" />
+          <XAxis
+            type="number"
+            dataKey="volatility"
+            name="Volatility"
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+            tickFormatter={(v: number) => `${v.toFixed(0)}%`}
+            label={{
+              value: "Volatility (a year)",
+              position: "insideBottom",
+              offset: -4,
+              fontSize: 10,
+              fill: "var(--text-subtle)",
+            }}
+          />
+          <YAxis
+            type="number"
+            dataKey="return"
+            name="Return"
+            tickLine={false}
+            axisLine={false}
+            tick={axisTick}
+            width={44}
+            tickFormatter={(v: number) => `${v.toFixed(0)}%`}
+          />
+          <ZAxis range={[80, 80]} />
+          <ReferenceLine y={0} stroke="var(--border-strong)" />
+          <Tooltip
+            content={<RiskTooltip />}
+            isAnimationActive={false}
+            wrapperStyle={{ zIndex: 100 }}
+          />
+          {dots.map((dot) => (
+            <Scatter key={dot.name} data={[dot]} fill={dot.color} />
+          ))}
+        </ScatterChart>
+      </ResponsiveContainer>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-(--text-secondary)">
+        {dots.map((dot) => (
+          <span key={dot.name} className="flex items-center gap-1.5">
+            <span
+              className="inline-block h-2 w-2 rounded-full"
+              style={{ backgroundColor: dot.color }}
+            />
+            {dot.name}
+          </span>
+        ))}
+      </div>
+      {risk.short.length > 0 && (
+        <p className="text-xs text-(--text-subtle)">
+          Not plotted yet (12 monthly returns needed):{" "}
+          {risk.short.map((s) => `${s.name} (${s.months})`).join(", ")}.
+        </p>
+      )}
     </div>
   );
 }
