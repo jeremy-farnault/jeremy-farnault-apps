@@ -9,12 +9,19 @@ import {
   updateHolding,
 } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
+import type { HoldingPoint } from "@/lib/performance";
 import { NO_SPLITS, type Splits } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
-import { ArrowCounterClockwiseIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+  ArrowCounterClockwiseIcon,
+  CaretRightIcon,
+  CheckIcon,
+  PlusIcon,
+} from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { HoldingValueLine } from "./performance-charts";
 import { FlowField } from "./portfolio-flow";
 import { TagChips, useTagModal } from "./portfolio-tags";
 
@@ -52,6 +59,7 @@ function HoldingRow({
   month,
   homeCurrency,
   splits,
+  history,
   onEdit,
   onTag,
 }: {
@@ -59,9 +67,12 @@ function HoldingRow({
   month: string;
   homeCurrency: string;
   splits: Splits;
+  /** Its value over time; empty before its first value. */
+  history: HoldingPoint[];
   onEdit: () => void;
   onTag: () => void;
 }) {
+  const [showHistory, setShowHistory] = useState(false);
   const saved = holding.value === null ? "" : holding.value.toFixed(2);
   const [draft, setDraft] = useState(saved);
   const [error, setError] = useState<string | undefined>();
@@ -134,7 +145,30 @@ function HoldingRow({
         </button>
       </div>
       {error && <p className="pl-1 text-xs text-red-500">{error}</p>}
-      <TagChips name={holding.name} splits={splits} onEdit={onTag} />
+      <div className="flex items-center justify-between gap-2">
+        <TagChips name={holding.name} splits={splits} onEdit={onTag} />
+        {history.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowHistory(!showHistory)}
+            aria-expanded={showHistory}
+            className="flex shrink-0 items-center gap-1 rounded-md px-1 text-xs text-(--text-muted) hover:text-(--text)"
+          >
+            <CaretRightIcon
+              size={12}
+              className={`transition-transform ${showHistory ? "rotate-90" : ""}`}
+            />
+            Over time
+          </button>
+        )}
+      </div>
+      {showHistory && (
+        <HoldingValueLine
+          points={history}
+          currency={holding.currency}
+          homeCurrency={homeCurrency}
+        />
+      )}
     </li>
   );
 }
@@ -145,6 +179,8 @@ interface PortfolioAccountsProps {
   homeCurrency: string;
   /** Each holding's splits, by holding id. */
   holdingSplits: Record<string, Splits>;
+  /** Each holding's value over time, by holding id. */
+  holdingHistory: Record<string, HoldingPoint[]>;
 }
 
 // The edit modal's steps: the form, then a confirmation to remove or delete.
@@ -155,6 +191,7 @@ export function PortfolioAccounts({
   month,
   homeCurrency,
   holdingSplits,
+  holdingHistory,
 }: PortfolioAccountsProps) {
   const openTags = useTagModal();
   const [addingTo, setAddingTo] = useState<PortfolioAccount | null>(null);
@@ -371,6 +408,7 @@ export function PortfolioAccounts({
                         month={month}
                         homeCurrency={homeCurrency}
                         splits={splits}
+                        history={holdingHistory[holding.id] ?? []}
                         onEdit={() => openEdit(holding)}
                         onTag={() =>
                           openTags({

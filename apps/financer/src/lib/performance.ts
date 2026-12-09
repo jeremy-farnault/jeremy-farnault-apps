@@ -587,3 +587,47 @@ export function pastFlowsTable(
       })),
   };
 }
+
+/** One month of a holding's value: in the home currency, and in its own for the tooltip. */
+export interface HoldingPoint {
+  month: string;
+  /** Null for a month between two values where it had none. */
+  home: number | null;
+  local: number | null;
+}
+
+/**
+ * Each holding's value over time, from its first month with a value to its last, every month
+ * at its own rate. Keyed by holding id; a holding without values has no series.
+ */
+export function holdingSeries(input: {
+  holdings: { id: string; currency: string }[];
+  holdingValues: { holdingId: string; month: string; value: string | number }[];
+  monthRates: Record<string, Rates>;
+  homeCurrency: string;
+}): Record<string, HoldingPoint[]> {
+  const convert = monthConverter(input.monthRates, input.homeCurrency);
+  const series: Record<string, HoldingPoint[]> = {};
+  for (const holding of input.holdings) {
+    const values = new Map(
+      input.holdingValues
+        .filter((v) => v.holdingId === holding.id)
+        .map((v) => [v.month, Number(v.value)] as const)
+    );
+    const months = [...values.keys()].sort();
+    const first = months[0];
+    const last = months.at(-1);
+    if (first === undefined || last === undefined) continue;
+    const points: HoldingPoint[] = [];
+    for (let month = first; month <= last; month = addMonths(month, 1)) {
+      const local = values.get(month) ?? null;
+      points.push({
+        month,
+        local,
+        home: local === null ? null : convert(local, holding.currency, month),
+      });
+    }
+    series[holding.id] = points;
+  }
+  return series;
+}

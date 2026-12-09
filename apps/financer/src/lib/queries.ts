@@ -22,7 +22,7 @@ import { FI_DEFAULTS, HOME_BIAS_DEFAULT } from "./constants";
 import { accountValue } from "./holdings";
 import type { InsightsInput, InsightsRange } from "./insights";
 import { type Rates, monthConverter } from "./month-rates";
-import type { PerformanceInput } from "./performance";
+import { type HoldingPoint, type PerformanceInput, holdingSeries } from "./performance";
 import type { PortfolioSnapshot, SplitRow, Target } from "./portfolio";
 import {
   SPLIT_DIMENSIONS,
@@ -774,6 +774,29 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
  * What the performance module computes from: every asset source, every asset entry and net
  * flow, the month rates for every month they touch plus the current and viewed months.
  */
+/** Each holding's value over time in the home currency, for the lines on Portfolio › Allocation. */
+export async function getHoldingHistory(
+  userId: string,
+  homeCurrency: string
+): Promise<Record<string, HoldingPoint[]>> {
+  const [holdings, holdingValues] = await Promise.all([
+    db
+      .select({ id: financerHoldings.id, currency: financerHoldings.currency })
+      .from(financerHoldings)
+      .where(eq(financerHoldings.userId, userId)),
+    db
+      .select({
+        holdingId: financerHoldingValues.holdingId,
+        month: financerHoldingValues.month,
+        value: financerHoldingValues.value,
+      })
+      .from(financerHoldingValues)
+      .where(eq(financerHoldingValues.userId, userId)),
+  ]);
+  const monthRates = await getMonthExchangeRates([...new Set(holdingValues.map((v) => v.month))]);
+  return holdingSeries({ holdings, holdingValues, monthRates, homeCurrency });
+}
+
 export async function getPerformanceInput(
   userId: string,
   range: InsightsRange,

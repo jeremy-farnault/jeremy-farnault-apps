@@ -3,6 +3,7 @@ import {
   type PerformanceInput,
   buildPerformance,
   dietz,
+  holdingSeries,
   pastFlowsTable,
   volatility,
 } from "./performance";
@@ -677,5 +678,28 @@ describe("buildPerformance, allocation over time", () => {
     // KiwiSaver: 100 NZD at 5 SEK in February, at 5.5 in March.
     expect(byClass(february?.investable).equity).toBeCloseTo(500);
     expect(byClass(march?.investable).equity).toBeCloseTo(770 + 550);
+  });
+});
+
+describe("holdingSeries", () => {
+  it("converts a foreign holding at each month's rate, keeping its own value", () => {
+    const series = holdingSeries({
+      holdings: [
+        { id: "vxus", currency: "NZD" },
+        { id: "sold", currency: "SEK" },
+      ],
+      holdingValues: [
+        { holdingId: "vxus", month: "2026-03", value: "200" },
+        { holdingId: "vxus", month: "2026-01", value: 100 },
+      ],
+      monthRates,
+      homeCurrency: "SEK",
+    });
+    expect(series.vxus).toEqual([
+      { month: "2026-01", local: 100, home: 500 },
+      { month: "2026-02", local: null, home: null },
+      { month: "2026-03", local: 200, home: 1100 },
+    ]);
+    expect(series.sold).toBeUndefined();
   });
 });

@@ -51,6 +51,7 @@ import {
   getAssetEntriesForMonth,
   getAssetSources,
   getAssetsForMonth,
+  getHoldingHistory,
   getHomeCurrency,
   getIncomeEntriesForMonth,
   getIncomeForMonth,
@@ -321,12 +322,13 @@ export default async function FinancerPage({
   const [portfolioRates, portfolioHomeCurrency] = show.portfolio
     ? await Promise.all([getRatesForMonth(month), getHomeCurrency(userId)])
     : [{}, "USD"];
-  const [portfolioAccounts, portfolioSnapshot] = show.portfolio
+  const [portfolioAccounts, portfolioSnapshot, holdingHistory] = show.portfolio
     ? await Promise.all([
         getPortfolioAccounts(userId, month, portfolioRates, portfolioHomeCurrency),
         getPortfolioSnapshot(userId, month, portfolioRates, portfolioHomeCurrency),
+        getHoldingHistory(userId, portfolioHomeCurrency),
       ])
-    : [[], null];
+    : [[], null, {}];
   const portfolio = portfolioSnapshot ? buildPortfolio(portfolioSnapshot) : null;
 
   const performanceInput = show.performance
@@ -515,6 +517,7 @@ export default async function FinancerPage({
             month={month}
             homeCurrency={portfolioHomeCurrency}
             holdingSplits={holdingSplits(portfolioSnapshot)}
+            holdingHistory={holdingHistory}
           />
           <PortfolioAssets
             assets={portfolioAssets(portfolioSnapshot)}
