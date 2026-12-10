@@ -83,11 +83,13 @@ function convertSpendingRows(
     const converted = rateFrom && rateTo ? row.total * (rateTo / rateFrom) : row.total;
     merged.set(row.category, (merged.get(row.category) ?? 0) + converted);
   }
-  return Array.from(merged.entries()).map(([category, total]) => ({
-    category,
-    currency: homeCurrency,
-    total,
-  }));
+  return Array.from(merged.entries())
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }))
+    .map(([category, total]) => ({
+      category,
+      currency: homeCurrency,
+      total,
+    }));
 }
 
 function convertAssetRows(
@@ -107,13 +109,15 @@ function convertAssetRows(
       merged.set(row.name, { sourceId: row.sourceId, kind: row.kind, total: converted });
     }
   }
-  return Array.from(merged.entries()).map(([name, { sourceId, kind, total }]) => ({
-    name,
-    sourceId,
-    kind,
-    currency: homeCurrency,
-    total,
-  }));
+  return Array.from(merged.entries())
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }))
+    .map(([name, { sourceId, kind, total }]) => ({
+      name,
+      sourceId,
+      kind,
+      currency: homeCurrency,
+      total,
+    }));
 }
 
 function convertIncomeRows(
@@ -133,12 +137,14 @@ function convertIncomeRows(
       merged.set(row.name, { sourceId: row.sourceId, total: converted });
     }
   }
-  return Array.from(merged.entries()).map(([name, { sourceId, total }]) => ({
-    name,
-    sourceId,
-    currency: homeCurrency,
-    total,
-  }));
+  return Array.from(merged.entries())
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }))
+    .map(([name, { sourceId, total }]) => ({
+      name,
+      sourceId,
+      currency: homeCurrency,
+      total,
+    }));
 }
 
 // Combine previews: the groups the button would merge, from the grouping the actions use.
@@ -351,7 +357,9 @@ export default async function FinancerPage({
     colorFor: (name: string, index: number) => string
   ): DetailSeries[] {
     const totals = monthlyTotals as MonthlyTotals[];
-    const names = Array.from(new Set(totals.flatMap((m) => Object.keys(pick(m)))));
+    const names = Array.from(new Set(totals.flatMap((m) => Object.keys(pick(m))))).sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })
+    );
     return names.map((name, i) => ({
       name,
       color: colorFor(name, i),

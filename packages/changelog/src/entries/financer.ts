@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-alphabetical-lists",
+    date: "2026-12-10",
+    kind: "improved",
+    title: "Everything listed A to Z",
+    description:
+      "Spending categories, income sources, accounts, holdings and the monthly checklist are now listed alphabetically everywhere, charts and legends included, and each keeps its colour.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-returns-performance",
     date: "2026-12-09",
     kind: "new",
