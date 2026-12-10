@@ -18,10 +18,18 @@ import {
 } from "@jf/db";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { type AssetKind, toAssetKind } from "./asset-kinds";
-import { FI_DEFAULTS, HOME_BIAS_DEFAULT } from "./constants";
+import {
+  ASSET_SOURCE_COLORS,
+  FALLBACK_COLOR,
+  FI_DEFAULTS,
+  HOME_BIAS_DEFAULT,
+  INCOME_SOURCE_COLORS,
+  SPENDING_CATEGORY_COLORS,
+} from "./constants";
 import { accountValue } from "./holdings";
 import type { InsightsInput, InsightsRange } from "./insights";
 import { type Rates, monthConverter } from "./month-rates";
+import { byName, colouredByName } from "./order";
 import { type HoldingPoint, type PerformanceInput, holdingSeries } from "./performance";
 import type { PortfolioSnapshot, SplitRow, Target } from "./portfolio";
 import {
@@ -286,19 +294,16 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
 
   const sourceIdsWithEntries = new Set(entrySources.map((r) => r.sourceId));
   const accountIdsWithHoldings = new Set(holdingAccounts.map((r) => r.accountId));
-  return sources
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-    .map(({ createdAt: _, ...s }) => ({
-      ...s,
-      kind: toAssetKind(s.kind),
-      hasEntries: sourceIdsWithEntries.has(s.id),
-      hasHoldings: accountIdsWithHoldings.has(s.id),
-    }));
+  return colouredByName(sources, ASSET_SOURCE_COLORS, FALLBACK_COLOR).map((s) => ({
+    ...s,
+    kind: toAssetKind(s.kind),
+    hasEntries: sourceIdsWithEntries.has(s.id),
+    hasHoldings: accountIdsWithHoldings.has(s.id),
+  }));
 }
 
 /**
- * The Portfolio tab's accounts with holdings, oldest first, each with its holdings (oldest
- * first) and their values for the month (also in the home currency), the account's value
+ * The Portfolio tab's accounts with holdings, A→Z, each with its holdings (A→Z) and their values for the month (also in the home currency), the account's value
  * from them, all at the month's `rates`, and the month it can start from when it has none.
  */
 export async function getPortfolioAccounts(
@@ -314,13 +319,13 @@ export async function getPortfolioAccounts(
         name: financerAssetSources.name,
         currency: financerAssetSources.currency,
         color: financerAssetSources.color,
+        kind: financerAssetSources.kind,
         investable: financerAssetSources.investable,
         createdAt: financerAssetSources.createdAt,
       })
       .from(financerAssetSources)
-      .where(
-        and(eq(financerAssetSources.userId, userId), eq(financerAssetSources.kind, "holdings"))
-      ),
+      // Every source, so an account's colour matches the one the Assets tab gives it.
+      .where(eq(financerAssetSources.userId, userId)),
     db
       .select({
         id: financerHoldings.id,
@@ -351,13 +356,14 @@ export async function getPortfolioAccounts(
 
   const valueByHolding = new Map(values.map((v) => [v.holdingId, v]));
   const latestEarlierMonth = new Map(earlierMonths.map((r) => [r.accountId, r.month]));
-  const byCreation = (a: { createdAt: Date }, b: { createdAt: Date }) =>
-    a.createdAt.getTime() - b.createdAt.getTime();
+  const holdingAccounts = colouredByName(accounts, ASSET_SOURCE_COLORS, FALLBACK_COLOR).filter(
+    (a) => a.kind === "holdings"
+  );
 
-  return accounts.sort(byCreation).map(({ createdAt: _, ...account }) => {
+  return holdingAccounts.map(({ kind: _, ...account }) => {
     const accountHoldings: PortfolioHolding[] = holdings
       .filter((h) => h.accountId === account.id)
-      .sort(byCreation)
+      .sort(byName)
       .map((h) => {
         const v = valueByHolding.get(h.id);
         const value = v ? Number(v.value) : null;
@@ -476,23 +482,21 @@ export async function getPortfolioSnapshot(
           ]
         : []
     );
-  const byCreation = (a: { createdAt: Date }, b: { createdAt: Date }) =>
-    a.createdAt.getTime() - b.createdAt.getTime();
-
   return {
     month,
     homeCurrency,
     rates,
     homeBiasThreshold,
     target,
-    sources: sources.sort(byCreation).map(({ createdAt: _, ...s }) => ({
+    // A→Z, so the checklist and the Assets list read in the same order as everywhere else.
+    sources: sources.sort(byName).map(({ createdAt: _, ...s }) => ({
       ...s,
       kind: toAssetKind(s.kind),
       value: sourceValues.get(s.id) ?? null,
       flow: flows.get(s.id) ?? null,
       splits: splitsOf("sourceId", s.id),
     })),
-    holdings: holdings.sort(byCreation).map(({ createdAt: _, ...h }) => {
+    holdings: holdings.sort(byName).map(({ createdAt: _, ...h }) => {
       const v = valueByHolding.get(h.id);
       return {
         ...h,
@@ -583,9 +587,10 @@ export async function getIncomeSources(userId: string): Promise<IncomeSourceRow[
   ]);
 
   const sourceIdsWithEntries = new Set(entrySources.map((r) => r.sourceId));
-  return sources
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-    .map(({ createdAt: _, ...s }) => ({ ...s, hasEntries: sourceIdsWithEntries.has(s.id) }));
+  return colouredByName(sources, INCOME_SOURCE_COLORS, FALLBACK_COLOR).map((s) => ({
+    ...s,
+    hasEntries: sourceIdsWithEntries.has(s.id),
+  }));
 }
 
 export async function getSpendingCategories(userId: string): Promise<SpendingCategoryRow[]> {
@@ -609,9 +614,10 @@ export async function getSpendingCategories(userId: string): Promise<SpendingCat
 
   const usedNames = new Set(entriesUsing.map((r) => r.category));
 
-  return categories
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-    .map(({ createdAt: _, ...c }) => ({ ...c, hasEntries: usedNames.has(c.name) }));
+  return colouredByName(categories, SPENDING_CATEGORY_COLORS, FALLBACK_COLOR).map((c) => ({
+    ...c,
+    hasEntries: usedNames.has(c.name),
+  }));
 }
 
 export async function getAvailableMonths(userId: string): Promise<string[]> {
@@ -880,13 +886,11 @@ export async function getPerformanceInput(
   const monthRates = await getMonthExchangeRates(months);
 
   return {
-    sources: sources
-      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-      .map(({ createdAt: _, ...s }) => ({
-        ...s,
-        kind: toAssetKind(s.kind),
-        splits: splitsOf("sourceId", s.id),
-      })),
+    sources: colouredByName(sources, ASSET_SOURCE_COLORS, FALLBACK_COLOR).map((s) => ({
+      ...s,
+      kind: toAssetKind(s.kind),
+      splits: splitsOf("sourceId", s.id),
+    })),
     holdings: holdings.map((h) => ({ ...h, splits: splitsOf("holdingId", h.id) })),
     holdingValues,
     values,
