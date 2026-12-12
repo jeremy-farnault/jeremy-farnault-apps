@@ -56,7 +56,6 @@ const GUIDE_PERIODS: Record<number, string> = {
   7: "A week",
   30: "A month",
   90: "Three months",
-  180: "Six months",
 };
 
 const guideLabel = (days: number, outermost: boolean) =>
@@ -212,8 +211,9 @@ export function OrbitView({
           role="img"
           aria-label={`Orbit of ${dots.length} people across ${arcs.length} arcs`}
         >
-          {/* Reference rings at the week / month / quarter marks. Unlabelled on purpose —
-              they calibrate the eye without turning the orbit into a chart. */}
+          {/* Reference rings at the week / month / quarter marks: faint, with no text on the
+              orbit, so they calibrate the eye without turning it into a chart. Hovering one
+              names it. */}
           {GUIDE_DAYS.map((days, i) => (
             <g key={days}>
               <circle

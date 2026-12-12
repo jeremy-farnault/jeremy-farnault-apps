@@ -164,8 +164,6 @@ function normaliseLabel(label: string): string {
  * exists in the destination are repointed at the destination's slot; values with no
  * counterpart are dropped (the feature doc: standing context worth keeping belongs in
  * the free note, not a slot).
- *
- * A no-op until ticket 06 introduces slot templates.
  */
 async function rebaseSlotValues(
   userId: string,
