@@ -4,7 +4,7 @@ export type Npc = PoiBase & {
   category: "npc";
   might: number;
   detectionRadius: number; // meters — how close the player must be for the NPC to notice
-  movementSpeed: number; // m/s — pursuit speed (used from the pursuit-movement ticket onward)
+  movementSpeed: number; // m/s — pursuit speed
 };
 
 // Ownership is derived, not stored here: an NPC currently controls whichever

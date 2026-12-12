@@ -27,7 +27,6 @@ export const EXPLORE_CONFIG = {
 } as const;
 
 export const STUDY_CONFIG = {
-  cost: 0,
   duration: 28800, // seconds (8 hours)
   maxAttributeGain: 5,
 } as const;
