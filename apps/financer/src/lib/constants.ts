@@ -88,13 +88,13 @@ export const SPENDING_CATEGORIES = [
  */
 export const DRIFT_THRESHOLDS = { percent: 0.25, minimum: 500, minMonths: 3 } as const;
 
+/** The home-bias threshold until the user sets their own: 30% of investable equity. */
+export const HOME_BIAS_DEFAULT = 0.3;
+
 /**
  * Insights' FI assumptions until the user sets their own: the 4% withdrawal rate, and a 5%
  * real (after inflation) yearly return. The projection stops after `maxYears`.
  */
-/** The home-bias threshold until the user sets their own: 30% of investable equity. */
-export const HOME_BIAS_DEFAULT = 0.3;
-
 export const FI_DEFAULTS = { withdrawalRate: 0.04, realReturn: 0.05, maxYears: 50 } as const;
 
 /** Each currency's colour in Insights' currency exposure. */
