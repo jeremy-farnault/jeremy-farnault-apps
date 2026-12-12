@@ -23,6 +23,10 @@
       "types": "./src/handle.ts",
       "import": "./src/handle.ts"
     },
+    "./redirect": {
+      "types": "./src/redirect.ts",
+      "import": "./src/redirect.ts"
+    },
     "./settings": {
       "types": "./src/settings.ts",
       "import": "./src/settings.ts"
