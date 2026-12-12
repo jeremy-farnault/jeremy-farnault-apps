@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-spending-modal-fits",
+    date: "2026-12-12",
+    kind: "fixed",
+    title: "Logging spending stays on screen",
+    description:
+      "The spending form no longer grows past the bottom of the window as you add rows: the rows scroll and the Save button stays in view. On a phone it opens full screen.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-alphabetical-lists",
     date: "2026-12-10",
     kind: "improved",

@@ -133,6 +133,10 @@ export function ActionModal({
                 ? "w-full max-w-none sm:max-w-[calc(100vw-2rem)]"
                 : "w-full max-w-[calc(100vw-2rem)]",
               fitMobileViewport && "overflow-hidden sm:h-auto",
+              // Never taller than the window: the content scrolls, the title and buttons stay.
+              fitMobileViewport
+                ? "sm:max-h-[calc(100dvh-4rem)]"
+                : "max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)]",
               borderColor && "border-2",
               SIZE_CLASSES[size],
               "animate-[modal-in_0.3s_ease-in-out]"
@@ -163,7 +167,7 @@ export function ActionModal({
               </div>
             )}
 
-            <div className={cn("flex flex-col gap-4", fitMobileViewport && "flex-1 min-h-0")}>
+            <div className={cn("flex min-h-0 flex-col gap-4", fitMobileViewport && "flex-1")}>
               {icon}
               {title ? (
                 <Dialog.Title className="text-base font-semibold text-(--text)">
@@ -173,11 +177,16 @@ export function ActionModal({
                 <Dialog.Title className="sr-only" />
               )}
               {paragraph && <p className="text-sm text-(--text-secondary)">{paragraph}</p>}
-              {content}
+              {content && (
+                // -m-1 p-1 leaves room for focus rings at the scroll edges.
+                <div className="-m-1 flex min-h-0 flex-1 flex-col overflow-y-auto p-1">
+                  {content}
+                </div>
+              )}
             </div>
 
             {hasButtons && (
-              <div className={cn("mt-6 flex gap-2", size === "large" && "gap-4")}>
+              <div className={cn("mt-6 flex shrink-0 gap-2", size === "large" && "gap-4")}>
                 {secondaryButton && (
                   <Button variant="outline" className="flex-1" onClick={secondaryButton.onClick}>
                     {secondaryButton.label}
