@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { SpotDetailModal } from "./spot-detail-modal";
 
 function MapRefCapture({ mapRef }: { mapRef: React.RefObject<L.Map | null> }) {
   const map = useMap();
@@ -34,7 +35,6 @@ function SpotHoverBubble({ spot, x, y }: { spot: SpotRow; x: number; y: number }
     </div>
   );
 }
-import { SpotDetailModal } from "./spot-detail-modal";
 
 interface PlacerMapProps {
   spots: SpotRow[];
