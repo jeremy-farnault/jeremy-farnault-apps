@@ -9,13 +9,12 @@ import {
   doserPillTypes,
   doserSymptomLogEntries,
   doserSymptomLogs,
-  doserSymptoms,
   withTransaction,
 } from "@jf/db";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { type Medicine, type Symptom, getMedicineForUser, resolveMedicineDay } from "./queries";
+import { type Medicine, getMedicineForUser, resolveMedicineDay } from "./queries";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -170,35 +169,6 @@ export async function clearDayOverrideAction(input: {
       )
     );
   revalidatePath("/", "layout");
-}
-
-/**
- * Creates a custom symptom tag, or returns the existing one if a case-insensitive match already
- * exists — checked against both global presets and this user's own customs, so a user can't end up
- * with a redundant tag sitting next to an existing one of (almost) the same name.
- */
-export async function createSymptomAction(name: string): Promise<Symptom> {
-  const userId = await getAuthUserId();
-  const trimmedName = name.trim();
-
-  const [existing] = await db
-    .select()
-    .from(doserSymptoms)
-    .where(
-      and(
-        or(isNull(doserSymptoms.userId), eq(doserSymptoms.userId, userId)),
-        eq(sql`lower(${doserSymptoms.name})`, trimmedName.toLowerCase())
-      )
-    );
-  if (existing) return existing;
-
-  const [symptom] = await db
-    .insert(doserSymptoms)
-    .values({ userId, name: trimmedName, isCustom: true })
-    .returning();
-  if (!symptom) throw new Error("Failed to create symptom");
-  revalidatePath("/", "layout");
-  return symptom;
 }
 
 /**
