@@ -14,7 +14,6 @@ type Props = {
   onClose: () => void;
   medicine?: Medicine;
   initialTypes?: PillType[];
-  onCreated?: (medicine: Medicine) => void;
 };
 
 type TypeRow = {
@@ -41,7 +40,7 @@ function makeEmptyType(): TypeRow {
   return { key: crypto.randomUUID(), name: "", color: DEFAULT_PILL_TYPE_COLOR, days: "" };
 }
 
-export function MedicineFormModal({ isOpen, onClose, medicine, initialTypes, onCreated }: Props) {
+export function MedicineFormModal({ isOpen, onClose, medicine, initialTypes }: Props) {
   const isEditMode = !!medicine;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -144,8 +143,7 @@ export function MedicineFormModal({ isOpen, onClose, medicine, initialTypes, onC
         if (isEditMode && medicine) {
           await updateMedicineAction({ id: medicine.id, ...input });
         } else {
-          const newMedicine = await createMedicineAction(input);
-          onCreated?.(newMedicine);
+          await createMedicineAction(input);
         }
         toast.success(isEditMode ? "Medicine updated" : "Medicine created");
         router.refresh();
