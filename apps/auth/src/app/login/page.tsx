@@ -1,6 +1,7 @@
 "use client";
 
 import { signIn } from "@jf/auth/client";
+import { safeRedirect } from "@jf/auth/redirect";
 import { TextInput } from "@jf/ui";
 import { apps } from "@jf/ui/config/apps";
 import { GoogleLogoIcon } from "@phosphor-icons/react";
@@ -10,7 +11,8 @@ import { Suspense, useState } from "react";
 
 function LoginForm() {
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect");
+  // Only one of the apps: a raw `?redirect=` could run script here or leave the site.
+  const redirect = safeRedirect(searchParams.get("redirect"), "") || null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
