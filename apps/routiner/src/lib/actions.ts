@@ -5,7 +5,7 @@ import { db, routinerHabits, routinerLogs } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { type Habit, type SortOption, getHabit, getHabits, searchHabits } from "./queries";
+import { type Habit, getHabit, searchHabits } from "./queries";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -14,11 +14,6 @@ async function getAuthUserId(): Promise<string> {
 }
 
 // ─── Read actions ─────────────────────────────────────────────────────────────
-
-export async function getHabitsAction(sort?: SortOption): Promise<Habit[]> {
-  const userId = await getAuthUserId();
-  return getHabits(userId, sort);
-}
 
 export async function searchHabitsAction(query: string): Promise<Habit[]> {
   if (!query.trim()) return [];
