@@ -6,7 +6,7 @@ import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 export type Folder = typeof folders.$inferSelect;
 export type Note = typeof notes.$inferSelect;
 
-export { type SortOption, type GridItem, sortItems } from "./grid-utils";
+export type { SortOption, GridItem } from "./grid-utils";
 export { getDescendantIds, computeFolderEffectiveDates } from "./folder-utils";
 
 // ─── Queries ─────────────────────────────────────────────────────────────────

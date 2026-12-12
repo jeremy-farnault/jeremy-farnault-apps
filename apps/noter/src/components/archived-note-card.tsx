@@ -1,9 +1,9 @@
 "use client";
 
 import { deleteNote, restoreNote } from "@/lib/actions";
-import { renderToHtml } from "@/lib/note-body-utils";
 import type { Note } from "@/lib/queries";
 import { ActionModal, cn, isDarkSurface } from "@jf/ui";
+import { renderToHtml } from "@jf/ui/rich-text";
 import { ArrowCounterClockwiseIcon, DotsThreeVerticalIcon, TrashIcon } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
