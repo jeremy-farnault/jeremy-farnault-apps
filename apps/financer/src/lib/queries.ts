@@ -253,20 +253,6 @@ export async function getAssetEntriesForMonth(
   return rows.map((r) => ({ id: r.id, sourceId: r.sourceId, value: Number(r.value) }));
 }
 
-export async function getAssetsAvailableMonths(userId: string): Promise<string[]> {
-  const entryMonths = await db
-    .selectDistinct({ month: financerAssetEntries.month })
-    .from(financerAssetEntries)
-    .where(eq(financerAssetEntries.userId, userId));
-
-  const currentMonth = getCurrentMonth();
-  const all = new Set(entryMonths.map((r) => r.month));
-  all.delete(currentMonth);
-
-  const past = Array.from(all).sort((a, b) => b.localeCompare(a));
-  return [currentMonth, ...past];
-}
-
 export async function getAssetSources(userId: string): Promise<AssetSourceRow[]> {
   const [sources, entrySources, holdingAccounts] = await Promise.all([
     db
@@ -554,20 +540,6 @@ export async function getIncomeEntriesForMonth(
   return rows.map((r) => ({ id: r.id, sourceId: r.sourceId, value: Number(r.value) }));
 }
 
-export async function getIncomeAvailableMonths(userId: string): Promise<string[]> {
-  const entryMonths = await db
-    .selectDistinct({ month: financerIncomeEntries.month })
-    .from(financerIncomeEntries)
-    .where(eq(financerIncomeEntries.userId, userId));
-
-  const currentMonth = getCurrentMonth();
-  const all = new Set(entryMonths.map((r) => r.month));
-  all.delete(currentMonth);
-
-  const past = Array.from(all).sort((a, b) => b.localeCompare(a));
-  return [currentMonth, ...past];
-}
-
 export async function getIncomeSources(userId: string): Promise<IncomeSourceRow[]> {
   const [sources, entrySources] = await Promise.all([
     db
@@ -620,20 +592,6 @@ export async function getSpendingCategories(userId: string): Promise<SpendingCat
   }));
 }
 
-export async function getAvailableMonths(userId: string): Promise<string[]> {
-  const entryMonths = await db
-    .selectDistinct({ month: financerEntries.month })
-    .from(financerEntries)
-    .where(eq(financerEntries.userId, userId));
-
-  const currentMonth = getCurrentMonth();
-  const all = new Set(entryMonths.map((r) => r.month));
-  all.delete(currentMonth);
-
-  const past = Array.from(all).sort((a, b) => b.localeCompare(a));
-  return [currentMonth, ...past];
-}
-
 export async function getHomeCurrency(userId: string): Promise<string> {
   const [row] = await db
     .select({ homeCurrency: financerUserSettings.homeCurrency })
@@ -642,9 +600,8 @@ export async function getHomeCurrency(userId: string): Promise<string> {
   return row?.homeCurrency ?? "USD";
 }
 
-/** Insights' FI assumptions, as fractions: the user's own, or the defaults. */
 /** The home-bias threshold, as a fraction; the default until the user sets one. */
-export async function getHomeBiasThreshold(userId: string): Promise<number> {
+async function getHomeBiasThreshold(userId: string): Promise<number> {
   const [row] = await db
     .select({ threshold: financerUserSettings.homeBiasThreshold })
     .from(financerUserSettings)
@@ -653,7 +610,7 @@ export async function getHomeBiasThreshold(userId: string): Promise<number> {
 }
 
 /** The Portfolio target: its percents and the profile it started from; null until one is picked. */
-export async function getTarget(userId: string): Promise<Target | null> {
+async function getTarget(userId: string): Promise<Target | null> {
   const [[settings], rows] = await Promise.all([
     db
       .select({ profile: financerUserSettings.targetProfile })
@@ -673,7 +630,8 @@ export async function getTarget(userId: string): Promise<Target | null> {
   return { profile, percents };
 }
 
-export async function getFiAssumptions(
+/** Insights' FI assumptions, as fractions: the user's own, or the defaults. */
+async function getFiAssumptions(
   userId: string
 ): Promise<{ withdrawalRate: number; realReturn: number }> {
   const [row] = await db
@@ -736,12 +694,15 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
   // Each month converts at its own month rates (the current month at the live rates).
   const convert = monthConverter(rates, homeCurrency);
 
-  const result = new Map<string, MonthlyTotals>(
-    months.map((m) => [
-      m,
-      { month: m, spending: 0, assets: {}, debts: {}, income: {}, spendingByCategory: {} },
-    ])
-  );
+  const totals: MonthlyTotals[] = months.map((m) => ({
+    month: m,
+    spending: 0,
+    assets: {},
+    debts: {},
+    income: {},
+    spendingByCategory: {},
+  }));
+  const result = new Map(totals.map((t) => [t.month, t]));
 
   for (const row of entries) {
     const entry = result.get(row.month);
@@ -769,17 +730,9 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
     }
   }
 
-  return months.map((m) => result.get(m)!);
+  return totals;
 }
 
-/**
- * Everything the Insights tab reads: the whole history, each row in its own currency, with
- * the month rates for every month in it and the home currency. `buildInsights` does the rest.
- */
-/**
- * What the performance module computes from: every asset source, every asset entry and net
- * flow, the month rates for every month they touch plus the current and viewed months.
- */
 /** Each holding's value over time in the home currency, for the lines on Portfolio › Allocation. */
 export async function getHoldingHistory(
   userId: string,
@@ -803,6 +756,10 @@ export async function getHoldingHistory(
   return holdingSeries({ holdings, holdingValues, monthRates, homeCurrency });
 }
 
+/**
+ * What the performance module computes from: every asset source, every asset entry and net
+ * flow, the month rates for every month they touch plus the current and viewed months.
+ */
 export async function getPerformanceInput(
   userId: string,
   range: InsightsRange,
@@ -903,6 +860,10 @@ export async function getPerformanceInput(
   };
 }
 
+/**
+ * Everything the Insights tab reads: the whole history, each row in its own currency, with
+ * the month rates for every month in it and the home currency. `buildInsights` does the rest.
+ */
 export async function getInsightsInput(
   userId: string,
   range: InsightsRange,
