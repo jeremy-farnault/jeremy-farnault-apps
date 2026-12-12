@@ -6,6 +6,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getDescendantIds } from "./folder-utils";
+import { assertOwnFolder } from "./ownership";
 import { type Note, getAllFolders, searchNotes } from "./queries";
 
 async function getAuthUserId(): Promise<string> {
@@ -19,6 +20,7 @@ async function getAuthUserId(): Promise<string> {
 export async function createFolder(parentFolderId: string | null, name: string): Promise<void> {
   if (!name.trim()) throw new Error("Name is required");
   const userId = await getAuthUserId();
+  await assertOwnFolder(parentFolderId, userId);
   await db.insert(folders).values({
     userId,
     parentFolderId,
@@ -42,6 +44,7 @@ export async function moveFolder(
   newParentFolderId: string | null
 ): Promise<void> {
   const userId = await getAuthUserId();
+  await assertOwnFolder(newParentFolderId, userId);
   if (newParentFolderId !== null) {
     const allFolders = await getAllFolders(userId);
     const descendantIds = getDescendantIds(folderId, allFolders);
@@ -132,6 +135,7 @@ export async function createNote(
   color: string
 ): Promise<string> {
   const userId = await getAuthUserId();
+  await assertOwnFolder(parentFolderId, userId);
   const result = await db
     .insert(notes)
     .values({
@@ -246,6 +250,7 @@ export async function searchNotesAction(query: string): Promise<Note[]> {
 
 export async function moveNote(noteId: string, newParentFolderId: string | null): Promise<void> {
   const userId = await getAuthUserId();
+  await assertOwnFolder(newParentFolderId, userId);
   await db
     .update(notes)
     .set({ parentFolderId: newParentFolderId, updatedAt: new Date() })
