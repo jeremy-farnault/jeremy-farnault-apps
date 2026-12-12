@@ -30,6 +30,14 @@ export type ClasserResult = {
 // Refuses signed-out users and users below Classer's gate (it stores photos).
 const getUserId = () => requireAppAccess("classer");
 
+/**
+ * Throws unless `key` is null or one of the user's uploads (`classer/<userId>/…`): the key
+ * comes from the browser, and a stored key is later shown and deleted.
+ */
+function assertOwnImageKey(key: string | null, userId: string): void {
+  if (key !== null && !key.startsWith(`classer/${userId}/`)) throw new Error("Invalid image");
+}
+
 export async function generatePresignedUploadUrlAction(
   filename: string
 ): Promise<{ key: string; url: string }> {
@@ -42,6 +50,7 @@ export async function createClasserAction(input: {
   imageKey: string | null;
 }): Promise<ClasserResult> {
   const userId = await getUserId();
+  assertOwnImageKey(input.imageKey, userId);
   const { id } = await insertClasser(userId, input);
   return {
     id,
@@ -128,6 +137,7 @@ export async function updateClasserAction(input: {
   removeImage: boolean;
 }): Promise<ClasserResult> {
   const userId = await getUserId();
+  assertOwnImageKey(input.imageKey, userId);
   const existing = await getClasserById(userId, input.id);
   if (!existing) throw new Error("Classer not found");
 
@@ -175,6 +185,9 @@ export async function createItemAction(input: {
   itemCount: number;
 }): Promise<ItemResult> {
   const userId = await getUserId();
+  assertOwnImageKey(input.imageKey, userId);
+  // The classer id comes from the browser: the item must go into one of the user's classers.
+  if (!(await getClasserById(userId, input.classerId))) throw new Error("Classer not found");
 
   const { id } = await withTransaction(async (tx) => {
     // Two-step rank shift to avoid unique constraint violations during bulk update.
@@ -240,6 +253,7 @@ export async function updateItemAction(input: {
   itemCount: number;
 }): Promise<ItemResult> {
   const userId = await getUserId();
+  assertOwnImageKey(input.imageKey, userId);
   const existing = await getClasserItemById(userId, input.id);
   if (!existing) throw new Error("Item not found");
 
