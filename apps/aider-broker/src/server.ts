@@ -37,14 +37,16 @@ function handleHealth(req: IncomingMessage, res: ServerResponse, config: BrokerC
   res.end(JSON.stringify({ ok: true, service: "aider-broker", models: config.models }));
 }
 
+/**
+ * A message a caller may send: the user's turns and Aider's earlier replies. `system` and
+ * `tool` are the broker's own: accepting them would let a caller replace the persona (and
+ * today's date the tools rely on) or fake a tool's result.
+ */
 function isChatMessage(value: unknown): value is ChatMessage {
   if (typeof value !== "object" || value === null) return false;
   const role = (value as { role?: unknown }).role;
   const content = (value as { content?: unknown }).content;
-  return (
-    (role === "user" || role === "assistant" || role === "system" || role === "tool") &&
-    typeof content === "string"
-  );
+  return (role === "user" || role === "assistant") && typeof content === "string";
 }
 
 function isChatRequestBody(value: unknown): value is ChatRequestBody {
