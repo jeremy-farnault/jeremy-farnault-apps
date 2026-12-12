@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 }
 
 interface ChatRequestMessage {
-  role: string;
+  role: "user" | "assistant";
   content: string;
 }
 
@@ -58,7 +58,10 @@ function isChatRequestBody(value: unknown): value is ChatRequestBody {
       (m) =>
         typeof m === "object" &&
         m !== null &&
-        typeof (m as { role?: unknown }).role === "string" &&
+        // Only the user's turns and Aider's replies: system and tool messages are the
+        // broker's own, and a client sending them could replace the persona or fake a tool.
+        ((m as { role?: unknown }).role === "user" ||
+          (m as { role?: unknown }).role === "assistant") &&
         typeof (m as { content?: unknown }).content === "string"
     )
   );
@@ -85,7 +88,7 @@ export async function POST(request: NextRequest) {
   }
   if (!isChatRequestBody(body)) {
     return NextResponse.json(
-      { error: "Body must be { messages: { role, content }[] }" },
+      { error: "Body must be { model, messages: { role: user | assistant, content }[] }" },
       { status: 400 }
     );
   }
@@ -99,7 +102,11 @@ export async function POST(request: NextRequest) {
         "X-Aider-User-Id": session.user.id,
         "content-type": "application/json",
       },
-      body: JSON.stringify(body),
+      // Rebuilt, not forwarded: only the fields the broker should see reach it.
+      body: JSON.stringify({
+        model: body.model,
+        messages: body.messages.map(({ role, content }) => ({ role, content })),
+      }),
     });
   } catch {
     return NextResponse.json({ error: "Backend unreachable" }, { status: 502 });
