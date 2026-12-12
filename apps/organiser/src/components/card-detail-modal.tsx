@@ -121,8 +121,6 @@ export function CardDetailModal({
         onClose={onClose}
         size="large"
         title="Edit card"
-        mobilePosition="top"
-        fitMobileViewport
         headerActions={
           <button
             type="button"
