@@ -119,7 +119,7 @@ export default function SignUpPage() {
       <header className="sticky top-0 z-40 flex h-14 w-full items-center pt-3">
         <div className="flex items-center gap-3">
           {apps
-            .filter((app) => ["notes", "journaler"].includes(app.id))
+            .filter((app) => ["noter", "journaler"].includes(app.id))
             .map((app) => (
               <a key={app.id} href={app.href} aria-label={app.name}>
                 <app.icon
