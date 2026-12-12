@@ -77,7 +77,7 @@ describe("Exposer's gate", () => {
       description: null,
       date: "2026-11-30",
       visibility: "public" as const,
-      photos: [{ storageKey: "k", width: 1, height: 1 }],
+      photos: [{ storageKey: "exposer/visitor/photo.jpg", width: 1, height: 1 }],
       tags: [],
     };
     await expect(createItemAction(input)).rejects.toThrow("Forbidden");

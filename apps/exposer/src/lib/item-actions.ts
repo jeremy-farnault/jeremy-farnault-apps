@@ -40,6 +40,21 @@ export type EditItem = {
 // Making and changing a portfolio is gated (Exposer stores photos); viewing one isn't.
 const requireUserId = () => requireAppAccess("exposer");
 
+/**
+ * Throws unless every photo is one of the user's uploads (`exposer/<userId>/…`) with a sane
+ * size: the keys come from the browser, and a stored key is shown publicly and later deleted.
+ */
+function assertOwnPhotos(photos: PhotoInput[], userId: string): void {
+  for (const p of photos) {
+    if (typeof p.storageKey !== "string" || !p.storageKey.startsWith(`exposer/${userId}/`)) {
+      throw new Error("Invalid photo.");
+    }
+    if (!Number.isInteger(p.width) || !Number.isInteger(p.height) || p.width < 1 || p.height < 1) {
+      throw new Error("Invalid photo size.");
+    }
+  }
+}
+
 export async function generatePresignedUploadUrlAction(
   filename: string
 ): Promise<{ key: string; url: string }> {
@@ -56,6 +71,7 @@ export async function createItemAction(input: {
 }): Promise<void> {
   const userId = await requireUserId();
   if (input.photos.length === 0) throw new Error("An item needs at least one photo.");
+  assertOwnPhotos(input.photos, userId);
 
   // Tags are resolved (create-or-reuse) up front; independent of the item transaction.
   const tagIds = await resolveTagIds(userId, input.tags);
@@ -100,6 +116,7 @@ export async function updateItemAction(input: {
 }): Promise<void> {
   const userId = await requireUserId();
   if (input.photos.length === 0) throw new Error("An item needs at least one photo.");
+  assertOwnPhotos(input.photos, userId);
 
   // Ownership check.
   const [existing] = await db
