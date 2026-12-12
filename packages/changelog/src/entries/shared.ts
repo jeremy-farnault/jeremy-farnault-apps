@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-install-to-home-screen",
+    date: "2026-12-12",
+    kind: "fixed",
+    title: "Add to Home Screen works again",
+    description:
+      "Installing the app on a phone or computer now picks up its real name, icon and offline support. Before, the browser couldn't read them and installed a plain bookmark instead.",
+    apps: ["classer", "doser", "financer", "journaler", "organiser", "placer", "unifier"],
+  },
+  {
     id: "all-enter-in-notes",
     date: "2026-12-12",
     kind: "fixed",

@@ -17,6 +17,8 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!changelog|api/auth|_next/static|_next/image|favicon\\.ico|sw\\.js|manifest\\.json|background\\.svg|icons/).*)",
+    // The service worker, manifest, icons and favicon must load without a session: the browser
+    // fetches them on its own, and installing the app needs them.
+    "/((?!changelog|api/auth|_next/static|_next/image|favicon\\.ico|favicon\\.png|background\\.svg|sw\\.js|manifest\\.json|icons/).*)",
   ],
 };
