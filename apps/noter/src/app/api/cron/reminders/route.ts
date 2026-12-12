@@ -1,26 +1,8 @@
+import { isStale, nextScheduledAt } from "@/lib/reminder-schedule";
 import { db, notes, pushSubscriptions, reminders } from "@jf/db";
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import webpush from "web-push";
-
-function nextScheduledAt(scheduledAt: Date, repeatRule: string): Date {
-  const next = new Date(scheduledAt);
-  switch (repeatRule) {
-    case "DAILY":
-      next.setDate(next.getDate() + 1);
-      break;
-    case "WEEKLY":
-      next.setDate(next.getDate() + 7);
-      break;
-    case "MONTHLY":
-      next.setMonth(next.getMonth() + 1);
-      break;
-    case "YEARLY":
-      next.setFullYear(next.getFullYear() + 1);
-      break;
-  }
-  return next;
-}
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -61,8 +43,13 @@ export async function GET(request: Request) {
     subscriptionsByUser.set(sub.userId, list);
   }
 
+  let pushed = 0;
   for (const reminder of dueReminders) {
-    const subscriptions = subscriptionsByUser.get(reminder.userId) ?? [];
+    // Too old to be useful: move it on without a push (see STALE_AFTER_MS).
+    const subscriptions = isStale(reminder.scheduledAt, now)
+      ? []
+      : (subscriptionsByUser.get(reminder.userId) ?? []);
+    if (subscriptions.length > 0) pushed += 1;
 
     const payload = JSON.stringify({
       title: reminder.title,
@@ -95,7 +82,7 @@ export async function GET(request: Request) {
       await db
         .update(reminders)
         .set({
-          scheduledAt: nextScheduledAt(reminder.scheduledAt, reminder.repeatRule),
+          scheduledAt: nextScheduledAt(reminder.scheduledAt, reminder.repeatRule, now),
           firedAt: now,
           updatedAt: now,
         })
@@ -103,5 +90,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, processed: dueReminders.length });
+  return NextResponse.json({ ok: true, processed: dueReminders.length, pushed });
 }

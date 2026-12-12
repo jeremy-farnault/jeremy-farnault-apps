@@ -11,7 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Call reminders cron
+        # Fails on anything but a 200: curl -f lets a 3xx through, which hid a redirect to login.
         run: |
-          curl -f -X GET \
+          code=$(curl -sS -o response.json -w '%{http_code}' -X GET \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            "${{ secrets.NOTER_URL }}/api/cron/reminders"
+            "${{ secrets.NOTER_URL }}/api/cron/reminders")
+          cat response.json; echo
+          test "$code" = 200
