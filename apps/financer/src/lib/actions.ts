@@ -899,7 +899,15 @@ export async function addIncomeEntry(
 ): Promise<void> {
   const numericValue = Number(value);
   if (!value.trim() || Number.isNaN(numericValue)) throw new Error("Value must be a valid number");
+  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
   const userId = await getAuthUserId();
+  // The source id comes from the browser: the entry must go to one of the user's sources.
+  const [source] = await db
+    .select({ id: financerIncomeSources.id })
+    .from(financerIncomeSources)
+    .where(and(eq(financerIncomeSources.id, sourceId), eq(financerIncomeSources.userId, userId)))
+    .limit(1);
+  if (!source) throw new Error("Income source not found");
   await db.insert(financerIncomeEntries).values({ userId, sourceId, value, month });
   revalidatePath("/", "layout");
 }
