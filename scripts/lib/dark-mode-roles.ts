@@ -1,7 +1,6 @@
 /**
- * How raw grey shades map onto the role tokens from `@jf/ui` globals. Shared by the codemod
- * (`scripts/dark-mode-codemod.ts`), which rewrites usages, and the lint check
- * (`scripts/check-raw-colors.ts`), which suggests the rewrite for any that come back.
+ * How raw grey shades map onto the role tokens from `@jf/ui` globals. Used by the lint check
+ * (`scripts/check-raw-colors.ts`), which suggests the rewrite for any raw shade it finds.
  *
  * The role list and what each role is for: the comment block at the top of the token section
  * in `packages/ui/src/globals.css`.
