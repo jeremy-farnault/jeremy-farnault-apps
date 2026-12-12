@@ -15,9 +15,13 @@ import {
 } from "@/lib/actions";
 import { formatAgo, formatPrice, formatShortDate, storeLabel } from "@/lib/format";
 import { uploadItemImage } from "@/lib/item-image";
-import { SEARCHABLE_STORES, STEAM_REGIONS, type Store } from "@/lib/price-reader";
 import { minorDigits, toMinorUnits } from "@/lib/price-reader/money";
 import { PS_REGIONS } from "@/lib/price-reader/ps-store";
+import { STEAM_REGIONS } from "@/lib/price-reader/steam";
+// Not the `@/lib/price-reader` barrel: it imports @jf/db, which would ship the database
+// driver to the browser.
+import { SEARCHABLE_STORES } from "@/lib/price-reader/stores";
+import type { Store } from "@/lib/price-reader/types";
 import type { ItemDetail } from "@/lib/queries";
 import {
   type ItemSummary,

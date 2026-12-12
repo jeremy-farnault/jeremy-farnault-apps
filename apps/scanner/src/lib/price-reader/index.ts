@@ -24,6 +24,7 @@ import { parseLink, storeFor } from "./url";
 export type { Edition, ReadResult, Reading, RejectionReason, SearchHit, Store } from "./types";
 export { normalizeUrl, parseLink, storeFor } from "./url";
 export { STEAM_REGIONS, defaultSteamRegion } from "./steam";
+export { SEARCHABLE_STORES } from "./stores";
 
 // A desktop browser's user agent: shops serve their full page, structured data included,
 // to browsers.
@@ -96,9 +97,6 @@ export async function readPrice(input: string, options: ReadOptions = {}): Promi
 
   return finish(readGenericPage(page.html, page.url), { store, region: null, editionId });
 }
-
-/** The stores that can look a product up by name. Web shops can't: there's no common search. */
-export const SEARCHABLE_STORES: readonly Store[] = ["ps-store", "steam"];
 
 /** `unavailable`: the store refuses searches for now (the PS Store's query hash went stale). */
 export type SearchResult =
