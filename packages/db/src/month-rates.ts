@@ -105,3 +105,22 @@ function lastRate(daily: DailyRates, dates: string[], currency: string): number 
   }
   return undefined;
 }
+
+/**
+ * The supported currencies' rates from an open.er-api.com response, or null when the response
+ * isn't usable (an error, a missing `rates` map). A currency the response lacks, or gives a
+ * non-positive rate for, is left out: the caller keeps its cached rate rather than storing a
+ * made-up 1, which would then convert that currency at par.
+ */
+export function parseRatesResponse(json: unknown, currencies: readonly string[]): Rates | null {
+  if (typeof json !== "object" || json === null) return null;
+  const { result, rates } = json as { result?: unknown; rates?: unknown };
+  if (result !== undefined && result !== "success") return null;
+  if (typeof rates !== "object" || rates === null) return null;
+  const out: Rates = {};
+  for (const currency of currencies) {
+    const rate = (rates as Record<string, unknown>)[currency];
+    if (typeof rate === "number" && Number.isFinite(rate) && rate > 0) out[currency] = rate;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
