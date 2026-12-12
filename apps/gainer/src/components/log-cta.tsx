@@ -225,7 +225,7 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
         title={exerciseStep === "type" ? `Type for "${selected}"` : "Add exercise"}
         size="large"
         primaryButton={{
-          label: exerciseStep === "type" ? "Add" : "Add",
+          label: "Add",
           loading: isExercisePending,
           onClick: handleExerciseConfirm,
           disabled: exerciseStep === "search" ? !selected : false,
