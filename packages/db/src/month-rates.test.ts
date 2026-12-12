@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backfillRows, resolveMonthRates } from "./month-rates";
+import { backfillRows, parseRatesResponse, resolveMonthRates } from "./month-rates";
 
 const live = { USD: 1, EUR: 0.9, SEK: 9.8 };
 
@@ -144,5 +144,32 @@ describe("backfillRows", () => {
       { currency: "SEK", month: "2025-12", rate: 9.2 },
       { currency: "SEK", month: "2026-01", rate: 9.1 },
     ]);
+  });
+});
+
+describe("parseRatesResponse", () => {
+  const currencies = ["USD", "EUR", "SEK"] as const;
+
+  it("reads the supported currencies' rates", () => {
+    expect(
+      parseRatesResponse(
+        { result: "success", rates: { USD: 1, EUR: 0.92, SEK: 10.5, THB: 35 } },
+        currencies
+      )
+    ).toEqual({ USD: 1, EUR: 0.92, SEK: 10.5 });
+  });
+
+  it("leaves out a missing or broken rate instead of making it 1", () => {
+    expect(
+      parseRatesResponse({ result: "success", rates: { USD: 1, EUR: 0, SEK: "10" } }, currencies)
+    ).toEqual({ USD: 1 });
+  });
+
+  it("refuses an error response or one without rates", () => {
+    expect(parseRatesResponse({ result: "error", "error-type": "quota" }, currencies)).toBeNull();
+    expect(parseRatesResponse({ result: "success" }, currencies)).toBeNull();
+    expect(parseRatesResponse({ result: "success", rates: {} }, currencies)).toBeNull();
+    expect(parseRatesResponse("<html>", currencies)).toBeNull();
+    expect(parseRatesResponse(null, currencies)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { inArray, sql } from "drizzle-orm";
 
 import { db } from "./client";
-import { type Rates, resolveMonthRates } from "./month-rates";
+import { type Rates, parseRatesResponse, resolveMonthRates } from "./month-rates";
 import { exchangeRates, monthExchangeRates } from "./schema/exchange-rates";
 
 export const SUPPORTED_CURRENCIES = [
@@ -18,13 +18,19 @@ export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+const FETCH_TIMEOUT_MS = 10_000;
+
 /**
  * USD-based rates for every supported currency, as a currency → rate map. Converting
  * `amount` from A to B is `amount * (rates[B] / rates[A])`.
  *
  * Served from the `exchange_rates` cache, which is refilled from open.er-api.com when a
  * currency is missing or the rows are more than a day old. Each refill also saves the rates
- * as the current month's month rates.
+ * it fetched as the current month's month rates.
+ *
+ * A failed or partial refill never stores a made-up rate: currencies the API didn't return
+ * keep their cached rate, and when the API fails outright the cached rates are served as
+ * they are, however old. Only an empty cache with a failing API throws.
  */
 export async function getExchangeRates(): Promise<Record<string, number>> {
   const rows = await db
@@ -35,28 +41,55 @@ export async function getExchangeRates(): Promise<Record<string, number>> {
     })
     .from(exchangeRates)
     .where(inArray(exchangeRates.currency, [...SUPPORTED_CURRENCIES]));
+  const cached: Rates = Object.fromEntries(rows.map((r) => [r.currency, Number(r.rate)]));
 
   const stale =
     rows.length < SUPPORTED_CURRENCIES.length ||
     rows.some((r) => Date.now() - r.updatedAt.getTime() > MAX_AGE_MS);
+  if (!stale) return cached;
 
-  if (stale) {
-    const res = await fetch("https://open.er-api.com/v6/latest/USD");
-    const json = (await res.json()) as { rates: Record<string, number> };
-    const fresh = SUPPORTED_CURRENCIES.map((c) => ({
-      currency: c,
-      rate: String(json.rates[c] ?? 1),
-      updatedAt: new Date(),
-    }));
-    await db
-      .delete(exchangeRates)
-      .where(inArray(exchangeRates.currency, [...SUPPORTED_CURRENCIES]));
-    await db.insert(exchangeRates).values(fresh);
-    await captureMonthRates(fresh);
-    return Object.fromEntries(fresh.map((r) => [r.currency, Number(r.rate)]));
+  const fetched = await fetchRates();
+  if (!fetched) {
+    if (rows.length === 0) throw new Error("No exchange rates: the rates API failed");
+    return cached;
   }
 
-  return Object.fromEntries(rows.map((r) => [r.currency, Number(r.rate)]));
+  const updatedAt = new Date();
+  const fresh = Object.entries(fetched).map(([currency, rate]) => ({
+    currency,
+    rate: String(rate),
+    updatedAt,
+  }));
+  // An upsert, not delete + insert: two refreshes at once both succeed, and a failure
+  // halfway leaves the old rows in place.
+  await db
+    .insert(exchangeRates)
+    .values(fresh)
+    .onConflictDoUpdate({
+      target: exchangeRates.currency,
+      set: { rate: sql`excluded.rate`, updatedAt: sql`excluded.updated_at` },
+    });
+  await captureMonthRates(fresh);
+  return { ...cached, ...fetched };
+}
+
+/** The supported currencies' rates from open.er-api.com, or null when the call fails. */
+async function fetchRates(): Promise<Rates | null> {
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.error(`Fetching exchange rates failed: HTTP ${res.status}`);
+      return null;
+    }
+    const rates = parseRatesResponse(await res.json(), SUPPORTED_CURRENCIES);
+    if (!rates) console.error("Fetching exchange rates failed: unusable response");
+    return rates;
+  } catch (error) {
+    console.error("Fetching exchange rates failed", error);
+    return null;
+  }
 }
 
 /**
