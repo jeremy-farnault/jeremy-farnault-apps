@@ -10,7 +10,6 @@
     "lint:fix": "biome check --write .",
     "type-check": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "playwright test",
     "clean": "rimraf .next dist"
   },
   "dependencies": {
@@ -32,8 +31,6 @@
   },
   "devDependencies": {
     "@jf/config": "workspace:*",
-    "@jf/testing": "workspace:*",
-    "@playwright/test": "^1.50.0",
     "@tailwindcss/postcss": "^4.2.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
