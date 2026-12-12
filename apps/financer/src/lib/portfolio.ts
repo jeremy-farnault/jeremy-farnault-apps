@@ -157,6 +157,28 @@ export const CHECKLIST_KINDS = [
 
 export type ChecklistKind = (typeof CHECKLIST_KINDS)[number];
 
+/** The kinds about a value: a missing holding value, asset value or net flow. The rest are tags. */
+const VALUE_KINDS: readonly ChecklistKind[] = [
+  "accountWithoutValues",
+  "sourceWithoutValue",
+  "flowMissing",
+];
+
+/**
+ * The checklist's heading, telling missing values from tags left to refine, so a tagging gap
+ * doesn't send you looking for values: "2 values missing · 4 tags to refine", or
+ * "Values all in · 4 tags to refine". Null when nothing is missing.
+ */
+export function checklistHeading(items: ChecklistItem[]): string | null {
+  const values = items.filter((item) => VALUE_KINDS.includes(item.kind)).length;
+  const tags = items.length - values;
+  if (items.length === 0) return null;
+  const valuePart =
+    values === 0 ? "Values all in" : `${values} ${values === 1 ? "value" : "values"} missing`;
+  const tagPart = tags === 0 ? null : `${tags} ${tags === 1 ? "tag" : "tags"} to refine`;
+  return tagPart ? `${valuePart} · ${tagPart}` : valuePart;
+}
+
 /** One thing missing for the month, and what it's about. */
 export type ChecklistItem = {
   kind: ChecklistKind;

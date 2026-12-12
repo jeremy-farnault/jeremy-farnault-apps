@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChecklistItem } from "@/lib/portfolio";
+import { type ChecklistItem, checklistHeading } from "@/lib/portfolio";
 import { NO_SPLITS, type Splits, splitSum } from "@/lib/portfolio-lists";
 import { CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -89,9 +89,7 @@ export function PortfolioChecklist({
       id={CHECKLIST_ANCHOR}
       className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3"
     >
-      <h2 className="text-sm font-medium text-(--text)">
-        This month: {items.length} {items.length === 1 ? "thing" : "things"} missing
-      </h2>
+      <h2 className="text-sm font-medium text-(--text)">This month: {checklistHeading(items)}</h2>
       <ul className="flex flex-col">
         {items.map((item) => {
           const key = `${item.kind}:${item.about.id}:${item.dimension ?? ""}`;

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-checklist-heading",
+    date: "2026-12-12",
+    kind: "fixed",
+    title: "The monthly checklist tells values from tags",
+    description:
+      "The Portfolio checklist now says how many values are missing and how many tags are left to refine, so a tagging gap no longer reads as missing values.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-spending-modal-fits",
     date: "2026-12-12",
     kind: "fixed",
