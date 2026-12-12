@@ -19,7 +19,6 @@ import {
 type Props = {
   note: Note | null;
   parentFolderId: string | null;
-  allFolders: Folder[];
   onClose: () => void;
 };
 

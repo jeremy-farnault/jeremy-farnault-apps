@@ -1,9 +1,9 @@
 "use client";
 
-import { extractPlainText, renderToHtml } from "@/lib/note-body-utils";
-import { DEFAULT_COLOR } from "@/lib/note-utils.ts";
+import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Folder, Note } from "@/lib/queries";
 import { cn, isDarkSurface } from "@jf/ui";
+import { extractPlainText, renderToHtml } from "@jf/ui/rich-text";
 import { FolderIcon, PushPinIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";

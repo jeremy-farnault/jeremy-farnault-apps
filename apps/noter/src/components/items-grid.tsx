@@ -198,7 +198,6 @@ export function ItemsGrid({
           <NotePanel
             note={panel.mode === "existing" ? panel.note : null}
             parentFolderId={currentFolderId}
-            allFolders={allFolders}
             onClose={() => setPanel(null)}
           />
         )}
