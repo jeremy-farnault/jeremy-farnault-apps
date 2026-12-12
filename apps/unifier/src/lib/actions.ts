@@ -78,6 +78,15 @@ export async function createArcAction(input: {
 }
 
 /**
+ * Throws unless `key` is null or one of the user's uploads (`unifier/<userId>/…`): the key
+ * comes from the browser, and checking it only when the photo is deleted (after the database
+ * write) left a person pointing at someone else's object.
+ */
+function assertOwnAvatarKey(key: string | null | undefined, userId: string): void {
+  if (key && !key.startsWith(`unifier/${userId}/`)) throw new Error("Invalid photo");
+}
+
+/**
  * Adds a person to an arc by name. A person always belongs to exactly one arc, so
  * `arcId` is required and is re-verified against the session user before insert.
  */
@@ -91,6 +100,7 @@ export async function createPersonAction(input: {
   if (!name) throw new Error("Name is required");
 
   const userId = await getUserId();
+  assertOwnAvatarKey(input.avatarKey, userId);
 
   // Verify the arc belongs to the user before attaching anyone to it.
   const arcs = await db
@@ -237,6 +247,7 @@ export async function updatePersonAction(input: {
   if (!name) throw new Error("Name is required");
 
   const userId = await getUserId();
+  assertOwnAvatarKey(input.avatarKey, userId);
 
   const persons = await db
     .select({
