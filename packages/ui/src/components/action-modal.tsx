@@ -3,6 +3,7 @@
 import { CircleNotchIcon, XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
+import { enterSubmits } from "../lib/enter-submits";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 
@@ -122,7 +123,12 @@ export function ActionModal({
             })}
             {...(!closeOnBackdropClick && { onInteractOutside: (e: Event) => e.preventDefault() })}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && primaryButton && !primaryButton.loading) {
+              if (
+                primaryButton &&
+                !primaryButton.loading &&
+                !primaryButton.disabled &&
+                enterSubmits(e.nativeEvent, e.target, e.currentTarget)
+              ) {
                 e.preventDefault();
                 primaryButton.onClick();
               }

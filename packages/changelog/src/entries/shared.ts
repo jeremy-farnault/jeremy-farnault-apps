@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-enter-in-notes",
+    date: "2026-12-12",
+    kind: "fixed",
+    title: "Enter adds a new line in notes",
+    description:
+      "In forms with a notes box, Enter now starts a new line instead of saving the form, and pressing Enter on a button or a menu no longer saves either. Enter still saves from a one-line field, and Cmd or Ctrl+Enter saves from a notes box.",
+    apps: ["doser", "placer", "routiner"],
+  },
+  {
     id: "all-full-screen-forms-on-mobile",
     date: "2026-12-12",
     kind: "improved",
