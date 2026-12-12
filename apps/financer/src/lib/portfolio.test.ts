@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  type ChecklistItem,
   type PortfolioSnapshot,
   type SnapshotHolding,
   type SnapshotSource,
   type SplitRow,
   type TargetClass,
   buildPortfolio,
+  checklistHeading,
   isCustomTarget,
   splitContribution,
 } from "./portfolio";
@@ -872,5 +874,36 @@ describe("splitContribution", () => {
     });
     expect(splitContribution(empty, 0)).toEqual({ lines: [], short: null });
     expect(splitContribution(empty, -50)).toEqual({ lines: [], short: null });
+  });
+});
+
+describe("checklistHeading", () => {
+  const item = (kind: ChecklistItem["kind"], id: string): ChecklistItem => ({
+    kind,
+    about: { type: "source", id, name: id },
+  });
+
+  it("is null when nothing is missing", () => {
+    expect(checklistHeading([])).toBeNull();
+  });
+
+  it("says values are all in when only tags are left", () => {
+    expect(checklistHeading([item("regionUnsplit", "a"), item("regionUnsplit", "b")])).toBe(
+      "Values all in · 2 tags to refine"
+    );
+  });
+
+  it("counts missing values and flows apart from tags", () => {
+    expect(
+      checklistHeading([
+        item("sourceWithoutValue", "a"),
+        item("flowMissing", "b"),
+        item("untagged", "c"),
+      ])
+    ).toBe("2 values missing · 1 tag to refine");
+  });
+
+  it("leaves tags out when none are left", () => {
+    expect(checklistHeading([item("accountWithoutValues", "a")])).toBe("1 value missing");
   });
 });
