@@ -3,6 +3,24 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-full-screen-forms-on-mobile",
+    date: "2026-12-12",
+    kind: "improved",
+    title: "Forms open full screen on phones",
+    description:
+      "On a phone, the bigger forms (logging a month, a new habit, a medicine, an entry, an item) now open full screen, with the close button at hand, instead of a small card squeezed in the middle. On a computer, no form is ever taller than the window: its fields scroll and its buttons stay in view.",
+    apps: [
+      "classer",
+      "doser",
+      "financer",
+      "gainer",
+      "journaler",
+      "organiser",
+      "placer",
+      "routiner",
+    ],
+  },
+  {
     id: "all-furyo-easier-upkeep",
     date: "2026-12-03",
     kind: "improved",

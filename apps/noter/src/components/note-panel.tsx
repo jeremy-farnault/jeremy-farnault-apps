@@ -160,14 +160,6 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
   );
 
   return (
-    <ActionModal
-      isOpen
-      onClose={onClose}
-      size="large"
-      content={content}
-      mobilePosition="top"
-      fitMobileViewport
-      borderColor={color}
-    />
+    <ActionModal isOpen onClose={onClose} size="large" content={content} borderColor={color} />
   );
 }

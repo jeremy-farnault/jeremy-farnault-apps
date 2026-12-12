@@ -41,7 +41,9 @@ interface ActionModalProps {
   size: "small" | "large";
   closeOnBackdropClick?: boolean;
   closeOnEscapeKeyDown?: boolean;
+  /** Where the modal sits on mobile. Large modals default to the top, small ones to the centre. */
   mobilePosition?: "center" | "top";
+  /** Full screen on mobile. Large modals default to it; small ones stay a centred card. */
   fitMobileViewport?: boolean;
   borderColor?: string;
 }
@@ -65,8 +67,8 @@ export function ActionModal({
   size,
   closeOnBackdropClick = true,
   closeOnEscapeKeyDown = true,
-  mobilePosition = "center",
-  fitMobileViewport = false,
+  mobilePosition = size === "large" ? "top" : "center",
+  fitMobileViewport = size === "large",
   borderColor,
 }: ActionModalProps) {
   const hasButtons = primaryButton || secondaryButton;

@@ -257,7 +257,6 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
         isOpen={isOpen}
         onClose={onClose}
         size="large"
-        fitMobileViewport
         title={isEdit ? "Edit post" : "New post"}
         closeOnBackdropClick={!busy}
         closeOnEscapeKeyDown={!busy}

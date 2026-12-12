@@ -219,8 +219,6 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
         onClose={requestClose}
         size="large"
         title="Log spending"
-        mobilePosition="top"
-        fitMobileViewport
         content={
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
