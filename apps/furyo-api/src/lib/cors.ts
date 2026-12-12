@@ -25,8 +25,8 @@ const APP_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*jeremyfarnault\.com$/;
  */
 export function isAppOrigin(origin: string | null): origin is string {
   if (!origin) return false;
-  if (APP_ORIGIN.test(origin) || isAllowedOrigin(origin)) return true;
-  return process.env.NODE_ENV !== "production" && LOCALHOST.test(origin);
+  // isAllowedOrigin already admits localhost outside production.
+  return APP_ORIGIN.test(origin) || isAllowedOrigin(origin);
 }
 
 export type OriginPolicy = (origin: string | null) => origin is string;
