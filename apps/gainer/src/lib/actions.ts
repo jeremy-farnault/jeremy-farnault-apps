@@ -12,6 +12,42 @@ async function getAuthUserId(): Promise<string> {
   return session.user.id;
 }
 
+/**
+ * Throws unless `sessionId` is one of the user's workouts and still open: the id comes from
+ * the browser, so it can't be trusted to be theirs.
+ */
+async function assertOpenSession(sessionId: string, userId: string): Promise<void> {
+  const [row] = await db
+    .select({ id: gainerSessions.id })
+    .from(gainerSessions)
+    .where(
+      and(
+        eq(gainerSessions.id, sessionId),
+        eq(gainerSessions.userId, userId),
+        isNull(gainerSessions.finishedAt)
+      )
+    )
+    .limit(1);
+  if (!row) throw new Error("Workout not found or already finished");
+}
+
+/** Throws unless `sessionExerciseId` belongs to one of the user's open workouts. */
+async function assertOpenSessionExercise(sessionExerciseId: string, userId: string): Promise<void> {
+  const [row] = await db
+    .select({ id: gainerSessionExercises.id })
+    .from(gainerSessionExercises)
+    .innerJoin(gainerSessions, eq(gainerSessionExercises.sessionId, gainerSessions.id))
+    .where(
+      and(
+        eq(gainerSessionExercises.id, sessionExerciseId),
+        eq(gainerSessions.userId, userId),
+        isNull(gainerSessions.finishedAt)
+      )
+    )
+    .limit(1);
+  if (!row) throw new Error("Workout not found or already finished");
+}
+
 export async function startSession(): Promise<void> {
   const userId = await getAuthUserId();
   const name = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
@@ -37,6 +73,7 @@ export async function addExerciseToSession(
 
   const trimmedName = exerciseName.trim();
   if (!trimmedName) throw new Error("Exercise name is required");
+  await assertOpenSession(sessionId, userId);
 
   // Prefer the user's own exercise; fall back to predefined (userId IS NULL)
   const userOwned = await db
@@ -96,7 +133,8 @@ export async function logSet(
     distanceMeters?: number;
   }
 ): Promise<void> {
-  await getAuthUserId();
+  const userId = await getAuthUserId();
+  await assertOpenSessionExercise(sessionExerciseId, userId);
 
   const countResult = await db
     .select({ total: count() })
