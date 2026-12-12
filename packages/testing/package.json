@@ -3,13 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    "./vitest": "./vitest.config.ts",
-    "./playwright": "./playwright.config.ts"
+    "./vitest": "./vitest.config.ts"
   },
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
     "lint": "biome check .",
     "type-check": "tsc --noEmit"
   },
@@ -23,7 +21,6 @@
   },
   "devDependencies": {
     "@jf/config": "workspace:*",
-    "@playwright/test": "^1.50.0",
     "@vitest/coverage-v8": "^3.0.0",
     "@vitest/ui": "^3.0.0",
     "typescript": "^5.7.0"

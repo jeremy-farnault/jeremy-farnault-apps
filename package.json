@@ -23,7 +23,6 @@
     "lint:fix": "turbo run lint:fix",
     "type-check": "turbo run type-check",
     "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e",
     "format": "biome format --write .",
     "clean": "turbo run clean && rimraf node_modules",
     "prepare": "husky",
