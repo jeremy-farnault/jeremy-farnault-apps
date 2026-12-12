@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-reminders-push-again",
+    date: "2026-12-12",
+    kind: "fixed",
+    title: "Reminders notify you again",
+    description:
+      "Reminder notifications weren't being sent. They are now, and a repeating reminder that was missed moves on to its next time instead of firing again and again.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-instant-pin-archive",
     date: "2026-11-05",
     kind: "improved",

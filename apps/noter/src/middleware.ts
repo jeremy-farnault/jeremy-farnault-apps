@@ -17,6 +17,7 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!changelog|api/auth|_next/static|_next/image|favicon\\.ico|sw\\.js|manifest\\.json|background\\.svg|icons/).*)",
+    // The cron route checks its own bearer token; without it here, the cron was sent to login.
+    "/((?!changelog|api/auth|api/cron|_next/static|_next/image|favicon\\.ico|sw\\.js|manifest\\.json|background\\.svg|icons/).*)",
   ],
 };
