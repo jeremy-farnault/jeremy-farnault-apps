@@ -41,10 +41,10 @@ pnpm-lock.yaml.bak
 .vercel
 
 # Serwist / PWA
-public/sw.js
-public/sw.js.map
-public/workbox-*.js
-public/workbox-*.js.map
+**/public/sw.js
+**/public/sw.js.map
+**/public/workbox-*.js
+**/public/workbox-*.js.map
 
 # Claude Code worktrees
 .claude/worktrees/

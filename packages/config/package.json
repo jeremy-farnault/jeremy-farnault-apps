@@ -4,7 +4,6 @@
   "private": true,
   "exports": {
     "./tsconfig/base.json": "./tsconfig.base.json",
-    "./tsconfig/nextjs.json": "./tsconfig.nextjs.json",
-    "./tailwind": "./tailwind.preset.ts"
+    "./tsconfig/nextjs.json": "./tsconfig.nextjs.json"
   }
 }
