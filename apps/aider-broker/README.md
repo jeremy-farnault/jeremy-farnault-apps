@@ -6,8 +6,6 @@ local Ollama model the client selected (fast or capable), optionally executes a 
 Postgres-backed tool on the model's behalf when it asks for one (e.g. workout history),
 and streams the reply back as NDJSON.
 
-Replaces the throwaway `health.mjs` from ticket 5.
-
 ## Endpoints
 
 - `GET /health` — bearer-secret gated liveness check.

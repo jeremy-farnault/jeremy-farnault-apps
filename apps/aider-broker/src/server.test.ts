@@ -34,7 +34,6 @@ const config: BrokerConfig = {
   port: 0,
   sharedSecret: "test-secret",
   ollamaUrl: "http://ollama.invalid",
-  databaseUrl: "postgresql://test",
   models: { fast: "fast-model", capable: "capable-model" },
 };
 
