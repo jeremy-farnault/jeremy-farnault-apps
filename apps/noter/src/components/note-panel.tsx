@@ -2,7 +2,7 @@
 
 import { createNote, updateNote } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
-import type { Folder, Note } from "@/lib/queries";
+import type { Note } from "@/lib/queries";
 import { ActionModal, TextInput } from "@jf/ui";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
