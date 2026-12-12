@@ -17,7 +17,9 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // The service worker, manifest, icons and favicon must load without a session: the browser
+    // fetches them on its own, and installing the app needs them.
     // The cron route checks its own bearer token; without it here, the cron was sent to login.
-    "/((?!changelog|api/auth|api/cron|_next/static|_next/image|favicon\\.ico|sw\\.js|manifest\\.json|background\\.svg|icons/).*)",
+    "/((?!changelog|api/auth|api/cron|_next/static|_next/image|favicon\\.ico|favicon\\.png|background\\.svg|sw\\.js|manifest\\.json|icons/).*)",
   ],
 };
