@@ -15,7 +15,7 @@ import {
 } from "./classer-mutations";
 import { getClasserItemById, updateClasserItemById } from "./item-mutations";
 import type { ClasserCursor, ClasserRow } from "./queries";
-import { getArchivedClassers, getClassers, searchClassers } from "./queries";
+import { getClassers, searchClassers } from "./queries";
 import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
 import { getPublicImageUrl } from "./s3-url";
 
@@ -119,12 +119,6 @@ export async function deleteClasserAction(id: string): Promise<void> {
 
   await deleteClasserById(userId, id);
   revalidatePath("/", "layout");
-}
-
-export async function fetchArchivedClassersAction(): Promise<ClasserCardData[]> {
-  const userId = await getUserId();
-  const results = await getArchivedClassers(userId);
-  return results.map(toCardClasser);
 }
 
 // ─── Write actions ────────────────────────────────────────────────────────────

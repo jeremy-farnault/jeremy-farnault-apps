@@ -15,20 +15,6 @@ export async function getClasserItemById(
   return rows[0];
 }
 
-export async function insertClasserItem(
-  userId: string,
-  classerId: string,
-  data: { name: string; description: string | null; imageKey: string | null; rank: number }
-): Promise<{ id: string }> {
-  const rows = await db
-    .insert(classerItems)
-    .values({ userId, classerId, ...data })
-    .returning({ id: classerItems.id });
-  const row = rows[0];
-  if (!row) throw new Error("Insert failed to return a row");
-  return row;
-}
-
 export async function updateClasserItemById(
   userId: string,
   id: string,
@@ -37,11 +23,5 @@ export async function updateClasserItemById(
   await db
     .update(classerItems)
     .set({ ...data, updatedAt: new Date() })
-    .where(and(eq(classerItems.id, id), eq(classerItems.userId, userId)));
-}
-
-export async function deleteClasserItemById(userId: string, id: string): Promise<void> {
-  await db
-    .delete(classerItems)
     .where(and(eq(classerItems.id, id), eq(classerItems.userId, userId)));
 }
