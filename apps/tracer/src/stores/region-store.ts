@@ -30,7 +30,3 @@ export const useRegionStore = create<RegionState>()(
     }
   )
 );
-
-export function useIsDiscovered(id: RegionId): boolean {
-  return useRegionStore((s) => s.discoveredRegionIds.includes(id));
-}

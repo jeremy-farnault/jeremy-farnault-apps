@@ -30,7 +30,3 @@ export const useZoneStore = create<ZoneState>()(
     }
   )
 );
-
-export function useIsCaptured(id: ZoneId): boolean {
-  return useZoneStore((s) => s.capturedZoneIds.includes(id));
-}

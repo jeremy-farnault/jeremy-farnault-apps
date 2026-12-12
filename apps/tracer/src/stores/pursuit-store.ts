@@ -36,9 +36,8 @@ type PursuitStore = {
   setCooldown: (npcId: string, until: number) => void;
 };
 
-// Per-NPC runtime pursuit state. Populated by the useNpcPursuit loop, read by
-// the NPC marker (live position) and, later, by the confront/offline tickets.
-// In-memory for now; persistence is the offline-resolution ticket.
+// Per-NPC runtime pursuit state. Populated by the useNpcPursuit loop and read by
+// the NPC marker (live position); restored from the pursuit snapshot on load.
 const snapshot = loadPursuitSnapshot();
 
 export const usePursuitStore = create<PursuitStore>((set) => ({

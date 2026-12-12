@@ -27,7 +27,6 @@ export default function GamePage() {
   const equipmentItems = useEquipmentStore((s) => s.items);
   const weaponMight = activeWeaponMight(equipmentItems, PLAYER_ACTOR_ID);
   const restoreStats = useCharacterStore((s) => s.restoreStats);
-  const resetStats = useCharacterStore((s) => s.reset);
   const requestCharacterFocus = useSelectionStore((s) => s.requestCharacterFocus);
   const [characterSelected, setCharacterSelected] = useState(false);
   const [inventoryExpanded, setInventoryExpanded] = useState(false);
@@ -64,25 +63,9 @@ export default function GamePage() {
     log({ category: "consume", message: segments.join(" · ") });
   }
 
-  function handleReset() {
-    resetStats();
-    localStorage.removeItem("tracer:travel");
-    localStorage.removeItem("tracer:position");
-    window.location.reload();
-  }
-
   return (
     <div className="relative w-full h-screen overflow-hidden">
       <GameMap characterSelected={characterSelected} />
-
-      {/* Temporary dev reset button */}
-      <button
-        type="button"
-        onClick={handleReset}
-        className="absolute top-4 left-4 z-10 text-xs text-(--hud-text-muted) underline cursor-pointer hidden"
-      >
-        Reset
-      </button>
 
       {/* In-game time */}
       <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-lg bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong)">
