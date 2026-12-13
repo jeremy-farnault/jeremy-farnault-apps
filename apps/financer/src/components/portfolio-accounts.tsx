@@ -15,6 +15,7 @@ import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
+import { formatAmount } from "@jf/ui/numbers";
 import {
   ArrowCounterClockwiseIcon,
   CaretRightIcon,
@@ -30,10 +31,6 @@ import { TagChips, useTagModal } from "./portfolio-tags";
 /** The id of an account's card, so the checklist can scroll to it. */
 export function accountAnchor(accountId: string): string {
   return `portfolio-account-${accountId}`;
-}
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatQuantity(quantity: number): string {

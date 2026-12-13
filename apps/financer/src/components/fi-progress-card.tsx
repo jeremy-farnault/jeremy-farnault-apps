@@ -4,6 +4,7 @@ import { setFiAssumptions } from "@/lib/actions";
 import type { FiProgress } from "@/lib/insights";
 import { unwrap } from "@jf/auth/action";
 import { Button, TextInput } from "@jf/ui";
+import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import { useId, useState, useTransition } from "react";
 import {
   CartesianGrid,
@@ -18,17 +19,6 @@ import {
 import { toast } from "sonner";
 
 type ReadyFi = Extract<FiProgress, { status: "ready" }>;
-
-function formatMoney(value: number, currency: string): string {
-  return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
-}
-
-function formatAxisTick(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
-  return `${Math.round(value)}`;
-}
 
 /** A fraction as an editable percentage: 0.04 → "4". */
 function toPercentText(fraction: number): string {
@@ -152,7 +142,7 @@ export function FiProgressCard({ fi, currency }: { fi: ReadyFi; currency: string
               axisLine={false}
               tick={axisTickProps}
               width={52}
-              tickFormatter={formatAxisTick}
+              tickFormatter={formatCompact}
             />
             <Tooltip
               content={<PathTooltip currency={currency} />}

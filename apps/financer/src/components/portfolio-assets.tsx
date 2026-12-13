@@ -1,6 +1,7 @@
 "use client";
 
 import type { Splits } from "@/lib/portfolio-lists";
+import { formatAmount } from "@jf/ui/numbers";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { FlowField } from "./portfolio-flow";
 import { TagChips, useTagModal } from "./portfolio-tags";
@@ -24,10 +25,6 @@ export type PortfolioAsset = {
 /** The id of an asset's card, so the checklist can scroll to it. */
 export function assetAnchor(sourceId: string): string {
   return `portfolio-asset-${sourceId}`;
-}
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /**

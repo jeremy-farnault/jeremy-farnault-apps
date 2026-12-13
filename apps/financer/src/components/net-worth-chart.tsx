@@ -2,6 +2,7 @@
 
 import type { NetWorthPoint } from "@/lib/insights";
 import { formatMonth } from "@jf/ui/dates";
+import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import {
   Bar,
   BarChart,
@@ -18,19 +19,6 @@ import {
 const SAVED_COLOR = "var(--primary)";
 const OTHER_COLOR = "var(--teal-400)";
 const OTHER_LABEL = "Markets, currency and anything unlogged";
-
-function formatAxisTick(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
-  return `${Math.round(value)}`;
-}
-
-function formatMoney(value: number | null | undefined, currency: string): string {
-  if (value == null) return "—";
-  const sign = value < 0 ? "−" : "";
-  return `${sign}${currency} ${Math.round(Math.abs(value)).toLocaleString("en-US")}`;
-}
 
 type TooltipItem = { dataKey?: string; value?: number | null };
 
@@ -129,7 +117,7 @@ export function NetWorthChart({ points, currency }: { points: NetWorthPoint[]; c
             axisLine={false}
             tick={axisTickProps}
             width={52}
-            tickFormatter={formatAxisTick}
+            tickFormatter={formatCompact}
           />
           {tooltip}
           <Line
@@ -156,7 +144,7 @@ export function NetWorthChart({ points, currency }: { points: NetWorthPoint[]; c
             axisLine={false}
             tick={axisTickProps}
             width={52}
-            tickFormatter={formatAxisTick}
+            tickFormatter={formatCompact}
           />
           {tooltip}
           <ReferenceLine y={0} stroke="var(--border-strong)" />

@@ -3,6 +3,7 @@
 import { combineAssetMonth, combineIncomeMonth, combineSpendingMonth } from "@/lib/actions";
 import { type ActionResult, unwrap } from "@jf/auth/action";
 import { ActionModal } from "@jf/ui";
+import { formatAmount } from "@jf/ui/numbers";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -33,10 +34,6 @@ interface CombineButtonProps {
   kind: CombineKind;
   month: string;
   groups: CombinePreview[];
-}
-
-function formatCurrency(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** Shown only when at least one group has two or more entries. */
@@ -70,7 +67,7 @@ export function CombineButton({ kind, month, groups }: CombineButtonProps) {
             {group.label} · {group.count} entries
           </span>
           <span className="text-(--text) font-medium">
-            {group.currency} {formatCurrency(group.total)}
+            {group.currency} {formatAmount(group.total)}
           </span>
         </div>
       ))}

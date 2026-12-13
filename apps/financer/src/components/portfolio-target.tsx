@@ -19,18 +19,11 @@ import {
 } from "@/lib/portfolio-lists";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, Button, TextInput, cn } from "@jf/ui";
+import { formatAmount, formatShare } from "@jf/ui/numbers";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CHECKLIST_ANCHOR } from "./portfolio-checklist";
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
-}
-
-function formatShare(share: number): string {
-  return `${(share * 100).toFixed(1)}%`;
-}
 
 const STATE_LABELS: Record<TargetState, string> = {
   on: "on target",
@@ -154,8 +147,8 @@ function Comparison({
           className="flex items-center gap-1.5 self-start text-left text-sm text-(--yellow-400) hover:underline"
         >
           <WarningIcon size={16} className="shrink-0" />
-          {homeCurrency} {formatAmount(comparison.untagged)} has no asset class and isn't counted.
-          See the checklist.
+          {homeCurrency} {formatAmount(comparison.untagged, 0)} has no asset class and isn't
+          counted. See the checklist.
         </button>
       )}
       {comparison.tagged === 0 ? (
@@ -187,7 +180,7 @@ function ClassRow({ row, homeCurrency }: { row: TargetClass; homeCurrency: strin
         <span className={cn("ml-auto", STATE_COLORS[row.state])}>
           {row.state === "on"
             ? STATE_LABELS.on
-            : `${points} pts ${STATE_LABELS[row.state]} · ${homeCurrency} ${formatAmount(Math.abs(row.gapAmount))}`}
+            : `${points} pts ${STATE_LABELS[row.state]} · ${homeCurrency} ${formatAmount(Math.abs(row.gapAmount), 0)}`}
         </span>
       </div>
       <div className="relative h-2 w-full rounded-full bg-(--surface-200)">
@@ -388,7 +381,7 @@ function Calculator({
                   {ASSET_CLASS_LABELS[line.assetClass]}
                 </span>
                 <span className="text-(--text)">
-                  · {homeCurrency} {formatAmount(line.amount)}
+                  · {homeCurrency} {formatAmount(line.amount, 0)}
                 </span>
                 <span className="text-(--text-secondary)">
                   → {formatShare(line.after)} (target {formatShare(line.target)})
@@ -399,8 +392,8 @@ function Calculator({
           {split.short && (
             <p className="text-sm text-(--text-secondary)">
               Reaching your target without selling needs {homeCurrency}{" "}
-              {formatAmount(split.short.needed)}: about {split.short.contributions} contributions of{" "}
-              {homeCurrency} {formatAmount(Math.round(amount ?? 0))}.
+              {formatAmount(split.short.needed, 0)}: about {split.short.contributions} contributions
+              of {homeCurrency} {formatAmount(Math.round(amount ?? 0), 0)}.
             </p>
           )}
         </>

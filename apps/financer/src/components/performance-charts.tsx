@@ -12,6 +12,7 @@ import type {
 import { ASSET_CLASSES, UNTAGGED } from "@/lib/portfolio-lists";
 import { Select, SelectItem } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
+import { formatMoney } from "@jf/ui/numbers";
 import { useState } from "react";
 import {
   Area,
@@ -44,12 +45,6 @@ function formatAxisMoney(value: number): string {
   if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (abs >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
   return `${Math.round(value)}`;
-}
-
-function formatMoney(value: number | null | undefined, currency: string): string {
-  if (value == null) return "—";
-  const sign = value < 0 ? "−" : "";
-  return `${sign}${currency} ${Math.round(Math.abs(value)).toLocaleString("en-US")}`;
 }
 
 function formatPct(value: number | null | undefined): string {

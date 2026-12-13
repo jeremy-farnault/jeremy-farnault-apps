@@ -2,6 +2,7 @@
 
 import type { Inflation } from "@/lib/insights";
 import { formatMonth } from "@jf/ui/dates";
+import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import {
   CartesianGrid,
   Line,
@@ -16,17 +17,6 @@ type ReadyInflation = Extract<Inflation, { status: "ready" }>;
 
 const NOMINAL_COLOR = "var(--text-subtle)";
 const REAL_COLOR = "var(--primary)";
-
-function formatAxisTick(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
-  return `${Math.round(value)}`;
-}
-
-function formatMoney(value: number | null | undefined, currency: string): string {
-  return value == null ? "—" : `${currency} ${Math.round(value).toLocaleString("en-US")}`;
-}
 
 type TooltipItem = { dataKey?: string; name?: string; value?: number | null };
 
@@ -97,7 +87,7 @@ function Pair({
             axisLine={false}
             tick={axisTickProps}
             width={52}
-            tickFormatter={formatAxisTick}
+            tickFormatter={formatCompact}
           />
           <Tooltip
             content={<InflationTooltip currency={currency} />}
