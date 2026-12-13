@@ -1,6 +1,6 @@
 import { getClasserDetail } from "@/lib/queries";
-import { getPublicImageUrl } from "@/lib/s3-url";
 import { requireUserId } from "@jf/auth";
+import { publicUrl } from "@jf/storage";
 import { notFound } from "next/navigation";
 import { ClasserDetailClient } from "./classer-detail-client";
 
@@ -26,11 +26,11 @@ export default async function ClasserDetailPage({
         id: result.classer.id,
         name: result.classer.name,
         description: result.classer.description,
-        imageUrl: result.classer.imageKey ? getPublicImageUrl(result.classer.imageKey) : null,
+        imageUrl: result.classer.imageKey ? publicUrl(result.classer.imageKey) : null,
       }}
       items={result.items.map((item) => ({
         ...item,
-        imageUrl: item.imageKey ? getPublicImageUrl(item.imageKey) : null,
+        imageUrl: item.imageKey ? publicUrl(item.imageKey) : null,
       }))}
     />
   );

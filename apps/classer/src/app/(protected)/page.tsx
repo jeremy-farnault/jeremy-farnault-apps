@@ -2,8 +2,8 @@ import type { ClasserCardData } from "@/components/classer-card";
 import { ClassersGrid } from "@/components/classers-grid";
 import type { SortOption } from "@/components/classers-grid";
 import { getClassers } from "@/lib/queries";
-import { getPublicImageUrl } from "@/lib/s3-url";
 import { requireUserId } from "@jf/auth";
+import { publicUrl } from "@jf/storage";
 
 export default async function ClasserPage({
   searchParams,
@@ -28,7 +28,7 @@ export default async function ClasserPage({
     name: c.name,
     description: c.description,
     imageKey: c.imageKey,
-    imageUrl: c.imageKey ? getPublicImageUrl(c.imageKey) : null,
+    imageUrl: c.imageKey ? publicUrl(c.imageKey) : null,
     itemCount: c.itemCount,
     updatedAt: c.updatedAt,
   }));
