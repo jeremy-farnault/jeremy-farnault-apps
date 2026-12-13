@@ -1,17 +1,10 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import { db, gainerExercises, gainerSessionExercises, gainerSessions, gainerSets } from "@jf/db";
 import { and, count, eq, isNull, max, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
-
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new ActionError("Unauthorized");
-  return session.user.id;
-}
 
 /**
  * Throws unless `sessionId` is one of the user's workouts and still open: the id comes from
@@ -50,14 +43,14 @@ async function assertOpenSessionExercise(sessionExerciseId: string, userId: stri
 }
 
 export const startSession = action(async function startSession(): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("gainer");
   const name = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
   await db.insert(gainerSessions).values({ userId, name });
   revalidatePath("/", "layout");
 });
 
 export const finishSession = action(async function finishSession(sessionId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("gainer");
   await db
     .update(gainerSessions)
     .set({ finishedAt: new Date() })
@@ -70,7 +63,7 @@ export const addExerciseToSession = action(async function addExerciseToSession(
   exerciseName: string,
   exerciseType: "standard" | "pdc" | "duration" | "cardio" = "standard"
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("gainer");
 
   const trimmedName = exerciseName.trim();
   if (!trimmedName) throw new ActionError("Exercise name is required");
@@ -134,7 +127,7 @@ export const logSet = action(async function logSet(
     distanceMeters?: number;
   }
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("gainer");
   await assertOpenSessionExercise(sessionExerciseId, userId);
 
   const countResult = await db

@@ -8,9 +8,8 @@ import {
   getLoggedExercises,
   getSessionExercisesWithSets,
 } from "@/lib/queries";
-import { auth } from "@jf/auth";
+import { requireUserId } from "@jf/auth";
 import { ViewToggle } from "@jf/ui";
-import { headers } from "next/headers";
 
 export default async function GainerPage({
   searchParams,
@@ -20,8 +19,7 @@ export default async function GainerPage({
   const { view: viewParam } = await searchParams;
   const view = viewParam === "data" ? "data" : "log";
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("gainer");
 
   const activeSession = view === "log" ? await getActiveSession(userId) : null;
   const [exercises, sessionExercisesWithSets] = activeSession
