@@ -3,6 +3,7 @@
 import { Markdown } from "@/components/markdown";
 import { useSidebar } from "@/components/sidebar-provider";
 import { appendMessage, createConversation } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import { Button, Select, SelectItem, Textarea } from "@jf/ui";
 import { PaperPlaneRightIcon } from "@phosphor-icons/react/dist/ssr";
 import { useEffect, useRef, useState } from "react";
@@ -154,8 +155,8 @@ export function ChatShell({
       if (!activeConversationId) {
         const newId = crypto.randomUUID();
         const title = content.slice(0, 50);
-        await createConversation(newId, title, model);
-        await appendMessage(newId, "user", content, model);
+        await unwrap(createConversation(newId, title, model));
+        await unwrap(appendMessage(newId, "user", content, model));
         activeConversationId = newId;
         setConversationId(newId);
         // Shallow URL update — flips to /chat/[id] without remounting mid-stream.
@@ -163,7 +164,7 @@ export function ChatShell({
         // Reflect the new conversation in the sidebar (top of the list).
         upsertToTop(newId, title);
       } else {
-        await appendMessage(activeConversationId, "user", content, model);
+        await unwrap(appendMessage(activeConversationId, "user", content, model));
         // Bump the existing conversation to the top of the sidebar.
         upsertToTop(activeConversationId);
       }
@@ -242,12 +243,8 @@ export function ChatShell({
 
       // Persist the assistant reply now that streaming is complete, keeping the
       // tool metadata so the chip survives a reload.
-      await appendMessage(
-        activeConversationId,
-        "assistant",
-        assistantContent,
-        undefined,
-        pendingTool
+      await unwrap(
+        appendMessage(activeConversationId, "assistant", assistantContent, undefined, pendingTool)
       );
     } catch {
       setMessages((prev) => {
