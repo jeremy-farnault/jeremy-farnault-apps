@@ -65,10 +65,9 @@ import {
   getSpendingEntriesForMonth,
   getSpendingForMonth,
 } from "@/lib/queries";
-import { auth } from "@jf/auth";
+import { requireUserId } from "@jf/auth";
 import { getMonthExchangeRates } from "@jf/db";
 import { ViewToggle } from "@jf/ui";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 function convertSpendingRows(
@@ -272,8 +271,7 @@ export default async function FinancerPage({
     : "12m";
   const month = isValidMonth(monthParam) ? monthParam : getCurrentMonth();
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("financer");
 
   const [spendingData, spendingHomeCurrency, spendingRates, spendingEntries, spendingCategories] =
     show.spending
