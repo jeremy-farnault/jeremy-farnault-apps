@@ -1,6 +1,7 @@
 "use client";
 
 import { updateReminder } from "@/lib/reminder-actions";
+import { unwrap } from "@jf/auth/action";
 import { cn } from "@jf/ui";
 import { BellIcon, CheckIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
@@ -92,7 +93,7 @@ export function RemindersBell() {
   }, [fetchReminders]);
 
   async function markDone(id: string) {
-    await updateReminder(id, { isDone: true });
+    await unwrap(updateReminder(id, { isDone: true }));
     setItems((prev) => prev.filter((r) => r.id !== id));
   }
 

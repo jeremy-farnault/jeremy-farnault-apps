@@ -2,6 +2,7 @@
 
 import { moveNote } from "@/lib/actions";
 import type { Folder, Note } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -21,7 +22,7 @@ export function MoveNoteModal({ note, allFolders, onClose }: Props) {
     setError("");
     startTransition(async () => {
       try {
-        await moveNote(note.id, newParentFolderId);
+        await unwrap(moveNote(note.id, newParentFolderId));
         toast.success("Note moved");
         onClose();
       } catch (err) {

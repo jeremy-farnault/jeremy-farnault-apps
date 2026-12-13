@@ -3,6 +3,7 @@
 import { usePushSubscription } from "@/hooks/use-push-subscription";
 import { createReminder, deleteReminder, updateReminder } from "@/lib/reminder-actions";
 import type { RepeatRule } from "@/lib/reminder-actions";
+import { unwrap } from "@jf/auth/action";
 import { DatePicker, Select, SelectItem, TimeInput, cn } from "@jf/ui";
 import { BellIcon, CheckIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { Node, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
@@ -46,12 +47,8 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
 
     if (!reminderId) {
       try {
-        const reminder = await createReminder(
-          noteId,
-          blockId,
-          localTitle || "Reminder",
-          date,
-          localRepeat
+        const reminder = await unwrap(
+          createReminder(noteId, blockId, localTitle || "Reminder", date, localRepeat)
         );
         updateAttributes({
           reminderId: reminder.id,
@@ -66,11 +63,13 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
         deleteNode();
       }
     } else {
-      await updateReminder(reminderId, {
-        title: localTitle || "Reminder",
-        scheduledAt: date,
-        repeatRule: localRepeat,
-      });
+      await unwrap(
+        updateReminder(reminderId, {
+          title: localTitle || "Reminder",
+          scheduledAt: date,
+          repeatRule: localRepeat,
+        })
+      );
       updateAttributes({
         title: localTitle || "Reminder",
         scheduledAt: isoString,
@@ -106,13 +105,13 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
   }
 
   async function handleDelete() {
-    if (reminderId) await deleteReminder(reminderId);
+    if (reminderId) await unwrap(deleteReminder(reminderId));
     deleteNode();
   }
 
   async function handleToggleDone() {
     const next = !isDone;
-    if (reminderId) await updateReminder(reminderId, { isDone: next });
+    if (reminderId) await unwrap(updateReminder(reminderId, { isDone: next }));
     updateAttributes({ isDone: next });
   }
 

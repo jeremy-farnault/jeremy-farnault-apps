@@ -2,6 +2,7 @@
 
 import { deleteFolder, restoreFolder } from "@/lib/actions";
 import type { Folder } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal } from "@jf/ui";
 import {
   ArrowCounterClockwiseIcon,
@@ -35,7 +36,7 @@ export function ArchivedFolderCard({ folder }: Props) {
     setMenuOpen(false);
     startTransition(async () => {
       try {
-        await restoreFolder(folder.id);
+        await unwrap(restoreFolder(folder.id));
         toast.success("Folder restored");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -112,7 +113,7 @@ export function ArchivedFolderCard({ folder }: Props) {
           onClick: () => {
             startTransition(async () => {
               try {
-                await deleteFolder(folder.id);
+                await unwrap(deleteFolder(folder.id));
                 toast.success("Folder deleted");
                 setShowDelete(false);
               } catch (err) {

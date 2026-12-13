@@ -1,6 +1,7 @@
 "use client";
 
 import { createFolder } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, TextInput } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -19,7 +20,7 @@ export function NewFolderButton({ parentFolderId, isOpen, onClose }: Props) {
     if (!name.trim()) return;
     startTransition(async () => {
       try {
-        await createFolder(parentFolderId, name);
+        await unwrap(createFolder(parentFolderId, name));
         toast.success("Folder created");
         setName("");
         onClose();

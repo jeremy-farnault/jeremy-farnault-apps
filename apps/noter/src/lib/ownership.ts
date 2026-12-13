@@ -1,3 +1,4 @@
+import { ActionError } from "@jf/auth/action";
 import { db, folders, notes } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 
@@ -15,7 +16,7 @@ export async function assertOwnFolder(folderId: string | null, userId: string): 
     .from(folders)
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
     .limit(1);
-  if (!row) throw new Error("Folder not found");
+  if (!row) throw new ActionError("Folder not found");
 }
 
 /** Throws unless `noteId` is one of the user's notes. */
@@ -25,5 +26,5 @@ export async function assertOwnNote(noteId: string, userId: string): Promise<voi
     .from(notes)
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)))
     .limit(1);
-  if (!row) throw new Error("Note not found");
+  if (!row) throw new ActionError("Note not found");
 }
