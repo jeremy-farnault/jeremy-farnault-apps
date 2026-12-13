@@ -38,6 +38,7 @@ import {
   horizontalListSortingStrategy,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
+import { unwrap } from "@jf/auth/action";
 import { TextInput, cn } from "@jf/ui";
 import { keyBetween } from "@jf/ui/ordering";
 import { extractPlainText } from "@jf/ui/rich-text";
@@ -253,7 +254,7 @@ export function BoardClient({
   // ─── Card mutations ───────────────────────────────────────────────
   async function handleAddCard(columnId: string, title: string) {
     try {
-      const created = await createCardAction({ columnId, title });
+      const created = await unwrap(createCardAction({ columnId, title }));
       setCards((prev) => [...prev, created]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -272,13 +273,13 @@ export function BoardClient({
       tagIds: string[];
     }
   ) {
-    const updated = await updateCardAction({ cardId, ...input });
+    const updated = await unwrap(updateCardAction({ cardId, ...input }));
     setCards((prev) => prev.map((c) => (c.id === cardId ? updated : c)));
     setCardTagIds((prev) => ({ ...prev, [cardId]: input.tagIds }));
   }
 
   async function handleDeleteCard(cardId: string) {
-    await deleteCardAction({ cardId });
+    await unwrap(deleteCardAction({ cardId }));
     setCards((prev) => prev.filter((c) => c.id !== cardId));
     setCardTagIds((prev) => {
       const { [cardId]: _removed, ...rest } = prev;
@@ -288,18 +289,18 @@ export function BoardClient({
 
   // ─── Tag mutations ────────────────────────────────────────────────
   async function handleCreateTag(name: string): Promise<TagRow> {
-    const tag = await createTagAction({ name });
+    const tag = await unwrap(createTagAction({ name }));
     setTags((prev) => (prev.some((t) => t.id === tag.id) ? prev : [...prev, tag]));
     return tag;
   }
 
   async function handleUpdateTag(tagId: string, input: { name: string; color: string }) {
-    const updated = await updateTagAction({ tagId, ...input });
+    const updated = await unwrap(updateTagAction({ tagId, ...input }));
     setTags((prev) => prev.map((t) => (t.id === tagId ? updated : t)));
   }
 
   async function handleDeleteTag(tagId: string) {
-    await deleteTagAction({ tagId });
+    await unwrap(deleteTagAction({ tagId }));
     setTags((prev) => prev.filter((t) => t.id !== tagId));
     setCardTagIds((prev) => {
       const next: Record<string, string[]> = {};
@@ -321,7 +322,7 @@ export function BoardClient({
       return;
     }
     try {
-      const created = await createColumnAction({ boardId, name });
+      const created = await unwrap(createColumnAction({ boardId, name }));
       setColumns((prev) => [...prev, created]);
       setColumnName("");
     } catch (err) {
@@ -333,18 +334,20 @@ export function BoardClient({
     columnId: string,
     input: { name: string; color: string | null; isDone: boolean }
   ) {
-    await updateColumnAction({
-      columnId,
-      name: input.name,
-      color: input.color,
-      isDone: input.isDone,
-    });
+    await unwrap(
+      updateColumnAction({
+        columnId,
+        name: input.name,
+        color: input.color,
+        isDone: input.isDone,
+      })
+    );
     setColumns((prev) => prev.map((c) => (c.id === columnId ? { ...c, ...input } : c)));
   }
 
   function handleToggleCollapsed(columnId: string, collapsed: boolean) {
     setColumns((prev) => prev.map((c) => (c.id === columnId ? { ...c, collapsed } : c)));
-    void setColumnCollapsedAction({ columnId, collapsed }).catch((err) => {
+    void unwrap(setColumnCollapsedAction({ columnId, collapsed })).catch((err) => {
       setColumns((prev) =>
         prev.map((c) => (c.id === columnId ? { ...c, collapsed: !collapsed } : c))
       );
@@ -353,10 +356,12 @@ export function BoardClient({
   }
 
   async function handleDeleteColumn(columnId: string, mode: DeleteColumnMode) {
-    const { movedCards } = await deleteColumnAction(
-      mode.mode === "move-cards"
-        ? { columnId, mode: "move-cards", targetColumnId: mode.targetColumnId }
-        : { columnId, mode: "delete-cards" }
+    const { movedCards } = await unwrap(
+      deleteColumnAction(
+        mode.mode === "move-cards"
+          ? { columnId, mode: "move-cards", targetColumnId: mode.targetColumnId }
+          : { columnId, mode: "delete-cards" }
+      )
     );
     setColumns((prev) => prev.filter((c) => c.id !== columnId));
     setCards((prev) => {
@@ -498,7 +503,7 @@ export function BoardClient({
 
       setColumns((prev) => prev.map((c) => (c.id === activeColId ? { ...c, position } : c)));
       try {
-        await moveColumnAction({ columnId: activeColId, position });
+        await unwrap(moveColumnAction({ columnId: activeColId, position }));
       } catch (err) {
         setColumns(columnsSnapshotRef.current);
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -518,11 +523,13 @@ export function BoardClient({
     if (original?.columnId === moved.columnId && original.position === moved.position) return;
 
     try {
-      await moveCardAction({
-        cardId: moved.id,
-        toColumnId: moved.columnId,
-        position: moved.position,
-      });
+      await unwrap(
+        moveCardAction({
+          cardId: moved.id,
+          toColumnId: moved.columnId,
+          position: moved.position,
+        })
+      );
     } catch (err) {
       setCards(cardsSnapshotRef.current);
       toast.error(err instanceof Error ? err.message : "Something went wrong");

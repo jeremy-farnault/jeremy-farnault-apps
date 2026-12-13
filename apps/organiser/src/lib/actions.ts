@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import {
   db,
   organiserBoards,
@@ -20,7 +21,7 @@ const DEFAULT_TAG_COLOR = "var(--blue-600)";
 
 async function getUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
+  if (!session) throw new ActionError("Unauthorized");
   return session.user.id;
 }
 
@@ -33,12 +34,12 @@ function isUniqueViolation(err: unknown): boolean {
   );
 }
 
-export async function createCardAction(input: {
+export const createCardAction = action(async function createCardAction(input: {
   columnId: string;
   title: string;
 }): Promise<CardRow> {
   const title = input.title.trim();
-  if (!title) throw new Error("Title is required");
+  if (!title) throw new ActionError("Title is required");
 
   const userId = await getUserId();
 
@@ -49,7 +50,7 @@ export async function createCardAction(input: {
     .where(and(eq(organiserColumns.id, input.columnId), eq(organiserColumns.userId, userId)))
     .limit(1);
   const column = columns[0];
-  if (!column) throw new Error("Column not found");
+  if (!column) throw new ActionError("Column not found");
 
   // Append after the column's current last card.
   const last = await db
@@ -81,11 +82,11 @@ export async function createCardAction(input: {
     });
 
   const card = inserted[0];
-  if (!card) throw new Error("Failed to create card");
+  if (!card) throw new ActionError("Failed to create card");
   return card;
-}
+});
 
-export async function updateCardAction(input: {
+export const updateCardAction = action(async function updateCardAction(input: {
   cardId: string;
   title: string;
   body: string | null;
@@ -96,7 +97,7 @@ export async function updateCardAction(input: {
   tagIds: string[];
 }): Promise<CardRow> {
   const title = input.title.trim();
-  if (!title) throw new Error("Title is required");
+  if (!title) throw new ActionError("Title is required");
 
   const userId = await getUserId();
 
@@ -111,7 +112,7 @@ export async function updateCardAction(input: {
     .where(and(eq(organiserCards.id, input.cardId), eq(organiserCards.userId, userId)))
     .limit(1);
   const current = existing[0];
-  if (!current) throw new Error("Card not found");
+  if (!current) throw new ActionError("Card not found");
 
   let columnId = current.columnId;
   let boardId = current.boardId;
@@ -125,7 +126,7 @@ export async function updateCardAction(input: {
       .where(and(eq(organiserColumns.id, input.columnId), eq(organiserColumns.userId, userId)))
       .limit(1);
     const targetColumn = target[0];
-    if (!targetColumn) throw new Error("Column not found");
+    if (!targetColumn) throw new ActionError("Column not found");
 
     const last = await db
       .select({ position: organiserCards.position })
@@ -165,7 +166,7 @@ export async function updateCardAction(input: {
     });
 
   const card = updated[0];
-  if (!card) throw new Error("Failed to update card");
+  if (!card) throw new ActionError("Failed to update card");
 
   // Reconcile the card's tag join rows: clear then re-insert the (user-owned) set.
   await db.delete(organiserCardTags).where(eq(organiserCardTags.cardId, input.cardId));
@@ -184,16 +185,18 @@ export async function updateCardAction(input: {
   }
 
   return card;
-}
+});
 
-export async function deleteCardAction(input: { cardId: string }): Promise<void> {
+export const deleteCardAction = action(async function deleteCardAction(input: {
+  cardId: string;
+}): Promise<void> {
   const userId = await getUserId();
   await db
     .delete(organiserCards)
     .where(and(eq(organiserCards.id, input.cardId), eq(organiserCards.userId, userId)));
-}
+});
 
-export async function moveCardAction(input: {
+export const moveCardAction = action(async function moveCardAction(input: {
   cardId: string;
   toColumnId: string;
   position: string;
@@ -207,7 +210,7 @@ export async function moveCardAction(input: {
     .where(and(eq(organiserColumns.id, input.toColumnId), eq(organiserColumns.userId, userId)))
     .limit(1);
   const column = columns[0];
-  if (!column) throw new Error("Column not found");
+  if (!column) throw new ActionError("Column not found");
 
   await db
     .update(organiserCards)
@@ -218,14 +221,14 @@ export async function moveCardAction(input: {
       updatedAt: new Date(),
     })
     .where(and(eq(organiserCards.id, input.cardId), eq(organiserCards.userId, userId)));
-}
+});
 
-export async function createColumnAction(input: {
+export const createColumnAction = action(async function createColumnAction(input: {
   boardId: string;
   name: string;
 }): Promise<ColumnRow> {
   const name = input.name.trim();
-  if (!name) throw new Error("Name is required");
+  if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
 
@@ -235,7 +238,7 @@ export async function createColumnAction(input: {
     .from(organiserBoards)
     .where(and(eq(organiserBoards.id, input.boardId), eq(organiserBoards.userId, userId)))
     .limit(1);
-  if (!boards[0]) throw new Error("Board not found");
+  if (!boards[0]) throw new ActionError("Board not found");
 
   // Append after the board's current last column.
   const last = await db
@@ -259,27 +262,27 @@ export async function createColumnAction(input: {
     });
 
   const column = inserted[0];
-  if (!column) throw new Error("Failed to create column");
+  if (!column) throw new ActionError("Failed to create column");
   return column;
-}
+});
 
-export async function updateColumnAction(input: {
+export const updateColumnAction = action(async function updateColumnAction(input: {
   columnId: string;
   name: string;
   color: string | null;
   isDone: boolean;
 }): Promise<void> {
   const name = input.name.trim();
-  if (!name) throw new Error("Name is required");
+  if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
   await db
     .update(organiserColumns)
     .set({ name, color: input.color, isDone: input.isDone, updatedAt: new Date() })
     .where(and(eq(organiserColumns.id, input.columnId), eq(organiserColumns.userId, userId)));
-}
+});
 
-export async function setColumnCollapsedAction(input: {
+export const setColumnCollapsedAction = action(async function setColumnCollapsedAction(input: {
   columnId: string;
   collapsed: boolean;
 }): Promise<void> {
@@ -288,9 +291,9 @@ export async function setColumnCollapsedAction(input: {
     .update(organiserColumns)
     .set({ collapsed: input.collapsed, updatedAt: new Date() })
     .where(and(eq(organiserColumns.id, input.columnId), eq(organiserColumns.userId, userId)));
-}
+});
 
-export async function moveColumnAction(input: {
+export const moveColumnAction = action(async function moveColumnAction(input: {
   columnId: string;
   position: string;
 }): Promise<void> {
@@ -299,13 +302,13 @@ export async function moveColumnAction(input: {
     .update(organiserColumns)
     .set({ position: input.position, updatedAt: new Date() })
     .where(and(eq(organiserColumns.id, input.columnId), eq(organiserColumns.userId, userId)));
-}
+});
 
 type DeleteColumnInput =
   | { columnId: string; mode: "delete-cards" }
   | { columnId: string; mode: "move-cards"; targetColumnId: string };
 
-export async function deleteColumnAction(
+export const deleteColumnAction = action(async function deleteColumnAction(
   input: DeleteColumnInput
 ): Promise<{ movedCards: CardRow[] }> {
   const userId = await getUserId();
@@ -317,7 +320,7 @@ export async function deleteColumnAction(
     .where(and(eq(organiserColumns.id, input.columnId), eq(organiserColumns.userId, userId)))
     .limit(1);
   const sourceColumn = source[0];
-  if (!sourceColumn) throw new Error("Column not found");
+  if (!sourceColumn) throw new ActionError("Column not found");
 
   // Never delete the last remaining column on the board.
   const siblings = await db
@@ -326,7 +329,7 @@ export async function deleteColumnAction(
     .where(
       and(eq(organiserColumns.boardId, sourceColumn.boardId), eq(organiserColumns.userId, userId))
     );
-  if (siblings.length <= 1) throw new Error("Cannot delete the last column");
+  if (siblings.length <= 1) throw new ActionError("Cannot delete the last column");
 
   const movedCards: CardRow[] = [];
 
@@ -343,9 +346,9 @@ export async function deleteColumnAction(
         )
       )
       .limit(1);
-    if (!target[0]) throw new Error("Target column not found");
+    if (!target[0]) throw new ActionError("Target column not found");
     if (input.targetColumnId === input.columnId) {
-      throw new Error("Target column must differ from the column being deleted");
+      throw new ActionError("Target column must differ from the column being deleted");
     }
 
     // Cards to move, in their current order.
@@ -398,7 +401,7 @@ export async function deleteColumnAction(
     .where(and(eq(organiserColumns.id, input.columnId), eq(organiserColumns.userId, userId)));
 
   return { movedCards };
-}
+});
 
 // ─── Tags ──────────────────────────────────────────────────────────
 
@@ -407,12 +410,12 @@ export async function deleteColumnAction(
  * (the `(userId, name)` uniqueness constraint). Used both by the management
  * surface and by the inline "create on the fly" flow when tagging a card.
  */
-export async function createTagAction(input: {
+export const createTagAction = action(async function createTagAction(input: {
   name: string;
   color?: string;
 }): Promise<TagRow> {
   const name = input.name.trim();
-  if (!name) throw new Error("Tag name is required");
+  if (!name) throw new ActionError("Tag name is required");
 
   const userId = await getUserId();
   const color = input.color ?? DEFAULT_TAG_COLOR;
@@ -430,17 +433,17 @@ export async function createTagAction(input: {
     .from(organiserTags)
     .where(and(eq(organiserTags.userId, userId), eq(organiserTags.name, name)))
     .limit(1);
-  if (!existing[0]) throw new Error("Could not create tag");
+  if (!existing[0]) throw new ActionError("Could not create tag");
   return existing[0];
-}
+});
 
-export async function updateTagAction(input: {
+export const updateTagAction = action(async function updateTagAction(input: {
   tagId: string;
   name: string;
   color: string;
 }): Promise<TagRow> {
   const name = input.name.trim();
-  if (!name) throw new Error("Tag name is required");
+  if (!name) throw new ActionError("Tag name is required");
 
   const userId = await getUserId();
 
@@ -450,18 +453,20 @@ export async function updateTagAction(input: {
       .set({ name, color: input.color })
       .where(and(eq(organiserTags.id, input.tagId), eq(organiserTags.userId, userId)))
       .returning({ id: organiserTags.id, name: organiserTags.name, color: organiserTags.color });
-    if (!updated[0]) throw new Error("Tag not found");
+    if (!updated[0]) throw new ActionError("Tag not found");
     return updated[0];
   } catch (err) {
-    if (isUniqueViolation(err)) throw new Error("You already have a tag with that name");
+    if (isUniqueViolation(err)) throw new ActionError("You already have a tag with that name");
     throw err;
   }
-}
+});
 
-export async function deleteTagAction(input: { tagId: string }): Promise<void> {
+export const deleteTagAction = action(async function deleteTagAction(input: {
+  tagId: string;
+}): Promise<void> {
   const userId = await getUserId();
   // The card_tags join rows drop via the FK cascade; cards are untouched.
   await db
     .delete(organiserTags)
     .where(and(eq(organiserTags.id, input.tagId), eq(organiserTags.userId, userId)));
-}
+});
