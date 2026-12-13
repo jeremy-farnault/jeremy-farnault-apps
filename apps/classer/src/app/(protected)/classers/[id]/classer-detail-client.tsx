@@ -6,11 +6,13 @@ import type { ItemCardData } from "@/components/item-card";
 import { ItemFormModal } from "@/components/item-form-modal";
 import type { ItemForEdit } from "@/components/item-form-modal";
 import { deleteItemAction, updateItemAction } from "@/lib/actions";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { FloatingCTA } from "@jf/ui";
 import { RowsPlusBottomIcon } from "@phosphor-icons/react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
 type ClasserProps = {
   id: string;
@@ -31,16 +33,20 @@ export function ClasserDetailClient({ classer, items }: Props) {
     const newRank = direction === "up" ? item.rank - 1 : item.rank + 1;
     setMoving(item.id);
     try {
-      await updateItemAction({
-        id: item.id,
-        name: item.name,
-        description: item.description,
-        imageKey: item.imageKey,
-        rank: newRank,
-        removeImage: false,
-        itemCount: items.length,
-      });
+      await unwrap(
+        updateItemAction({
+          id: item.id,
+          name: item.name,
+          description: item.description,
+          imageKey: item.imageKey,
+          rank: newRank,
+          removeImage: false,
+          itemCount: items.length,
+        })
+      );
       router.refresh();
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setMoving(null);
     }
@@ -50,8 +56,10 @@ export function ClasserDetailClient({ classer, items }: Props) {
     if (moving) return;
     setMoving(item.id);
     try {
-      await deleteItemAction({ id: item.id, classerId: classer.id });
+      await unwrap(deleteItemAction({ id: item.id, classerId: classer.id }));
       router.refresh();
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setMoving(null);
     }

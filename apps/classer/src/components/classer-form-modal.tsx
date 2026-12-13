@@ -6,10 +6,12 @@ import {
   updateClasserAction,
 } from "@/lib/actions";
 import type { ClasserResult } from "@/lib/actions";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { Button, TextInput, Textarea } from "@jf/ui";
 import { RankingIcon, XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 type ImageState =
   | { status: "none" }
@@ -107,7 +109,7 @@ export function ClasserFormModal({ isOpen, onClose, onSuccess, classer }: Props)
       if (imageState.status === "existing") {
         imageKey = imageState.key;
       } else if (imageState.status === "pending") {
-        const { key, url } = await generatePresignedUploadUrlAction(imageState.file.name);
+        const { key, url } = await unwrap(generatePresignedUploadUrlAction(imageState.file.name));
         await fetch(url, {
           method: "PUT",
           body: imageState.file,
@@ -124,17 +126,21 @@ export function ClasserFormModal({ isOpen, onClose, onSuccess, classer }: Props)
 
       let result: ClasserResult;
       if (isEdit) {
-        result = await updateClasserAction({
-          id: classer.id,
-          ...payload,
-          removeImage: imageState.status === "removed",
-        });
+        result = await unwrap(
+          updateClasserAction({
+            id: classer.id,
+            ...payload,
+            removeImage: imageState.status === "removed",
+          })
+        );
       } else {
-        result = await createClasserAction(payload);
+        result = await unwrap(createClasserAction(payload));
       }
 
       onSuccess(result, isEdit);
       onClose();
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setSubmitting(false);
     }

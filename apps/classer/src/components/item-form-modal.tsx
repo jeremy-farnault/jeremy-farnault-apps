@@ -6,10 +6,12 @@ import {
   updateItemAction,
 } from "@/lib/actions";
 import type { ItemResult } from "@/lib/actions";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { Button, Select, SelectItem, TextInput, Textarea } from "@jf/ui";
 import { RankingIcon, XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 type ImageState =
   | { status: "none" }
@@ -113,7 +115,7 @@ export function ItemFormModal({ isOpen, onClose, onSuccess, classerId, itemCount
       if (imageState.status === "existing") {
         imageKey = imageState.key;
       } else if (imageState.status === "pending") {
-        const { key, url } = await generatePresignedUploadUrlAction(imageState.file.name);
+        const { key, url } = await unwrap(generatePresignedUploadUrlAction(imageState.file.name));
         await fetch(url, {
           method: "PUT",
           body: imageState.file,
@@ -131,18 +133,22 @@ export function ItemFormModal({ isOpen, onClose, onSuccess, classerId, itemCount
 
       let result: ItemResult;
       if (isEdit) {
-        result = await updateItemAction({
-          id: item.id,
-          ...payload,
-          removeImage: imageState.status === "removed",
-          itemCount,
-        });
+        result = await unwrap(
+          updateItemAction({
+            id: item.id,
+            ...payload,
+            removeImage: imageState.status === "removed",
+            itemCount,
+          })
+        );
       } else {
-        result = await createItemAction({ classerId, ...payload, itemCount });
+        result = await unwrap(createItemAction({ classerId, ...payload, itemCount }));
       }
 
       onSuccess(result);
       onClose();
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
