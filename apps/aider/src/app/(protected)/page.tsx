@@ -1,9 +1,8 @@
 import { ChatShell } from "@/components/chat-shell";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { getSession } from "@jf/auth";
 
 export default async function AiderPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
 
   return (
     <main className="w-full flex flex-col flex-1 px-4 pb-4">

@@ -1,9 +1,8 @@
-import { auth } from "@jf/auth";
+import { getSession } from "@jf/auth";
 import { appChangelog } from "@jf/changelog";
 import { ChangelogContent, PublicChangelogPage } from "@jf/ui";
 import { RobotIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import ProtectedLayout from "../(protected)/layout";
 
 export const metadata: Metadata = { title: "Aider changelog" };
@@ -12,7 +11,7 @@ export const metadata: Metadata = { title: "Aider changelog" };
 // page; logged in, it sits in the app's usual shell.
 export default async function ChangelogPage() {
   const months = appChangelog("aider");
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
 
   if (!session) {
     return (

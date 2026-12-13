@@ -1,7 +1,6 @@
 import { ChatShell } from "@/components/chat-shell";
 import { getConversationWithMessages } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { getSession } from "@jf/auth";
 import { redirect } from "next/navigation";
 
 export default async function ConversationPage({
@@ -10,7 +9,7 @@ export default async function ConversationPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) redirect("/");
 
   const data = await getConversationWithMessages(session.user.id, id);
