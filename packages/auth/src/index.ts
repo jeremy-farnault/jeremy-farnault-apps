@@ -1,4 +1,10 @@
 export { auth } from "./auth";
 export type { Session, User } from "./auth";
 export { sendEmail } from "./email";
-export { getAppAccess, getViewerRole, requireAppAccess } from "./get-app-access";
+export {
+  getAppAccess,
+  getSession,
+  getViewerRole,
+  requireAppAccess,
+  requireUserId,
+} from "./get-app-access";
