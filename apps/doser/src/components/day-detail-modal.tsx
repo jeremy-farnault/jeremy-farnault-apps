@@ -3,6 +3,7 @@
 import { setSymptomLogAction } from "@/lib/actions";
 import { formatDateLabel } from "@/lib/cycle";
 import type { Symptom } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, Textarea, cn } from "@jf/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -45,12 +46,14 @@ export function DayDetailModal({
   function handleSubmit() {
     startTransition(async () => {
       try {
-        await setSymptomLogAction({ date, symptomIds: selectedIds, note: note.trim() || null });
+        await unwrap(
+          setSymptomLogAction({ date, symptomIds: selectedIds, note: note.trim() || null })
+        );
         toast.success("Saved");
         router.refresh();
         onClose();
-      } catch {
-        toast.error("Something went wrong");
+      } catch (err) {
+        toast.error(errorMessage(err));
       }
     });
   }
