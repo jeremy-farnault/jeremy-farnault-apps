@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import {
   db,
@@ -11,19 +11,12 @@ import {
   organiserTags,
 } from "@jf/db";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { headers } from "next/headers";
 
 import { keyAfter } from "@jf/ui/ordering";
 import type { CardRow, ColumnRow, TagRow } from "./queries";
 
 // The default palette colour applied to tags created on the fly (the app accent).
 const DEFAULT_TAG_COLOR = "var(--blue-600)";
-
-async function getUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new ActionError("Unauthorized");
-  return session.user.id;
-}
 
 function isUniqueViolation(err: unknown): boolean {
   return (
@@ -41,7 +34,7 @@ export const createCardAction = action(async function createCardAction(input: {
   const title = input.title.trim();
   if (!title) throw new ActionError("Title is required");
 
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
 
   // Verify the column belongs to the user and grab its board.
   const columns = await db
@@ -99,7 +92,7 @@ export const updateCardAction = action(async function updateCardAction(input: {
   const title = input.title.trim();
   if (!title) throw new ActionError("Title is required");
 
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
 
   // Resolve the card being edited (and where it currently lives), scoped to the user.
   const existing = await db
@@ -190,7 +183,7 @@ export const updateCardAction = action(async function updateCardAction(input: {
 export const deleteCardAction = action(async function deleteCardAction(input: {
   cardId: string;
 }): Promise<void> {
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
   await db
     .delete(organiserCards)
     .where(and(eq(organiserCards.id, input.cardId), eq(organiserCards.userId, userId)));
@@ -201,7 +194,7 @@ export const moveCardAction = action(async function moveCardAction(input: {
   toColumnId: string;
   position: string;
 }): Promise<void> {
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
 
   // Verify the target column belongs to the user and grab its board.
   const columns = await db
@@ -230,7 +223,7 @@ export const createColumnAction = action(async function createColumnAction(input
   const name = input.name.trim();
   if (!name) throw new ActionError("Name is required");
 
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
 
   // Verify the board belongs to the user.
   const boards = await db
@@ -275,7 +268,7 @@ export const updateColumnAction = action(async function updateColumnAction(input
   const name = input.name.trim();
   if (!name) throw new ActionError("Name is required");
 
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
   await db
     .update(organiserColumns)
     .set({ name, color: input.color, isDone: input.isDone, updatedAt: new Date() })
@@ -286,7 +279,7 @@ export const setColumnCollapsedAction = action(async function setColumnCollapsed
   columnId: string;
   collapsed: boolean;
 }): Promise<void> {
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
   await db
     .update(organiserColumns)
     .set({ collapsed: input.collapsed, updatedAt: new Date() })
@@ -297,7 +290,7 @@ export const moveColumnAction = action(async function moveColumnAction(input: {
   columnId: string;
   position: string;
 }): Promise<void> {
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
   await db
     .update(organiserColumns)
     .set({ position: input.position, updatedAt: new Date() })
@@ -311,7 +304,7 @@ type DeleteColumnInput =
 export const deleteColumnAction = action(async function deleteColumnAction(
   input: DeleteColumnInput
 ): Promise<{ movedCards: CardRow[] }> {
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
 
   // Resolve the column being deleted (and its board), scoped to the user.
   const source = await db
@@ -417,7 +410,7 @@ export const createTagAction = action(async function createTagAction(input: {
   const name = input.name.trim();
   if (!name) throw new ActionError("Tag name is required");
 
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
   const color = input.color ?? DEFAULT_TAG_COLOR;
 
   const inserted = await db
@@ -445,7 +438,7 @@ export const updateTagAction = action(async function updateTagAction(input: {
   const name = input.name.trim();
   if (!name) throw new ActionError("Tag name is required");
 
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
 
   try {
     const updated = await db
@@ -464,7 +457,7 @@ export const updateTagAction = action(async function updateTagAction(input: {
 export const deleteTagAction = action(async function deleteTagAction(input: {
   tagId: string;
 }): Promise<void> {
-  const userId = await getUserId();
+  const userId = await requireAppAccess("organiser");
   // The card_tags join rows drop via the FK cascade; cards are untouched.
   await db
     .delete(organiserTags)
