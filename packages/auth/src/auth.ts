@@ -1,8 +1,13 @@
+import "server-only";
 import { db } from "@jf/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
 import { sendEmail } from "./email";
+import { trustedOriginPatterns } from "./origins";
+
+const googleClientId = process.env.GOOGLE_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -46,25 +51,15 @@ export const auth = betterAuth({
       ...(process.env.COOKIE_DOMAIN ? { domain: process.env.COOKIE_DOMAIN } : {}),
     },
   },
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    },
-  },
-  trustedOrigins: [
-    ...(process.env.TRUSTED_ORIGINS
-      ? process.env.TRUSTED_ORIGINS.split(",").map((s) => s.trim())
-      : []),
-    process.env.NEXT_PUBLIC_NOTER_URL ?? "http://localhost:3005",
-    process.env.NEXT_PUBLIC_JOURNALER_URL ?? "http://localhost:3006",
-    process.env.NEXT_PUBLIC_ROUTINER_URL ?? "http://localhost:3007",
-    process.env.NEXT_PUBLIC_CLASSER_URL ?? "http://localhost:3008",
-    process.env.NEXT_PUBLIC_EXPOSER_URL ?? "http://localhost:3016",
-    process.env.NEXT_PUBLIC_ORGANISER_URL ?? "http://localhost:3017",
-    process.env.NEXT_PUBLIC_UNIFIER_URL ?? "http://localhost:3018",
-    process.env.NEXT_PUBLIC_SCANNER_URL ?? "http://localhost:3019",
-  ],
+  // Google sign-in only when it's configured, so a missing key fails loudly at sign-in instead
+  // of registering a provider with undefined credentials.
+  ...(googleClientId && googleClientSecret
+    ? {
+        socialProviders: { google: { clientId: googleClientId, clientSecret: googleClientSecret } },
+      }
+    : {}),
+  // Better Auth checks sign-in callback URLs and cross-app POSTs (sign-out) against these.
+  trustedOrigins: trustedOriginPatterns(),
 });
 
 export type Session = typeof auth.$Infer.Session;

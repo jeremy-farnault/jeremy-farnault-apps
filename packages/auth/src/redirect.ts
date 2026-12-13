@@ -1,6 +1,4 @@
-/** The shared root domain: every app lives on it or one of its subdomains. */
-const APP_HOST = /^([a-z0-9-]+\.)*jeremyfarnault\.com$/;
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/;
+import { isAppUrl } from "./origins";
 
 /**
  * Where to send the user after sign-in: `redirect` when it's one of the apps, `fallback`
@@ -20,14 +18,6 @@ export function safeRedirect(redirect: string | null | undefined, fallback = "/"
   } catch {
     return fallback;
   }
-  if (url.username || url.password) return fallback;
-  if (url.protocol === "https:" && APP_HOST.test(url.hostname)) return url.href;
-  if (
-    process.env.NODE_ENV !== "production" &&
-    (url.protocol === "http:" || url.protocol === "https:") &&
-    LOCAL_HOST.test(url.hostname)
-  ) {
-    return url.href;
-  }
+  if (isAppUrl(url)) return url.href;
   return fallback;
 }

@@ -27,6 +27,10 @@
       "types": "./src/handle.ts",
       "import": "./src/handle.ts"
     },
+    "./origins": {
+      "types": "./src/origins.ts",
+      "import": "./src/origins.ts"
+    },
     "./redirect": {
       "types": "./src/redirect.ts",
       "import": "./src/redirect.ts"
@@ -51,7 +55,8 @@
     "@jf/ui": "workspace:*",
     "better-auth": "^1.2.0",
     "drizzle-orm": "^0.45.2",
-    "resend": "^4.0.0"
+    "resend": "^4.0.0",
+    "server-only": "^0.0.1"
   },
   "peerDependencies": {
     "next": ">=15.0.0"
