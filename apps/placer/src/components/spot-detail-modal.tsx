@@ -4,6 +4,7 @@ import { useReverseGeocode } from "@/hooks/use-reverse-geocode";
 import { generatePresignedUploadUrlAction, updateSpot } from "@/lib/actions";
 import { CATEGORY_ICONS } from "@/lib/constants";
 import type { CategoryRow, SpotRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, Skeleton, TextInput, Textarea } from "@jf/ui";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -75,7 +76,9 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
     try {
       let photoKey: string | null | undefined;
       if (editImageState.status === "pending") {
-        const { key, url } = await generatePresignedUploadUrlAction(editImageState.file.name);
+        const { key, url } = await unwrap(
+          generatePresignedUploadUrlAction(editImageState.file.name)
+        );
         await fetch(url, {
           method: "PUT",
           body: editImageState.file,
@@ -87,15 +90,17 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
       } else {
         photoKey = undefined;
       }
-      await updateSpot({
-        id: spot.id,
-        name: editForm.name,
-        lat: editForm.lat,
-        lng: editForm.lng,
-        categoryId: editForm.categoryId || null,
-        description: editForm.description.trim() || null,
-        photoKey,
-      });
+      await unwrap(
+        updateSpot({
+          id: spot.id,
+          name: editForm.name,
+          lat: editForm.lat,
+          lng: editForm.lng,
+          categoryId: editForm.categoryId || null,
+          description: editForm.description.trim() || null,
+          photoKey,
+        })
+      );
       toast.success("Spot updated");
       setIsEditing(false);
       onClose();

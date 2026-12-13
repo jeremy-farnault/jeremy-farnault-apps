@@ -3,6 +3,7 @@
 import { useReverseGeocode } from "@/hooks/use-reverse-geocode";
 import { createSpot, generatePresignedUploadUrlAction } from "@/lib/actions";
 import type { CategoryRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { Select, SelectItem, Skeleton, TextInput, Textarea } from "@jf/ui";
 import { MapPinIcon, XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -78,7 +79,7 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
     try {
       let photoKey: string | null = null;
       if (imageState.status === "pending") {
-        const { key, url } = await generatePresignedUploadUrlAction(imageState.file.name);
+        const { key, url } = await unwrap(generatePresignedUploadUrlAction(imageState.file.name));
         await fetch(url, {
           method: "PUT",
           body: imageState.file,
@@ -87,14 +88,16 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
         photoKey = key;
       }
 
-      await createSpot({
-        name: form.name.trim(),
-        lat: location.lat,
-        lng: location.lng,
-        categoryId: form.categoryId || null,
-        description: form.description.trim() || null,
-        photoKey,
-      });
+      await unwrap(
+        createSpot({
+          name: form.name.trim(),
+          lat: location.lat,
+          lng: location.lng,
+          categoryId: form.categoryId || null,
+          description: form.description.trim() || null,
+          photoKey,
+        })
+      );
 
       toast.success("Spot added");
       onClose();
