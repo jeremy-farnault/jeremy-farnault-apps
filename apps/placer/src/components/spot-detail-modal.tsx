@@ -5,15 +5,19 @@ import { generatePresignedUploadUrlAction, updateSpot } from "@/lib/actions";
 import { CATEGORY_ICONS } from "@/lib/constants";
 import type { CategoryRow, SpotRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, Select, SelectItem, Skeleton, TextInput, Textarea } from "@jf/ui";
+import {
+  ActionModal,
+  IMAGE_ACCEPT,
+  Select,
+  SelectItem,
+  Skeleton,
+  TextInput,
+  Textarea,
+  useImageField,
+} from "@jf/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 import { LocationSearchModal, type SelectedLocation } from "./location-search-modal";
-
-type EditImageState =
-  | { status: "existing" }
-  | { status: "removed" }
-  | { status: "pending"; file: File; previewUrl: string };
 
 interface SpotDetailModalProps {
   spot: SpotRow | null;
@@ -28,7 +32,6 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
   const [isEditing, setIsEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [locationSearchOpen, setLocationSearchOpen] = useState(false);
-  const [fileInputKey, setFileInputKey] = useState(0);
   const [editForm, setEditForm] = useState({
     name: "",
     categoryId: "",
@@ -36,7 +39,7 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
     lat: 0,
     lng: 0,
   });
-  const [editImageState, setEditImageState] = useState<EditImageState>({ status: "existing" });
+  const image = useImageField();
 
   const { address: editAddress, loading: editAddressLoading } = useReverseGeocode(
     isEditing ? editForm.lat : null,
@@ -52,8 +55,7 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
       lat: spot.lat,
       lng: spot.lng,
     });
-    setEditImageState(spot.photoUrl ? { status: "existing" } : { status: "removed" });
-    setFileInputKey((k) => k + 1);
+    image.reset(spot.photoKey && spot.photoUrl ? { key: spot.photoKey, url: spot.photoUrl } : null);
     setIsEditing(true);
   }
 
@@ -74,22 +76,9 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
     }
     setSubmitting(true);
     try {
-      let photoKey: string | null | undefined;
-      if (editImageState.status === "pending") {
-        const { key, url } = await unwrap(
-          generatePresignedUploadUrlAction(editImageState.file.name)
-        );
-        await fetch(url, {
-          method: "PUT",
-          body: editImageState.file,
-          headers: { "Content-Type": editImageState.file.type },
-        });
-        photoKey = key;
-      } else if (editImageState.status === "removed") {
-        photoKey = null;
-      } else {
-        photoKey = undefined;
-      }
+      const { imageKey: photoKey } = await image.resolve((request) =>
+        unwrap(generatePresignedUploadUrlAction(request))
+      );
       await unwrap(
         updateSpot({
           id: spot.id,
@@ -110,8 +99,6 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
       setSubmitting(false);
     }
   }
-
-  const editPreviewUrl = editImageState.status === "pending" ? editImageState.previewUrl : null;
 
   const viewContent = spot && (
     <div className="flex flex-col gap-3">
@@ -149,38 +136,17 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium text-(--text-secondary)">Photo</span>
-        {editPreviewUrl ? (
+        {image.previewUrl ? (
           <div className="relative w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={editPreviewUrl}
+              src={image.previewUrl}
               alt="Preview"
               className="h-40 w-full rounded-[12px] object-cover"
             />
             <button
               type="button"
-              onClick={() => {
-                setEditImageState({ status: "removed" });
-                setFileInputKey((k) => k + 1);
-              }}
-              // dark-mode-fixed: a scrim chip over the photo, in both modes.
-              className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70"
-              aria-label="Remove photo"
-            >
-              ×
-            </button>
-          </div>
-        ) : editImageState.status === "existing" && spot?.photoUrl ? (
-          <div className="relative w-full">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={spot.photoUrl}
-              alt={spot.name}
-              className="h-40 w-full rounded-[12px] object-cover"
-            />
-            <button
-              type="button"
-              onClick={() => setEditImageState({ status: "removed" })}
+              onClick={image.remove}
               // dark-mode-fixed: a scrim chip over the photo, in both modes.
               className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70"
               aria-label="Remove photo"
@@ -190,14 +156,10 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
           </div>
         ) : (
           <input
-            key={fileInputKey}
+            key={image.inputKey}
             type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              setEditImageState({ status: "pending", file, previewUrl: URL.createObjectURL(file) });
-            }}
+            accept={IMAGE_ACCEPT}
+            onChange={image.pick}
             className="text-sm text-(--text-secondary) file:mr-3 file:cursor-pointer file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) hover:file:bg-(--surface-200)"
           />
         )}

@@ -4,13 +4,19 @@ import { useReverseGeocode } from "@/hooks/use-reverse-geocode";
 import { createSpot, generatePresignedUploadUrlAction } from "@/lib/actions";
 import type { CategoryRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { Select, SelectItem, Skeleton, TextInput, Textarea } from "@jf/ui";
+import {
+  IMAGE_ACCEPT,
+  Select,
+  SelectItem,
+  Skeleton,
+  TextInput,
+  Textarea,
+  useImageField,
+} from "@jf/ui";
 import { MapPinIcon, XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
-type ImageState = { status: "none" } | { status: "pending"; file: File; previewUrl: string };
 
 type FormState = {
   name: string;
@@ -29,42 +35,20 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
   const { address, loading: addressLoading } = useReverseGeocode(location?.lat, location?.lng);
   const [form, setForm] = useState<FormState>({ name: "", categoryId: "", description: "" });
   const [nameError, setNameError] = useState<string | undefined>();
-  const [imageState, setImageState] = useState<ImageState>({ status: "none" });
+  const image = useImageField();
   const [submitting, setSubmitting] = useState(false);
-  const [fileInputKey, setFileInputKey] = useState(0);
-  const prevImageState = useRef<ImageState>(imageState);
 
   useEffect(() => {
     if (isOpen) {
       setForm({ name: "", categoryId: "", description: "" });
       setNameError(undefined);
-      setImageState({ status: "none" });
-      setFileInputKey((k) => k + 1);
+      image.reset();
     }
-  }, [isOpen]);
-
-  useEffect(() => {
-    const prev = prevImageState.current;
-    if (prev.status === "pending" && imageState.status !== "pending") {
-      URL.revokeObjectURL(prev.previewUrl);
-    }
-    prevImageState.current = imageState;
-  }, [imageState]);
+  }, [isOpen, image.reset]);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
     if (key === "name") setNameError(undefined);
-  }
-
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImageState({ status: "pending", file, previewUrl: URL.createObjectURL(file) });
-  }
-
-  function handleRemoveImage() {
-    setImageState({ status: "none" });
-    setFileInputKey((k) => k + 1);
   }
 
   async function handleSubmit(e: React.SyntheticEvent) {
@@ -77,16 +61,9 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
 
     setSubmitting(true);
     try {
-      let photoKey: string | null = null;
-      if (imageState.status === "pending") {
-        const { key, url } = await unwrap(generatePresignedUploadUrlAction(imageState.file.name));
-        await fetch(url, {
-          method: "PUT",
-          body: imageState.file,
-          headers: { "Content-Type": imageState.file.type },
-        });
-        photoKey = key;
-      }
+      const { imageKey: photoKey } = await image.resolve((request) =>
+        unwrap(generatePresignedUploadUrlAction(request))
+      );
 
       await unwrap(
         createSpot({
@@ -107,8 +84,6 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
       setSubmitting(false);
     }
   }
-
-  const previewUrl = imageState.status === "pending" ? imageState.previewUrl : null;
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && !submitting && onClose()}>
@@ -187,17 +162,17 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
                 <label htmlFor="spot-photo" className="text-sm font-medium text-(--text-secondary)">
                   Photo
                 </label>
-                {previewUrl ? (
+                {image.previewUrl ? (
                   <div className="relative w-full">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={previewUrl}
+                      src={image.previewUrl}
                       alt="Preview"
                       className="h-40 w-full rounded-[12px] object-cover"
                     />
                     <button
                       type="button"
-                      onClick={handleRemoveImage}
+                      onClick={image.remove}
                       disabled={submitting}
                       aria-label="Remove photo"
                       // dark-mode-fixed: a scrim chip over the photo, in both modes.
@@ -208,12 +183,12 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
                   </div>
                 ) : (
                   <input
-                    key={fileInputKey}
+                    key={image.inputKey}
                     id="spot-photo"
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_ACCEPT}
                     disabled={submitting}
-                    onChange={handleFileChange}
+                    onChange={image.pick}
                     className="text-sm text-(--text-secondary) file:mr-3 file:cursor-pointer file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) hover:file:bg-(--surface-200)"
                   />
                 )}
