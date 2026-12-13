@@ -7,8 +7,7 @@ import {
   getAllNotesMinimal,
   getFolderContents,
 } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 type Props = {
   searchParams: Promise<{ sort?: string }>;
@@ -17,8 +16,7 @@ type Props = {
 export default async function RootPage({ searchParams }: Props) {
   const { sort: sortParam } = await searchParams;
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id || "";
+  const userId = await requireUserId("noter");
 
   const [{ folders, notes }, allFolders, allNotesMinimal] = await Promise.all([
     getFolderContents(userId, null),

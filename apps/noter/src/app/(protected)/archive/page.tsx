@@ -1,12 +1,10 @@
 import { ArchiveGrid } from "@/components/archive-grid";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { getArchivedFolders, getArchivedNotes } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 export default async function ArchivePage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id || "";
+  const userId = await requireUserId("noter");
 
   const [folders, notes] = await Promise.all([
     getArchivedFolders(userId),

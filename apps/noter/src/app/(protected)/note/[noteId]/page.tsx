@@ -1,6 +1,5 @@
 import { getAllFolders, getFolderBreadcrumb, getNoteById } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 import { notFound } from "next/navigation";
 import { NotePageClient } from "./note-page-client";
 
@@ -14,8 +13,7 @@ export default async function NotePage({
   const { noteId } = await params;
   if (!UUID_RE.test(noteId)) notFound();
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id || "";
+  const userId = await requireUserId("noter");
 
   const note = await getNoteById(userId, noteId);
   if (!note) notFound();

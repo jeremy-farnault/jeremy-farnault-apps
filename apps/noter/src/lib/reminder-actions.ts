@@ -1,10 +1,9 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import { db, reminders } from "@jf/db";
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { assertOwnNote } from "./ownership";
 
 export type RepeatRule = "NONE" | "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
@@ -22,12 +21,6 @@ function assertDate(value: unknown): asserts value is Date {
     throw new ActionError("Invalid date");
 }
 
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new ActionError("Unauthorized");
-  return session.user.id;
-}
-
 // ─── Reminder actions ─────────────────────────────────────────────────────────
 
 export const createReminder = action(async function createReminder(
@@ -37,7 +30,7 @@ export const createReminder = action(async function createReminder(
   scheduledAt: Date,
   repeatRule: RepeatRule
 ) {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await assertOwnNote(noteId, userId);
   assertDate(scheduledAt);
   assertRepeatRule(repeatRule);
@@ -53,7 +46,7 @@ export const updateReminder = action(async function updateReminder(
   id: string,
   fields: Partial<{ title: string; scheduledAt: Date; repeatRule: RepeatRule; isDone: boolean }>
 ) {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   // Only these fields, checked: spreading the client's object would let it set any column,
   // `userId` included.
   const set: Partial<typeof reminders.$inferInsert> = { updatedAt: new Date() };
@@ -80,6 +73,6 @@ export const updateReminder = action(async function updateReminder(
 });
 
 export const deleteReminder = action(async function deleteReminder(id: string) {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await db.delete(reminders).where(and(eq(reminders.id, id), eq(reminders.userId, userId)));
 });
