@@ -23,6 +23,14 @@
       "types": "./src/lib/dates.ts",
       "import": "./src/lib/dates.ts"
     },
+    "./image-limits": {
+      "types": "./src/lib/image-limits.ts",
+      "import": "./src/lib/image-limits.ts"
+    },
+    "./upload": {
+      "types": "./src/lib/upload.ts",
+      "import": "./src/lib/upload.ts"
+    },
     "./numbers": {
       "types": "./src/lib/numbers.ts",
       "import": "./src/lib/numbers.ts"
