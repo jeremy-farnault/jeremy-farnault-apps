@@ -1,6 +1,7 @@
 "use client";
 
 import type { MoneyFlow } from "@/lib/insights";
+import { formatMoney } from "@jf/ui/numbers";
 import { Layer, Rectangle, ResponsiveContainer, Sankey, Tooltip } from "recharts";
 
 type ReadyFlow = Extract<MoneyFlow, { status: "ready" }>;
@@ -14,10 +15,6 @@ interface FlowItem {
   name: string;
   amount: number;
   color: string;
-}
-
-function formatMoney(value: number, currency: string): string {
-  return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
 }
 
 /** The two sides of the flow, coloured: income in (and savings drawn), spending out (and saved). */

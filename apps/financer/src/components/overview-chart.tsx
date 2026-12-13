@@ -8,6 +8,7 @@ import {
 } from "@/lib/constants";
 import type { AssetSourceRow, IncomeSourceRow, MonthlyTotals } from "@/lib/queries";
 import { formatMonth } from "@jf/ui/dates";
+import { formatAmount } from "@jf/ui/numbers";
 import {
   Bar,
   BarChart,
@@ -24,10 +25,6 @@ import {
 // The same colour as the net worth line on Insights.
 const NET_WORTH_COLOR = "var(--primary)";
 const NET_WORTH_KEY = "netWorth";
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
 
 type TooltipItem = { name: string; value: number; color: string; dataKey: string };
 

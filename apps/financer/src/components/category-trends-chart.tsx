@@ -3,6 +3,7 @@
 import type { CategoryTrend } from "@/lib/insights";
 import { cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
+import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import { useState } from "react";
 import {
   Bar,
@@ -17,16 +18,6 @@ import {
 } from "recharts";
 
 const FLAG_COLOR = "var(--red-500)";
-
-function formatAxisTick(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}k`;
-  return `${Math.round(value)}`;
-}
-
-function formatMoney(value: number | null | undefined, currency: string): string {
-  return value == null ? "—" : `${currency} ${Math.round(value).toLocaleString("en-US")}`;
-}
 
 type TooltipItem = { dataKey?: string; value?: number | null; payload?: { flagged?: boolean } };
 
@@ -134,7 +125,7 @@ export function CategoryTrendsChart({
             axisLine={false}
             tick={axisTickProps}
             width={44}
-            tickFormatter={formatAxisTick}
+            tickFormatter={formatCompact}
           />
           <Tooltip
             content={<TrendTooltip currency={currency} />}

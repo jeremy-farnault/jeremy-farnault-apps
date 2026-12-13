@@ -7,6 +7,7 @@ import { categoryTotals, parseQuickEntry } from "@/lib/quick-entry";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
+import { formatAmount } from "@jf/ui/numbers";
 import { MinusIcon, PlusCircleIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -18,10 +19,6 @@ interface SpendingCtaProps {
 }
 
 type SpendingLogRow = { value: string; category: string; currency: string };
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
 
 export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: SpendingCtaProps) {
   const [open, setOpen] = useState(false);

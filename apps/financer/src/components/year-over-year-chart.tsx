@@ -2,20 +2,13 @@
 
 import type { YearOverYear } from "@/lib/insights";
 import { formatMonth } from "@jf/ui/dates";
+import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type ReadyYoy = Extract<YearOverYear, { status: "ready" }>;
 
 const LAST_YEAR_COLOR = "var(--text-subtle)";
 const THIS_YEAR_COLOR = "var(--primary)";
-
-function formatAxisTick(value: number): string {
-  return Math.abs(value) >= 1_000 ? `${(value / 1_000).toFixed(0)}k` : `${Math.round(value)}`;
-}
-
-function formatMoney(value: number | null | undefined, currency: string): string {
-  return value == null ? "—" : `${currency} ${Math.round(value).toLocaleString("en-US")}`;
-}
 
 type TooltipItem = { dataKey?: string; value?: number | null };
 
@@ -89,7 +82,7 @@ export function YearOverYearChart({ yoy, currency }: { yoy: ReadyYoy; currency: 
             axisLine={false}
             tick={axisTickProps}
             width={44}
-            tickFormatter={formatAxisTick}
+            tickFormatter={formatCompact}
           />
           <Tooltip
             content={<YoyTooltip currency={currency} />}

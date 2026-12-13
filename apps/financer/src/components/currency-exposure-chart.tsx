@@ -3,6 +3,7 @@
 import { CURRENCY_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { CurrencyExposure } from "@/lib/insights";
 import { formatMonth } from "@jf/ui/dates";
+import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import {
   Bar,
   BarChart,
@@ -20,18 +21,6 @@ const FX_COLOR = "var(--teal-400)";
 
 function colorOf(currency: string): string {
   return CURRENCY_COLORS[currency as keyof typeof CURRENCY_COLORS] ?? FALLBACK_COLOR;
-}
-
-function formatAxisTick(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
-  return `${Math.round(value)}`;
-}
-
-function formatMoney(value: number, currency: string): string {
-  const sign = value < 0 ? "−" : value > 0 ? "+" : "";
-  return `${sign}${currency} ${Math.round(Math.abs(value)).toLocaleString("en-US")}`;
 }
 
 type TooltipItem = { dataKey?: string; name?: string; value?: number | null; color?: string };
@@ -100,7 +89,7 @@ export function CurrencyExposureChart({
       axisLine={false}
       tick={axisTickProps}
       width={52}
-      tickFormatter={formatAxisTick}
+      tickFormatter={formatCompact}
     />
   );
   const tooltip = (
@@ -116,7 +105,7 @@ export function CurrencyExposureChart({
       <p className="text-sm text-(--text-secondary)">
         <span className="text-2xl font-semibold text-(--text)">{Math.round(foreign * 100)}%</span>{" "}
         of your assets are held outside {homeCurrency}. Over this range, exchange rates moved them
-        by {formatMoney(fxTotal, homeCurrency)}.
+        by {formatMoney(fxTotal, homeCurrency, { signed: true })}.
       </p>
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={rows} syncId="currency" margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>

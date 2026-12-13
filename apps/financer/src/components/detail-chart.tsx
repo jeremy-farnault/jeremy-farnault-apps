@@ -2,6 +2,7 @@
 
 import { cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
+import { formatAmount, formatCompact } from "@jf/ui/numbers";
 import { useState } from "react";
 import {
   CartesianGrid,
@@ -18,17 +19,6 @@ export type DetailSeries = {
   color: string;
   values: (number | null)[];
 };
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function formatAxisTick(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return `${Math.round(value)}`;
-}
 
 type TooltipItem = { name?: string; value?: number; color?: string; dataKey?: string };
 
@@ -244,7 +234,7 @@ export function DetailChart({
                 axisLine={false}
                 tick={axisTickProps}
                 width={52}
-                tickFormatter={formatAxisTick}
+                tickFormatter={formatCompact}
               />
               <Tooltip
                 content={<DetailTooltip />}

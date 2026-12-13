@@ -1,8 +1,5 @@
 import type { IncomeRow } from "@/lib/queries";
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+import { formatAmount } from "@jf/ui/numbers";
 
 export function IncomeList({
   data,

@@ -16,20 +16,13 @@ import {
 } from "@/lib/portfolio";
 import { unwrap } from "@jf/auth/action";
 import { Button, TextInput, cn } from "@jf/ui";
+import { formatAmount, formatShare } from "@jf/ui/numbers";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useId, useState, useTransition } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { toast } from "sonner";
 import { assetClassLabel, regionLabel } from "./portfolio-tags";
 import { PortfolioTarget } from "./portfolio-target";
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits: 0 });
-}
-
-function formatShare(share: number): string {
-  return `${(share * 100).toFixed(1)}%`;
-}
 
 function toPercentText(fraction: number): string {
   return String(Number((fraction * 100).toFixed(2)));
@@ -182,7 +175,7 @@ function AllocationChart({
             </Pie>
             <Tooltip
               formatter={(value: number, name: string) => [
-                `${homeCurrency} ${formatAmount(value)}`,
+                `${homeCurrency} ${formatAmount(value, 0)}`,
                 dimension.label(name),
               ]}
               contentStyle={tooltipStyle}
@@ -204,7 +197,7 @@ function AllocationChart({
               {dimension.label(b.bucket)}
             </span>
             <span className="shrink-0 text-(--text-secondary)">
-              {homeCurrency} {formatAmount(b.amount)}
+              {homeCurrency} {formatAmount(b.amount, 0)}
             </span>
             <span className="w-14 shrink-0 text-right font-medium text-(--text)">
               {formatShare(b.share)}

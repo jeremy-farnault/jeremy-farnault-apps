@@ -2,11 +2,8 @@
 
 import { FALLBACK_COLOR } from "@/lib/constants";
 import type { SpendingRow } from "@/lib/queries";
+import { formatAmount } from "@jf/ui/numbers";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-
-function formatAmount(value: number): string {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
 
 export function SpendingChart({
   data,
