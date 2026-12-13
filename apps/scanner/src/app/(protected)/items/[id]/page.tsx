@@ -1,8 +1,7 @@
 import { getItem, getUserStores } from "@/lib/queries";
-import { auth } from "@jf/auth";
+import { requireUserId } from "@jf/auth";
 import { getUserSettings } from "@jf/auth/settings";
 import { getExchangeRates } from "@jf/db";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ItemDetailClient } from "./item-detail-client";
 
@@ -20,8 +19,7 @@ export default async function ItemPage({
   const discover = (await searchParams).discover === "1";
   if (!UUID_RE.test(id)) notFound();
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("scanner");
 
   const [item, rates, settings, userStores] = await Promise.all([
     getItem(userId, id),
