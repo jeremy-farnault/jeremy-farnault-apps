@@ -1,9 +1,9 @@
 import "server-only";
 
 import { db, exposerItemTags, exposerItems, exposerPhotos, exposerTags, user } from "@jf/db";
+import { publicUrl } from "@jf/storage";
 import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { renderDescriptionHtml } from "./description";
-import { getPublicImageUrl } from "./s3-url";
 
 const PAGE_SIZE = 12;
 
@@ -158,7 +158,7 @@ async function getPhotosByItem(itemIds: string[]): Promise<Map<string, FeedPhoto
 
   for (const row of rows) {
     const photo: FeedPhoto = {
-      url: getPublicImageUrl(row.storageKey),
+      url: publicUrl(row.storageKey),
       width: row.width,
       height: row.height,
     };

@@ -13,7 +13,7 @@ import {
 } from "@/lib/item-actions";
 import { type Tag, getUserTags } from "@/lib/tag-actions";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, DatePicker, Switch, TextInput } from "@jf/ui";
+import { ActionModal, DatePicker, Switch, TextInput, uploadImage } from "@jf/ui";
 import { today } from "@jf/ui/dates";
 import { extractPlainText } from "@jf/ui/rich-text";
 import {
@@ -200,13 +200,9 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
           uploaded.push({ storageKey: photo.storageKey, width: photo.width, height: photo.height });
           continue;
         }
-        const { key, url } = await unwrap(generatePresignedUploadUrlAction(photo.file.name));
-        const res = await fetch(url, {
-          method: "PUT",
-          body: photo.file,
-          headers: { "Content-Type": photo.file.type },
-        });
-        if (!res.ok) throw new Error("Photo upload failed. Please try again.");
+        const key = await uploadImage(photo.file, (request) =>
+          unwrap(generatePresignedUploadUrlAction(request))
+        );
         uploaded.push({ storageKey: key, width: photo.width, height: photo.height });
       }
 

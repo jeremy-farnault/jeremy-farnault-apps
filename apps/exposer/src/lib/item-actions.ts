@@ -10,9 +10,14 @@ import {
   exposerTags,
   withTransaction,
 } from "@jf/db";
+import {
+  type UploadRequest,
+  deleteObjects,
+  ownsKey,
+  presignImageUpload,
+  publicUrl,
+} from "@jf/storage";
 import { and, eq } from "drizzle-orm";
-import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
-import { getPublicImageUrl } from "./s3-url";
 import { resolveTagIds } from "./tags";
 
 type Visibility = "public" | "draft";
@@ -44,7 +49,7 @@ export type EditItem = {
  */
 function assertOwnPhotos(photos: PhotoInput[], userId: string): void {
   for (const p of photos) {
-    if (typeof p.storageKey !== "string" || !p.storageKey.startsWith(`exposer/${userId}/`)) {
+    if (typeof p.storageKey !== "string" || !ownsKey("exposer", userId, p.storageKey)) {
       throw new ActionError("Invalid photo.");
     }
     if (!Number.isInteger(p.width) || !Number.isInteger(p.height) || p.width < 1 || p.height < 1) {
@@ -55,9 +60,9 @@ function assertOwnPhotos(photos: PhotoInput[], userId: string): void {
 
 export const generatePresignedUploadUrlAction = action(
   async function generatePresignedUploadUrlAction(
-    filename: string
+    request: UploadRequest
   ): Promise<{ key: string; url: string }> {
-    return generatePresignedUploadUrl(filename);
+    return presignImageUpload("exposer", await requireAppAccess("exposer"), request);
   }
 );
 
@@ -168,9 +173,11 @@ export const updateItemAction = action(async function updateItemAction(input: {
 
   // Delete bucket objects only for photos that were removed (kept keys stay).
   const submittedKeys = new Set(input.photos.map((p) => p.storageKey));
-  for (const key of existingKeys) {
-    if (!submittedKeys.has(key)) await deleteS3Object(key);
-  }
+  await deleteObjects(
+    "exposer",
+    userId,
+    existingKeys.filter((key) => !submittedKeys.has(key))
+  );
 });
 
 export const deleteItemAction = action(async function deleteItemAction(id: string): Promise<void> {
@@ -193,7 +200,7 @@ export const deleteItemAction = action(async function deleteItemAction(id: strin
   // Deleting the item cascades to its photo rows (FK onDelete: cascade).
   await db.delete(exposerItems).where(eq(exposerItems.id, id));
 
-  for (const key of keys) await deleteS3Object(key);
+  await deleteObjects("exposer", userId, keys);
 });
 
 /** Ownership-checked full item for pre-populating the edit modal. */
@@ -243,7 +250,7 @@ export const getItemForEdit = action(async function getItemForEdit(
     photos: photos.map((p) => ({
       id: p.id,
       storageKey: p.storageKey,
-      url: getPublicImageUrl(p.storageKey),
+      url: publicUrl(p.storageKey),
       width: p.width,
       height: p.height,
     })),
