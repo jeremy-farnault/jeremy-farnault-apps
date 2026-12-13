@@ -1,7 +1,6 @@
 import { getClasserDetail } from "@/lib/queries";
 import { getPublicImageUrl } from "@/lib/s3-url";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 import { notFound } from "next/navigation";
 import { ClasserDetailClient } from "./classer-detail-client";
 
@@ -15,8 +14,7 @@ export default async function ClasserDetailPage({
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("classer");
 
   const result = await getClasserDetail(userId, id);
   if (!result) notFound();

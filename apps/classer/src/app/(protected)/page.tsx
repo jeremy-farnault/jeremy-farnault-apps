@@ -3,16 +3,14 @@ import { ClassersGrid } from "@/components/classers-grid";
 import type { SortOption } from "@/components/classers-grid";
 import { getClassers } from "@/lib/queries";
 import { getPublicImageUrl } from "@/lib/s3-url";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 export default async function ClasserPage({
   searchParams,
 }: {
   searchParams: Promise<{ sort?: string }>;
 }) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("classer");
 
   const { sort: sortParam } = await searchParams;
   const sort: SortOption =

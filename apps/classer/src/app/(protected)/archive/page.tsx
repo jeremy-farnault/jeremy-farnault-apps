@@ -1,12 +1,10 @@
 import { ArchivedClassersGrid } from "@/components/archived-classers-grid";
 import { getArchivedClassers } from "@/lib/queries";
 import { getPublicImageUrl } from "@/lib/s3-url";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 export default async function ArchivePage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("classer");
   const rows = await getArchivedClassers(userId);
   const classers = rows.map((c) => ({
     id: c.id,
