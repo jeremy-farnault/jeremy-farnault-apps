@@ -2,18 +2,12 @@
 
 import { type ChecklistItem, checklistHeading } from "@/lib/portfolio";
 import { NO_SPLITS, type Splits, splitSum } from "@/lib/portfolio-lists";
+import { formatMonth } from "@jf/ui/dates";
 import { CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { accountAnchor } from "./portfolio-accounts";
 import { assetAnchor } from "./portfolio-assets";
 import { useTagModal } from "./portfolio-tags";
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
 
 const DIMENSION_NAMES = { assetClass: "asset class", region: "region" } as const;
 

@@ -28,17 +28,11 @@ import {
   Switch,
   TextInput,
 } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import { ArrowRightIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
 
 interface AssetSourcesListProps {
   sources: AssetSourceRow[];

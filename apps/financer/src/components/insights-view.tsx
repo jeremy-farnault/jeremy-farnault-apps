@@ -1,4 +1,5 @@
 import type { Insights, Runway, Waiting } from "@/lib/insights";
+import { formatMonth } from "@jf/ui/dates";
 import type { ReactNode } from "react";
 import { CategoryTrendsChart } from "./category-trends-chart";
 import { CurrencyExposureChart } from "./currency-exposure-chart";
@@ -12,10 +13,6 @@ import { YearOverYearChart } from "./year-over-year-chart";
 
 function formatMoney(value: number, currency: string): string {
   return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
-}
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
 /** A section of the tab. `split`: a wide chart beside a narrow card, stacked on phones. */

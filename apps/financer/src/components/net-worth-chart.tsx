@@ -1,6 +1,7 @@
 "use client";
 
 import type { NetWorthPoint } from "@/lib/insights";
+import { formatMonth } from "@jf/ui/dates";
 import {
   Bar,
   BarChart,
@@ -17,10 +18,6 @@ import {
 const SAVED_COLOR = "var(--primary)";
 const OTHER_COLOR = "var(--teal-400)";
 const OTHER_LABEL = "Markets, currency and anything unlogged";
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 function formatAxisTick(value: number): string {
   const abs = Math.abs(value);
@@ -65,7 +62,7 @@ function NetWorthTooltip({
         color: "var(--text-inverse)",
       }}
     >
-      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       {lines
         .filter(([, v]) => v !== undefined)
         .map(([name, v]) => (
@@ -96,7 +93,7 @@ export function NetWorthChart({ points, currency }: { points: NetWorthPoint[]; c
   const xAxis = (
     <XAxis
       dataKey="month"
-      tickFormatter={formatMonthLabel}
+      tickFormatter={(month: string) => formatMonth(month, "compact")}
       tickLine={false}
       axisLine={false}
       tick={axisTickProps}

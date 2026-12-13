@@ -1,3 +1,4 @@
+import { addMonths, formatMonth } from "@jf/ui/dates";
 import type { AssetKind } from "./asset-kinds";
 import { DRIFT_THRESHOLDS, FI_DEFAULTS } from "./constants";
 import { type Rates, monthConverter } from "./month-rates";
@@ -246,12 +247,7 @@ export interface Insights {
   inflation: Inflation;
 }
 
-/** `YYYY-MM` shifted by `delta` months. */
-export function addMonths(month: string, delta: number): string {
-  const [year, monthNumber] = month.split("-").map(Number) as [number, number];
-  const index = year * 12 + (monthNumber - 1) + delta;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
-}
+export { addMonths };
 
 function monthsBetween(first: string, last: string): string[] {
   const months: string[] = [];
@@ -329,24 +325,6 @@ export function buildInsights(input: InsightsInput): Insights {
       input.drift ?? DRIFT_THRESHOLDS
     ),
   };
-}
-
-function formatLongMonth(month: string): string {
-  const names = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-  return `${names[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 }
 
 function buildInflation(
@@ -476,7 +454,7 @@ function buildYearOverYear(months: string[], spending: Map<string, number>): Yea
     return {
       status: "waiting",
       reason: first
-        ? `Year over year needs 2 years of data: back from ${formatLongMonth(addMonths(first, 12))}.`
+        ? `Year over year needs 2 years of data: back from ${formatMonth(addMonths(first, 12))}.`
         : "Year over year needs 2 years of data.",
     };
   }

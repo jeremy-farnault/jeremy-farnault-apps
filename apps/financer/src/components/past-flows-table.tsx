@@ -4,13 +4,10 @@ import { setFlows } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { PastFlowsTable as Table } from "@/lib/performance";
 import { unwrap } from "@jf/auth/action";
+import { formatMonth } from "@jf/ui/dates";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-
-function shortMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 const cellKey = (sourceId: string, month: string) => `${sourceId}:${month}`;
 
@@ -91,7 +88,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
                     key={month}
                     className="px-1 text-right text-xs font-medium whitespace-nowrap text-(--text-secondary)"
                   >
-                    {shortMonth(month)}
+                    {formatMonth(month, "compact")}
                   </th>
                 ))}
               </tr>
@@ -134,7 +131,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
                             onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
                             onKeyDown={(e) => e.key === "Enter" && save()}
                             inputMode="decimal"
-                            aria-label={`${row.name}, ${shortMonth(cell.month)}`}
+                            aria-label={`${row.name}, ${formatMonth(cell.month, "compact")}`}
                             disabled={isPending}
                             className={`h-8 w-20 rounded-[8px] border bg-(--surface-100) px-2 text-right text-sm text-(--text) outline-none focus:border-(--primary) ${
                               isValid(draft) ? "border-transparent" : "border-red-500"

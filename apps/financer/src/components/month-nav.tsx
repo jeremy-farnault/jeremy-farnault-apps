@@ -1,27 +1,11 @@
 "use client";
 
+import { addMonths, formatMonth } from "@jf/ui/dates";
 import { ArrowLeftIcon, ArrowRightIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 interface MonthNavProps {
   month: string; // YYYY-MM
-}
-
-function shiftMonth(month: string, delta: number): string {
-  const parts = month.split("-");
-  const year = Number(parts[0]);
-  const m = Number(parts[1]);
-  const date = new Date(year, m - 1 + delta, 1);
-  const nextYear = date.getFullYear();
-  const nextMonth = String(date.getMonth() + 1).padStart(2, "0");
-  return `${nextYear}-${nextMonth}`;
-}
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
 }
 
 export function MonthNav({ month }: MonthNavProps) {
@@ -31,7 +15,7 @@ export function MonthNav({ month }: MonthNavProps) {
 
   function navigate(delta: number) {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("month", shiftMonth(month, delta));
+    params.set("month", addMonths(month, delta));
     router.replace(`${pathname}?${params.toString()}`);
   }
 

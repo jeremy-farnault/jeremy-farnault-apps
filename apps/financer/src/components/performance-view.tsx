@@ -1,6 +1,7 @@
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { InsightsRange } from "@/lib/insights";
 import type { MonthReturn, Performance, PeriodReturn } from "@/lib/performance";
+import { formatMonth } from "@jf/ui/dates";
 import { InsightCard, WaitingFor } from "./insights-view";
 import {
   AllocationChart,
@@ -15,10 +16,6 @@ const RANGE_LABELS: Record<InsightsRange, string> = {
   ytd: "This year",
   all: "All time",
 };
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
 
 /** A return as a signed percentage, or a dash when there's none. */
 function Pct({ value, className = "" }: { value: number | null; className?: string }) {

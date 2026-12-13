@@ -5,6 +5,7 @@ import { CURRENCIES } from "@/lib/constants";
 import type { IncomeSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import { HandCoinsIcon, MinusIcon, PlusCircleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -16,13 +17,6 @@ interface IncomeCtaProps {
 }
 
 type IncomeLogRow = { sourceId: string; currency: string; value: string };
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
 
 export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps) {
   // Add source modal state

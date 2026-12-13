@@ -1,6 +1,7 @@
 "use client";
 
 import type { SavingsRatePoint } from "@/lib/insights";
+import { formatMonth } from "@jf/ui/dates";
 import {
   Bar,
   CartesianGrid,
@@ -11,10 +12,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 function formatPercent(value: number | null | undefined): string {
   return value == null ? "—" : `${Math.round(value * 100)}%`;
@@ -43,7 +40,7 @@ function RateTooltip({
         color: "var(--text-inverse)",
       }}
     >
-      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       <p style={{ margin: 0 }}>Kept: {formatPercent(value("rate"))}</p>
       <p style={{ margin: 0 }}>12-month average: {formatPercent(value("average"))}</p>
     </div>
@@ -68,7 +65,7 @@ export function SavingsRateChart({ points }: { points: SavingsRatePoint[] }) {
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTickProps}
