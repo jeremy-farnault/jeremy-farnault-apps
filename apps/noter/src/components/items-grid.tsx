@@ -3,6 +3,7 @@
 import { searchNotesAction } from "@/lib/actions";
 import { type SortOption, splitItems } from "@/lib/grid-utils";
 import type { Folder, Note } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { Divider, Grid, SearchInput, Select, SelectItem } from "@jf/ui";
 import { ArchiveIcon, FolderPlusIcon, NotePencilIcon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -77,7 +78,7 @@ export function ItemsGrid({
     setSearchQuery(query);
     setSearchLoading(true);
     try {
-      const results = await searchNotesAction(query);
+      const results = await unwrap(searchNotesAction(query));
       setSearchResults(results);
     } finally {
       setSearchLoading(false);

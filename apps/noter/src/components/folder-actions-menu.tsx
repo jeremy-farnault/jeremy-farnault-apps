@@ -3,6 +3,7 @@
 import { archiveFolder, deleteFolder, updateFolderColor } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Folder } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Tooltip, cn } from "@jf/ui";
 import {
   ArchiveIcon,
@@ -46,7 +47,7 @@ export function FolderActionsMenu({
     startTransition(async () => {
       applyOptimistic({ type: "remove-folder", folderId: folder.id });
       try {
-        await archiveFolder(folder.id);
+        await unwrap(archiveFolder(folder.id));
         toast.success("Folder archived");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -57,7 +58,7 @@ export function FolderActionsMenu({
   function handleDeleteConfirm() {
     startTransition(async () => {
       try {
-        await deleteFolder(folder.id);
+        await unwrap(deleteFolder(folder.id));
         toast.success("Folder deleted");
         setModal(null);
       } catch (err) {
@@ -70,7 +71,7 @@ export function FolderActionsMenu({
     const newColor = color === DEFAULT_COLOR ? null : color;
     startTransition(async () => {
       try {
-        await updateFolderColor(folder.id, newColor);
+        await unwrap(updateFolderColor(folder.id, newColor));
         setModal(null);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");

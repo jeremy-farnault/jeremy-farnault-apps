@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import { db, folders, notes, withTransaction } from "@jf/db";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -11,14 +12,17 @@ import { type Note, getAllFolders, searchNotes } from "./queries";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
+  if (!session) throw new ActionError("Unauthorized");
   return session.user.id;
 }
 
 // ─── Folder actions ───────────────────────────────────────────────────────────
 
-export async function createFolder(parentFolderId: string | null, name: string): Promise<void> {
-  if (!name.trim()) throw new Error("Name is required");
+export const createFolder = action(async function createFolder(
+  parentFolderId: string | null,
+  name: string
+): Promise<void> {
+  if (!name.trim()) throw new ActionError("Name is required");
   const userId = await getAuthUserId();
   await assertOwnFolder(parentFolderId, userId);
   await db.insert(folders).values({
@@ -27,19 +31,22 @@ export async function createFolder(parentFolderId: string | null, name: string):
     name: name.trim(),
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function renameFolder(folderId: string, name: string): Promise<void> {
-  if (!name.trim()) throw new Error("Name is required");
+export const renameFolder = action(async function renameFolder(
+  folderId: string,
+  name: string
+): Promise<void> {
+  if (!name.trim()) throw new ActionError("Name is required");
   const userId = await getAuthUserId();
   await db
     .update(folders)
     .set({ name: name.trim(), updatedAt: new Date() })
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function moveFolder(
+export const moveFolder = action(async function moveFolder(
   folderId: string,
   newParentFolderId: string | null
 ): Promise<void> {
@@ -49,7 +56,7 @@ export async function moveFolder(
     const allFolders = await getAllFolders(userId);
     const descendantIds = getDescendantIds(folderId, allFolders);
     if (descendantIds.includes(newParentFolderId)) {
-      throw new Error("Cannot move a folder into one of its own descendants");
+      throw new ActionError("Cannot move a folder into one of its own descendants");
     }
   }
   await db
@@ -57,9 +64,9 @@ export async function moveFolder(
     .set({ parentFolderId: newParentFolderId, updatedAt: new Date() })
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function archiveFolder(folderId: string): Promise<void> {
+export const archiveFolder = action(async function archiveFolder(folderId: string): Promise<void> {
   const userId = await getAuthUserId();
   const allFolders = await getAllFolders(userId);
   const folderIds = getDescendantIds(folderId, allFolders);
@@ -77,9 +84,9 @@ export async function archiveFolder(folderId: string): Promise<void> {
   });
 
   revalidatePath("/", "layout");
-}
+});
 
-export async function restoreFolder(folderId: string): Promise<void> {
+export const restoreFolder = action(async function restoreFolder(folderId: string): Promise<void> {
   const userId = await getAuthUserId();
 
   const [folder] = await db
@@ -87,7 +94,7 @@ export async function restoreFolder(folderId: string): Promise<void> {
     .from(folders)
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)))
     .limit(1);
-  if (!folder) throw new Error("Folder not found");
+  if (!folder) throw new ActionError("Folder not found");
 
   let targetParentId = folder.parentFolderId;
   if (targetParentId) {
@@ -124,11 +131,11 @@ export async function restoreFolder(folderId: string): Promise<void> {
   });
 
   revalidatePath("/", "layout");
-}
+});
 
 // ─── Note actions ─────────────────────────────────────────────────────────────
 
-export async function createNote(
+export const createNote = action(async function createNote(
   parentFolderId: string | null,
   title: string | null,
   body: string | null,
@@ -147,11 +154,11 @@ export async function createNote(
     })
     .returning({ id: notes.id });
   const created = result[0];
-  if (!created) throw new Error("Failed to create note");
+  if (!created) throw new ActionError("Failed to create note");
   return created.id;
-}
+});
 
-export async function updateNote(
+export const updateNote = action(async function updateNote(
   noteId: string,
   title: string | null,
   body: string | null,
@@ -167,25 +174,25 @@ export async function updateNote(
       updatedAt: new Date(),
     })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
-}
+});
 
-export async function archiveNote(noteId: string): Promise<void> {
+export const archiveNote = action(async function archiveNote(noteId: string): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .update(notes)
     .set({ archivedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function restoreNote(noteId: string): Promise<void> {
+export const restoreNote = action(async function restoreNote(noteId: string): Promise<void> {
   const userId = await getAuthUserId();
   const [note] = await db
     .select()
     .from(notes)
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)))
     .limit(1);
-  if (!note) throw new Error("Note not found");
+  if (!note) throw new ActionError("Note not found");
 
   let targetFolderId = note.parentFolderId;
   if (targetFolderId) {
@@ -202,16 +209,16 @@ export async function restoreNote(noteId: string): Promise<void> {
     .set({ archivedAt: null, parentFolderId: targetFolderId, updatedAt: new Date() })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function toggleNotePin(noteId: string): Promise<void> {
+export const toggleNotePin = action(async function toggleNotePin(noteId: string): Promise<void> {
   const userId = await getAuthUserId();
   const [note] = await db
     .select()
     .from(notes)
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)))
     .limit(1);
-  if (!note) throw new Error("Note not found");
+  if (!note) throw new ActionError("Note not found");
 
   await db
     .update(notes)
@@ -219,36 +226,44 @@ export async function toggleNotePin(noteId: string): Promise<void> {
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
 
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteNote(noteId: string): Promise<void> {
+export const deleteNote = action(async function deleteNote(noteId: string): Promise<void> {
   const userId = await getAuthUserId();
   await db.delete(notes).where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateFolderColor(folderId: string, color: string | null): Promise<void> {
+export const updateFolderColor = action(async function updateFolderColor(
+  folderId: string,
+  color: string | null
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .update(folders)
     .set({ color, updatedAt: new Date() })
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteFolder(folderId: string): Promise<void> {
+export const deleteFolder = action(async function deleteFolder(folderId: string): Promise<void> {
   const userId = await getAuthUserId();
   await db.delete(folders).where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function searchNotesAction(query: string): Promise<Note[]> {
+export const searchNotesAction = action(async function searchNotesAction(
+  query: string
+): Promise<Note[]> {
   if (!query.trim()) return [];
   const userId = await getAuthUserId();
   return searchNotes(userId, query.trim());
-}
+});
 
-export async function moveNote(noteId: string, newParentFolderId: string | null): Promise<void> {
+export const moveNote = action(async function moveNote(
+  noteId: string,
+  newParentFolderId: string | null
+): Promise<void> {
   const userId = await getAuthUserId();
   await assertOwnFolder(newParentFolderId, userId);
   await db
@@ -256,4 +271,4 @@ export async function moveNote(noteId: string, newParentFolderId: string | null)
     .set({ parentFolderId: newParentFolderId, updatedAt: new Date() })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
   revalidatePath("/", "layout");
-}
+});

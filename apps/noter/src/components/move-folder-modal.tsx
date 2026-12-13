@@ -3,6 +3,7 @@
 import { moveFolder } from "@/lib/actions";
 import { getDescendantIds } from "@/lib/folder-utils";
 import type { Folder } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -25,7 +26,7 @@ export function MoveFolderModal({ folder, allFolders, onClose }: Props) {
     setError("");
     startTransition(async () => {
       try {
-        await moveFolder(folder.id, newParentFolderId);
+        await unwrap(moveFolder(folder.id, newParentFolderId));
         toast.success("Folder moved");
         onClose();
       } catch (err) {

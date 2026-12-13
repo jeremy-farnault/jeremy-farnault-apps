@@ -12,6 +12,7 @@ import {
 import { createNote, updateNote } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Folder, Note } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { TextInput } from "@jf/ui";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -53,7 +54,7 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
     if (color === (note.backgroundColor ?? DEFAULT_COLOR)) return;
     const currentNoteId = noteIdRef.current;
     if (!currentNoteId) return;
-    updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color)
+    unwrap(updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color))
       .then(() => router.refresh())
       .catch(() => {});
   }, [color]);
@@ -70,22 +71,26 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
       try {
         const currentNoteId = noteIdRef.current;
         if (currentNoteId === null) {
-          const id = await createNote(
-            note.parentFolderId,
-            titleRef.current || null,
-            bodyRef.current || null,
-            colorRef.current
+          const id = await unwrap(
+            createNote(
+              note.parentFolderId,
+              titleRef.current || null,
+              bodyRef.current || null,
+              colorRef.current
+            )
           );
           setNoteId(id);
           noteIdRef.current = id;
           router.refresh();
           toast.success("Note created");
         } else {
-          await updateNote(
-            currentNoteId,
-            titleRef.current || null,
-            bodyRef.current || null,
-            colorRef.current
+          await unwrap(
+            updateNote(
+              currentNoteId,
+              titleRef.current || null,
+              bodyRef.current || null,
+              colorRef.current
+            )
           );
           router.refresh();
         }

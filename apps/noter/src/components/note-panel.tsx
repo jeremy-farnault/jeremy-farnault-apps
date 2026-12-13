@@ -3,6 +3,7 @@
 import { createNote, updateNote } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Note } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, TextInput } from "@jf/ui";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -57,7 +58,7 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
     if (color === (note?.backgroundColor ?? DEFAULT_COLOR)) return;
     const currentNoteId = noteIdRef.current;
     if (!currentNoteId) return;
-    updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color)
+    unwrap(updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color))
       .then(() => router.refresh())
       .catch(() => {});
   }, [color]);
@@ -79,32 +80,28 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
           isCreatingRef.current = true;
           const sentTitle = titleRef.current;
           const sentBody = bodyRef.current;
-          const id = await createNote(
-            parentFolderId,
-            sentTitle || null,
-            sentBody || null,
-            colorRef.current
+          const id = await unwrap(
+            createNote(parentFolderId, sentTitle || null, sentBody || null, colorRef.current)
           );
           isCreatingRef.current = false;
           setNoteId(id);
           noteIdRef.current = id;
           // If user typed more while the create was in-flight, save those changes now
           if (titleRef.current !== sentTitle || bodyRef.current !== sentBody) {
-            await updateNote(
-              id,
-              titleRef.current || null,
-              bodyRef.current || null,
-              colorRef.current
+            await unwrap(
+              updateNote(id, titleRef.current || null, bodyRef.current || null, colorRef.current)
             );
           }
           router.refresh();
           toast.success("Note created");
         } else {
-          await updateNote(
-            currentNoteId,
-            titleRef.current || null,
-            bodyRef.current || null,
-            colorRef.current
+          await unwrap(
+            updateNote(
+              currentNoteId,
+              titleRef.current || null,
+              bodyRef.current || null,
+              colorRef.current
+            )
           );
           router.refresh();
         }

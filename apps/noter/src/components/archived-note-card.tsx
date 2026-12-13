@@ -2,6 +2,7 @@
 
 import { deleteNote, restoreNote } from "@/lib/actions";
 import type { Note } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, cn, isDarkSurface } from "@jf/ui";
 import { renderToHtml } from "@jf/ui/rich-text";
 import { ArrowCounterClockwiseIcon, DotsThreeVerticalIcon, TrashIcon } from "@phosphor-icons/react";
@@ -45,7 +46,7 @@ export function ArchivedNoteCard({ note }: Props) {
     setMenuOpen(false);
     startTransition(async () => {
       try {
-        await restoreNote(note.id);
+        await unwrap(restoreNote(note.id));
         toast.success("Note restored");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -153,7 +154,7 @@ export function ArchivedNoteCard({ note }: Props) {
           onClick: () => {
             startTransition(async () => {
               try {
-                await deleteNote(note.id);
+                await unwrap(deleteNote(note.id));
                 toast.success("Note deleted");
                 setShowDelete(false);
               } catch (err) {

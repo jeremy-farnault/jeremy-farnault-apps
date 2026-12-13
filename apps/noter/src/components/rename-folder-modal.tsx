@@ -2,6 +2,7 @@
 
 import { renameFolder } from "@/lib/actions";
 import type { Folder } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, TextInput } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -19,7 +20,7 @@ export function RenameFolderModal({ folder, onClose }: Props) {
     if (!name.trim()) return;
     startTransition(async () => {
       try {
-        await renameFolder(folder.id, name);
+        await unwrap(renameFolder(folder.id, name));
         toast.success("Folder renamed");
         onClose();
       } catch (err) {
