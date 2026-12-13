@@ -1,20 +1,13 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import { db, folders, notes, withTransaction } from "@jf/db";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { getDescendantIds } from "./folder-utils";
 import { assertOwnFolder } from "./ownership";
 import { type Note, getAllFolders, searchNotes } from "./queries";
-
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new ActionError("Unauthorized");
-  return session.user.id;
-}
 
 // ─── Folder actions ───────────────────────────────────────────────────────────
 
@@ -23,7 +16,7 @@ export const createFolder = action(async function createFolder(
   name: string
 ): Promise<void> {
   if (!name.trim()) throw new ActionError("Name is required");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await assertOwnFolder(parentFolderId, userId);
   await db.insert(folders).values({
     userId,
@@ -38,7 +31,7 @@ export const renameFolder = action(async function renameFolder(
   name: string
 ): Promise<void> {
   if (!name.trim()) throw new ActionError("Name is required");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await db
     .update(folders)
     .set({ name: name.trim(), updatedAt: new Date() })
@@ -50,7 +43,7 @@ export const moveFolder = action(async function moveFolder(
   folderId: string,
   newParentFolderId: string | null
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await assertOwnFolder(newParentFolderId, userId);
   if (newParentFolderId !== null) {
     const allFolders = await getAllFolders(userId);
@@ -67,7 +60,7 @@ export const moveFolder = action(async function moveFolder(
 });
 
 export const archiveFolder = action(async function archiveFolder(folderId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   const allFolders = await getAllFolders(userId);
   const folderIds = getDescendantIds(folderId, allFolders);
   const now = new Date();
@@ -87,7 +80,7 @@ export const archiveFolder = action(async function archiveFolder(folderId: strin
 });
 
 export const restoreFolder = action(async function restoreFolder(folderId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
 
   const [folder] = await db
     .select()
@@ -141,7 +134,7 @@ export const createNote = action(async function createNote(
   body: string | null,
   color: string
 ): Promise<string> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await assertOwnFolder(parentFolderId, userId);
   const result = await db
     .insert(notes)
@@ -164,7 +157,7 @@ export const updateNote = action(async function updateNote(
   body: string | null,
   color: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await db
     .update(notes)
     .set({
@@ -177,7 +170,7 @@ export const updateNote = action(async function updateNote(
 });
 
 export const archiveNote = action(async function archiveNote(noteId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await db
     .update(notes)
     .set({ archivedAt: new Date(), updatedAt: new Date() })
@@ -186,7 +179,7 @@ export const archiveNote = action(async function archiveNote(noteId: string): Pr
 });
 
 export const restoreNote = action(async function restoreNote(noteId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   const [note] = await db
     .select()
     .from(notes)
@@ -212,7 +205,7 @@ export const restoreNote = action(async function restoreNote(noteId: string): Pr
 });
 
 export const toggleNotePin = action(async function toggleNotePin(noteId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   const [note] = await db
     .select()
     .from(notes)
@@ -229,7 +222,7 @@ export const toggleNotePin = action(async function toggleNotePin(noteId: string)
 });
 
 export const deleteNote = action(async function deleteNote(noteId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await db.delete(notes).where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
   revalidatePath("/", "layout");
 });
@@ -238,7 +231,7 @@ export const updateFolderColor = action(async function updateFolderColor(
   folderId: string,
   color: string | null
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await db
     .update(folders)
     .set({ color, updatedAt: new Date() })
@@ -247,7 +240,7 @@ export const updateFolderColor = action(async function updateFolderColor(
 });
 
 export const deleteFolder = action(async function deleteFolder(folderId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await db.delete(folders).where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
   revalidatePath("/", "layout");
 });
@@ -256,7 +249,7 @@ export const searchNotesAction = action(async function searchNotesAction(
   query: string
 ): Promise<Note[]> {
   if (!query.trim()) return [];
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   return searchNotes(userId, query.trim());
 });
 
@@ -264,7 +257,7 @@ export const moveNote = action(async function moveNote(
   noteId: string,
   newParentFolderId: string | null
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("noter");
   await assertOwnFolder(newParentFolderId, userId);
   await db
     .update(notes)
