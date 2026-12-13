@@ -3,6 +3,7 @@
 import { generatePresignedUploadUrlAction } from "@/lib/actions";
 import { toAvatarBlob } from "@/lib/avatar-image";
 import type { PersonRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, COLOR_PALETTE, ColorPicker, Select, SelectItem, TextInput } from "@jf/ui";
 import { TrashIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -103,7 +104,7 @@ export function PersonFormModal({ arcs, person, isOpen, onClose, onSubmit, onDel
         avatarKey = image.key;
       } else if (image.status === "pending") {
         const blob = await toAvatarBlob(image.file);
-        const { key, url } = await generatePresignedUploadUrlAction(`${trimmed}.jpg`);
+        const { key, url } = await unwrap(generatePresignedUploadUrlAction(`${trimmed}.jpg`));
         const res = await fetch(url, {
           method: "PUT",
           body: blob,

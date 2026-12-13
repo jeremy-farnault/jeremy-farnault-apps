@@ -2,6 +2,7 @@
 
 import { searchPeopleAction } from "@/lib/actions";
 import type { PersonSearchRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, SearchInput, cn } from "@jf/ui";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -44,7 +45,7 @@ export function PersonJump() {
       return;
     }
     try {
-      const found = await searchPeopleAction(trimmed);
+      const found = await unwrap(searchPeopleAction(trimmed));
       if (ticket !== latest.current) return;
       setResults(found);
       setActive(0);
