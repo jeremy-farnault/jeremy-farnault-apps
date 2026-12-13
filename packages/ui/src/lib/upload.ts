@@ -8,7 +8,7 @@ export type PresignUpload = (request: UploadRequest) => Promise<{ key: string; u
  * the user when the file isn't an image, is too large, or the upload fails: the old code
  * ignored the upload's result and saved a key pointing at nothing.
  */
-export async function uploadImage(file: File, presign: PresignUpload): Promise<string> {
+export async function uploadImage(file: Blob, presign: PresignUpload): Promise<string> {
   const problem = imageProblem(file);
   if (problem) throw new Error(problem);
   const { key, url } = await presign({ contentType: file.type, size: file.size });

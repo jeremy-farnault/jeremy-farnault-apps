@@ -62,12 +62,17 @@ export function useImageField() {
   /**
    * On submit: uploads a picked file and returns the key to save, and whether the saved image
    * was removed. Throws an Error with a message for the user when the upload fails.
+   * `prepare` turns the picked file into what is uploaded (Unifier shrinks avatars first).
    */
   const resolve = useCallback(
-    async (presign: PresignUpload): Promise<{ imageKey: string | null; removeImage: boolean }> => {
+    async (
+      presign: PresignUpload,
+      prepare?: (file: File) => Promise<Blob>
+    ): Promise<{ imageKey: string | null; removeImage: boolean }> => {
       if (state.status === "existing") return { imageKey: state.key, removeImage: false };
       if (state.status === "pending") {
-        return { imageKey: await uploadImage(state.file, presign), removeImage: false };
+        const body = prepare ? await prepare(state.file) : state.file;
+        return { imageKey: await uploadImage(body, presign), removeImage: false };
       }
       return { imageKey: null, removeImage: state.status === "removed" };
     },

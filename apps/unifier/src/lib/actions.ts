@@ -10,6 +10,14 @@ import {
   unifierSlots,
   unifierTouches,
 } from "@jf/db";
+import {
+  type UploadRequest,
+  assertOwnKey,
+  deleteObjects,
+  deleteReplaced,
+  presignImageUpload,
+  publicUrl,
+} from "@jf/storage";
 import { keyAfter } from "@jf/ui/ordering";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
@@ -21,8 +29,6 @@ import {
   type TouchRow,
   searchPeople,
 } from "./queries";
-import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
-import { getPublicImageUrl } from "./s3-url";
 
 // Refuses signed-out users and users below Unifier's gate (it stores photos).
 const getUserId = () => requireAppAccess("unifier");
@@ -41,7 +47,7 @@ const personReturning = {
 
 /** Resolves the stored avatar key into the URL the client renders. */
 function toPersonRow(row: Omit<PersonRow, "avatarUrl">): PersonRow {
-  return { ...row, avatarUrl: row.avatarKey ? getPublicImageUrl(row.avatarKey) : null };
+  return { ...row, avatarUrl: row.avatarKey ? publicUrl(row.avatarKey) : null };
 }
 
 /** Creates an arc at the end of the user's current arc order. */
@@ -79,15 +85,6 @@ export const createArcAction = action(async function createArcAction(input: {
 });
 
 /**
- * Throws unless `key` is null or one of the user's uploads (`unifier/<userId>/…`): the key
- * comes from the browser, and checking it only when the photo is deleted (after the database
- * write) left a person pointing at someone else's object.
- */
-function assertOwnAvatarKey(key: string | null | undefined, userId: string): void {
-  if (key && !key.startsWith(`unifier/${userId}/`)) throw new ActionError("Invalid photo");
-}
-
-/**
  * Adds a person to an arc by name. A person always belongs to exactly one arc, so
  * `arcId` is required and is re-verified against the session user before insert.
  */
@@ -101,7 +98,7 @@ export const createPersonAction = action(async function createPersonAction(input
   if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
-  assertOwnAvatarKey(input.avatarKey, userId);
+  assertOwnKey("unifier", userId, input.avatarKey ?? null);
 
   // Verify the arc belongs to the user before attaching anyone to it.
   const arcs = await db
@@ -225,9 +222,9 @@ async function rebaseSlotValues(
 /** Presigns a single avatar upload; the browser PUTs the file straight to S3. */
 export const generatePresignedUploadUrlAction = action(
   async function generatePresignedUploadUrlAction(
-    filename: string
+    request: UploadRequest
   ): Promise<{ key: string; url: string }> {
-    return generatePresignedUploadUrl(filename);
+    return presignImageUpload("unifier", await getUserId(), request);
   }
 );
 
@@ -251,7 +248,7 @@ export const updatePersonAction = action(async function updatePersonAction(input
   if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
-  assertOwnAvatarKey(input.avatarKey, userId);
+  assertOwnKey("unifier", userId, input.avatarKey);
 
   const persons = await db
     .select({
@@ -291,9 +288,7 @@ export const updatePersonAction = action(async function updatePersonAction(input
   const row = updated[0];
   if (!row) throw new ActionError("Failed to update person");
 
-  if (current.avatarKey && current.avatarKey !== input.avatarKey) {
-    await deleteS3Object(current.avatarKey);
-  }
+  await deleteReplaced("unifier", userId, current.avatarKey, input.avatarKey);
 
   return toPersonRow(row);
 });
@@ -319,7 +314,7 @@ export const deletePersonAction = action(async function deletePersonAction(input
     .delete(unifierPersons)
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)));
 
-  if (person.avatarKey) await deleteS3Object(person.avatarKey);
+  await deleteObjects("unifier", userId, [person.avatarKey]);
 });
 
 /** Moves a person into another arc, re-basing their slot values onto its template. */
@@ -383,8 +378,16 @@ export const deleteArcAction = action(async function deleteArcAction(
   if (!source[0]) throw new ActionError("Arc not found");
 
   const movedPersons: PersonRow[] = [];
+  // The people deleted with the arc: their avatars go too, since nothing cascades into S3.
+  let droppedAvatars: (string | null)[] = [];
 
-  if (input.mode === "move-people") {
+  if (input.mode === "delete-people") {
+    const people = await db
+      .select({ avatarKey: unifierPersons.avatarKey })
+      .from(unifierPersons)
+      .where(and(eq(unifierPersons.arcId, input.arcId), eq(unifierPersons.userId, userId)));
+    droppedAvatars = people.map((p) => p.avatarKey);
+  } else {
     if (input.targetArcId === input.arcId) {
       throw new ActionError("Target arc must differ from the arc being deleted");
     }
@@ -416,6 +419,7 @@ export const deleteArcAction = action(async function deleteArcAction(
   await db
     .delete(unifierArcs)
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
+  await deleteObjects("unifier", userId, droppedAvatars);
 
   return { movedPersons };
 });

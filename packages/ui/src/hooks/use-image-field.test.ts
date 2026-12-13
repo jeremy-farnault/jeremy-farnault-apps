@@ -43,6 +43,19 @@ describe("useImageField", () => {
     expect(presign).toHaveBeenCalledWith({ contentType: "image/jpeg", size: 100 });
   });
 
+  it("uploads what prepare makes of the picked file", async () => {
+    fetchMock.mockResolvedValue({ ok: true });
+    const { result } = renderHook(() => useImageField());
+    act(() => result.current.pick(pickEvent(photo)));
+    const small = new Blob(["y"], { type: "image/jpeg" });
+    await result.current.resolve(presign, async () => small);
+    expect(presign).toHaveBeenLastCalledWith({ contentType: "image/jpeg", size: 1 });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "https://s3/upload",
+      expect.objectContaining({ body: small })
+    );
+  });
+
   it("throws when the upload fails, instead of saving a key with no image", async () => {
     fetchMock.mockResolvedValue({ ok: false });
     const { result } = renderHook(() => useImageField());
