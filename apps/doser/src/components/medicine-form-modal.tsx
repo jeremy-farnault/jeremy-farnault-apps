@@ -4,6 +4,7 @@ import { createMedicineAction, updateMedicineAction } from "@/lib/actions";
 import type { Medicine, PillType } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, TextInput } from "@jf/ui";
+import { today } from "@jf/ui/dates";
 import { XIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -33,10 +34,6 @@ type FormErrors = {
 const numberInputClass =
   "h-11 w-full rounded-[10px] bg-(--surface-150) px-3 text-sm outline-none placeholder:text-(--text-subtle)";
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function makeEmptyType(): TypeRow {
   return { key: crypto.randomUUID(), name: "", color: DEFAULT_PILL_TYPE_COLOR, days: "" };
 }
@@ -47,7 +44,7 @@ export function MedicineFormModal({ isOpen, onClose, medicine, initialTypes }: P
   const [isPending, startTransition] = useTransition();
 
   const [name, setName] = useState("");
-  const [cycleStartDate, setCycleStartDate] = useState(todayIso());
+  const [cycleStartDate, setCycleStartDate] = useState(today());
   const [daysOff, setDaysOff] = useState("");
   const [types, setTypes] = useState<TypeRow[]>([makeEmptyType()]);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -70,7 +67,7 @@ export function MedicineFormModal({ isOpen, onClose, medicine, initialTypes }: P
       );
     } else {
       setName("");
-      setCycleStartDate(todayIso());
+      setCycleStartDate(today());
       setDaysOff("");
       setTypes([makeEmptyType()]);
     }
