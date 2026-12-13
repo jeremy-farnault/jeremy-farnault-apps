@@ -7,8 +7,8 @@ import {
   type SortOption,
   getEntries,
 } from "@/lib/queries";
-import { getPublicImageUrl } from "@/lib/s3-url";
 import { requireUserId } from "@jf/auth";
+import { publicUrl } from "@jf/storage";
 import { Suspense } from "react";
 
 type PageProps = {
@@ -78,7 +78,7 @@ export default async function JournalerPage({ searchParams }: PageProps) {
     comment: e.comment,
     rating: e.rating,
     imageKey: e.imageKey,
-    imageUrl: e.imageKey ? getPublicImageUrl(e.imageKey) : null,
+    imageUrl: e.imageKey ? publicUrl(e.imageKey) : null,
   }));
 
   const filtersKey = [

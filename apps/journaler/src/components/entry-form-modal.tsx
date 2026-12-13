@@ -7,19 +7,22 @@ import {
 } from "@/lib/actions";
 import type { EntryCategory } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
-import { Button, DatePicker, Select, SelectItem, TextInput, Textarea } from "@jf/ui";
+import {
+  Button,
+  DatePicker,
+  IMAGE_ACCEPT,
+  Select,
+  SelectItem,
+  TextInput,
+  Textarea,
+  useImageField,
+} from "@jf/ui";
 import { today } from "@jf/ui/dates";
 import { XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { CardEntry } from "./entry-card";
-
-type ImageState =
-  | { status: "none" }
-  | { status: "existing"; key: string; url: string }
-  | { status: "pending"; file: File; previewUrl: string }
-  | { status: "removed" };
 
 type FormState = {
   title: string;
@@ -56,10 +59,8 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
     comment: "",
   });
   const [errors, setErrors] = useState<FormErrors>({});
-  const [imageState, setImageState] = useState<ImageState>({ status: "none" });
+  const image = useImageField();
   const [submitting, setSubmitting] = useState(false);
-  const [fileInputKey, setFileInputKey] = useState(0);
-  const prevImageState = useRef<ImageState>(imageState);
 
   // Reset form when modal opens/closes
   useEffect(() => {
@@ -72,48 +73,21 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
           rating: entry.rating !== null ? String(entry.rating) : "none",
           comment: entry.comment ?? "",
         });
-        setImageState(
-          entry.imageKey && entry.imageUrl
-            ? { status: "existing", key: entry.imageKey, url: entry.imageUrl }
-            : { status: "none" }
+        image.reset(
+          entry.imageKey && entry.imageUrl ? { key: entry.imageKey, url: entry.imageUrl } : null
         );
       } else {
         setForm({ title: "", category: "", date: today(), rating: "none", comment: "" });
-        setImageState({ status: "none" });
+        image.reset();
       }
       setErrors({});
-      setFileInputKey((k) => k + 1);
     }
-  }, [isOpen, entry]);
-
-  // Revoke object URL when a pending image is replaced or removed
-  useEffect(() => {
-    const prev = prevImageState.current;
-    if (prev.status === "pending" && imageState.status !== "pending") {
-      URL.revokeObjectURL(prev.previewUrl);
-    }
-    prevImageState.current = imageState;
-  }, [imageState]);
+  }, [isOpen, entry, image.reset]);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
     if (errors[key as keyof FormErrors]) {
       setErrors((e) => ({ ...e, [key]: undefined }));
-    }
-  }
-
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImageState({ status: "pending", file, previewUrl: URL.createObjectURL(file) });
-  }
-
-  function handleRemoveImage() {
-    if (imageState.status === "existing") {
-      setImageState({ status: "removed" });
-    } else if (imageState.status === "pending") {
-      setImageState({ status: "none" });
-      setFileInputKey((k) => k + 1);
     }
   }
 
@@ -132,19 +106,9 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
 
     setSubmitting(true);
     try {
-      let imageKey: string | null = null;
-
-      if (imageState.status === "existing") {
-        imageKey = imageState.key;
-      } else if (imageState.status === "pending") {
-        const { key, url } = await unwrap(generatePresignedUploadUrlAction(imageState.file.name));
-        await fetch(url, {
-          method: "PUT",
-          body: imageState.file,
-          headers: { "Content-Type": imageState.file.type },
-        });
-        imageKey = key;
-      }
+      const { imageKey, removeImage } = await image.resolve((request) =>
+        unwrap(generatePresignedUploadUrlAction(request))
+      );
 
       const payload = {
         title: form.title.trim(),
@@ -161,7 +125,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
           updateEntryAction({
             id: entry.id,
             ...payload,
-            removeImage: imageState.status === "removed",
+            removeImage,
           })
         );
       } else {
@@ -176,13 +140,6 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
       setSubmitting(false);
     }
   }
-
-  const previewUrl =
-    imageState.status === "existing"
-      ? imageState.url
-      : imageState.status === "pending"
-        ? imageState.previewUrl
-        : null;
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open: boolean) => !open && onClose()}>
@@ -305,17 +262,17 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
                 >
                   Image
                 </label>
-                {previewUrl ? (
+                {image.previewUrl ? (
                   <div className="relative w-full">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={previewUrl}
+                      src={image.previewUrl}
                       alt="Preview"
                       className="h-40 w-full rounded-[12px] object-cover"
                     />
                     <button
                       type="button"
-                      onClick={handleRemoveImage}
+                      onClick={image.remove}
                       disabled={submitting}
                       aria-label="Remove image"
                       // dark-mode-fixed: a scrim chip over the image preview, in both modes.
@@ -326,12 +283,12 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
                   </div>
                 ) : (
                   <input
-                    key={fileInputKey}
+                    key={image.inputKey}
                     id="entry-image"
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_ACCEPT}
                     disabled={submitting}
-                    onChange={handleFileChange}
+                    onChange={image.pick}
                     className="text-sm text-(--text-secondary) file:mr-3 file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) file:cursor-pointer hover:file:bg-(--surface-200)"
                   />
                 )}
