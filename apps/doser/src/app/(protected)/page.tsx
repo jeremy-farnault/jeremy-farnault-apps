@@ -1,16 +1,14 @@
 import { MedicinesList } from "@/components/medicines-list";
 import { getMonthBounds, parseMonthParam } from "@/lib/cycle";
 import { getMedicinesMonthView, getSymptomLogsMonthView, getSymptoms } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 type Props = {
   searchParams: Promise<{ month?: string }>;
 };
 
 export default async function DoserPage({ searchParams }: Props) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("doser");
 
   const today = new Date().toISOString().slice(0, 10);
   const [currentYear, currentMonth] = today.split("-").map(Number) as [number, number];

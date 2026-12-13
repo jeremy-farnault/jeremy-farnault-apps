@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import {
   db,
@@ -14,14 +14,7 @@ import {
 } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { type Medicine, getMedicineForUser, resolveMedicineDay } from "./queries";
-
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new ActionError("Unauthorized");
-  return session.user.id;
-}
 
 type PillTypeInput = {
   name: string | null;
@@ -37,7 +30,7 @@ export const createMedicineAction = action(async function createMedicineAction(i
   daysOff: number;
   types: PillTypeInput[];
 }): Promise<Medicine> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("doser");
 
   const medicine = await withTransaction(async (tx) => {
     const [medicine] = await tx
@@ -75,7 +68,7 @@ export const updateMedicineAction = action(async function updateMedicineAction(i
   daysOff: number;
   types: PillTypeInput[];
 }): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.id, userId);
   if (!medicine) throw new ActionError("Medicine not found");
 
@@ -115,7 +108,7 @@ export const setDoseTakenAction = action(async function setDoseTakenAction(input
   date: string;
   taken: boolean;
 }): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.medicineId, userId);
   if (!medicine) throw new ActionError("Medicine not found");
 
@@ -138,7 +131,7 @@ export const setDayOverrideAction = action(async function setDayOverrideAction(i
   date: string;
   isOn: boolean;
 }): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.medicineId, userId);
   if (!medicine) throw new ActionError("Medicine not found");
 
@@ -157,7 +150,7 @@ export const clearDayOverrideAction = action(async function clearDayOverrideActi
   medicineId: string;
   date: string;
 }): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.medicineId, userId);
   if (!medicine) throw new ActionError("Medicine not found");
 
@@ -183,7 +176,7 @@ export const setSymptomLogAction = action(async function setSymptomLogAction(inp
   symptomIds: string[];
   note: string | null;
 }): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("doser");
   const trimmedNote = input.note?.trim() || null;
 
   if (input.symptomIds.length === 0 && !trimmedNote) {
