@@ -4,6 +4,7 @@ import { archiveHabitAction, deleteHabitAction, searchHabitsAction } from "@/lib
 import type { Habit, HabitLog, SortOption } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, FloatingCTA, Grid } from "@jf/ui";
+import { addDays, today } from "@jf/ui/dates";
 import { ClipboardIcon, RepeatIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -43,8 +44,8 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
 
   const [viewMode, setViewMode] = useState<"heatmap" | "chart">("heatmap");
   const [dateRange, setDateRange] = useState<{ from: string; to: string }>(() => {
-    const to = new Date().toISOString().slice(0, 10);
-    const from = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const to = today();
+    const from = addDays(to, -29);
     return { from, to };
   });
 

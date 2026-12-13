@@ -4,6 +4,7 @@ import { HabitChart } from "@/components/habit-chart";
 import { HabitHeatmap } from "@/components/habit-heatmap";
 import type { Habit, HabitLog } from "@/lib/queries";
 import { Tooltip } from "@jf/ui";
+import { today } from "@jf/ui/dates";
 import { ArchiveIcon, CheckCircleIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -29,8 +30,8 @@ export function HabitCard({
   onDelete,
 }: Props) {
   const [measured, setMeasured] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
-  const todayLog = logs.find((l) => l.date === today);
+  const todayDay = today();
+  const todayLog = logs.find((l) => l.date === todayDay);
   const hasLogToday = !!todayLog;
   const heatmapLogs = logs.map((l) => ({ date: l.date, value: l.value }));
 
@@ -69,7 +70,7 @@ export function HabitCard({
             <Tooltip content={hasLogToday ? "Edit today's log" : "Log today"}>
               <button
                 type="button"
-                onClick={() => onLog(today, todayLog)}
+                onClick={() => onLog(todayDay, todayLog)}
                 aria-label={hasLogToday ? "Edit today's log" : "Log today"}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
               >

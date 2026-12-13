@@ -4,6 +4,7 @@ import { createHabitAction, updateHabitAction } from "@/lib/actions";
 import type { Habit } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, Select, SelectItem, TextInput, Textarea, Tooltip } from "@jf/ui";
+import { today } from "@jf/ui/dates";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -21,10 +22,6 @@ type FormErrors = {
   type?: string;
 };
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function HabitFormModal({ isOpen, onClose, habit, onCreated }: Props) {
   const isEditMode = !!habit;
   const router = useRouter();
@@ -32,7 +29,7 @@ export function HabitFormModal({ isOpen, onClose, habit, onCreated }: Props) {
 
   const [name, setName] = useState("");
   const [type, setType] = useState<"boolean" | "numeric" | "time" | "">("");
-  const [startDate, setStartDate] = useState(todayIso());
+  const [startDate, setStartDate] = useState(today());
   const [color, setColor] = useState(DEFAULT_HABIT_COLOR);
   const [description, setDescription] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
@@ -48,7 +45,7 @@ export function HabitFormModal({ isOpen, onClose, habit, onCreated }: Props) {
     } else {
       setName("");
       setType("");
-      setStartDate(todayIso());
+      setStartDate(today());
       setColor(DEFAULT_HABIT_COLOR);
       setDescription("");
     }
