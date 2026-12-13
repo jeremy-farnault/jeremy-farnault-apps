@@ -1,11 +1,9 @@
 import { UnifierClient } from "@/components/unifier-client";
 import { getArcsAndPeople } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 export default async function UnifierPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("unifier");
 
   const { arcs, persons, slots, lastTouchAt } = await getArcsAndPeople(userId);
 

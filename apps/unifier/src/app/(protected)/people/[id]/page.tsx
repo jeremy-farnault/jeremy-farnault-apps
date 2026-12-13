@@ -1,6 +1,5 @@
 import { getPersonDetail } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 import { notFound } from "next/navigation";
 import { PersonDetailClient } from "./person-detail-client";
 
@@ -10,8 +9,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("unifier");
 
   const detail = await getPersonDetail(userId, id);
   if (!detail) notFound();
