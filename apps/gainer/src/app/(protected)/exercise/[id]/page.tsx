@@ -1,4 +1,5 @@
 import { ExerciseProgressChart } from "@/components/exercise-progress-chart";
+import { formatDistance, formatDuration, formatPace } from "@/lib/format";
 import { getExerciseWithSets } from "@/lib/queries";
 import { requireUserId } from "@jf/auth";
 import { getTimeZone } from "@jf/auth/settings";
@@ -15,26 +16,6 @@ function StatCard({ label, value }: { label: string; value: string }) {
       <span className="text-sm font-semibold text-(--text)">{value}</span>
     </div>
   );
-}
-
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  if (h > 0) return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-function formatDistance(meters: number): string {
-  return meters >= 1000
-    ? `${(meters / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 })} km`
-    : `${meters} m`;
-}
-
-function formatPace(secondsPerKm: number): string {
-  const m = Math.floor(secondsPerKm / 60);
-  const s = Math.round(secondsPerKm % 60);
-  return `${m}:${s.toString().padStart(2, "0")} /km`;
 }
 
 export default async function ExerciseDetailPage({

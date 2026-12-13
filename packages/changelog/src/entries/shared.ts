@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-today-is-your-day",
+    date: "2026-12-13",
+    kind: "fixed",
+    title: '"Today" is your day, even just after midnight',
+    description:
+      "Between midnight and 1 or 2 am, the apps still thought it was yesterday: logging a habit or a pill went to the day before, and a new month opened on the last one. Today and this month now follow your own clock, and months show the right name wherever you are.",
+    apps: ["doser", "exposer", "financer", "gainer", "journaler", "routiner"],
+  },
+  {
     id: "all-expired-session-signs-in",
     date: "2026-12-13",
     kind: "fixed",
