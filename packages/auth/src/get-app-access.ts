@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { type Role, appAccess, roleOf } from "./access";
+import { ActionError } from "./action";
 import { auth } from "./auth";
 
 /**
@@ -22,7 +23,7 @@ export async function getViewerRole(): Promise<Role> {
  */
 export async function requireAppAccess(appId: string): Promise<string> {
   const { session, access } = await getAppAccess(appId);
-  if (!session) throw new Error("Unauthorized");
-  if (access.status === "locked") throw new Error("Forbidden");
+  if (!session) throw new ActionError("Unauthorized");
+  if (access.status === "locked") throw new ActionError("Forbidden");
   return session.user.id;
 }
