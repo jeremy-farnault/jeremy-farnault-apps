@@ -3,6 +3,28 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-error-messages",
+    date: "2026-12-13",
+    kind: "fixed",
+    title: "Errors say what went wrong",
+    description:
+      "When a save fails, the message now says why, such as a missing name or a tag that already exists, instead of a generic error. In Classer and Journaler, a failed save or delete used to do nothing at all; it now shows an error.",
+    apps: [
+      "aider",
+      "classer",
+      "doser",
+      "exposer",
+      "financer",
+      "gainer",
+      "journaler",
+      "noter",
+      "organiser",
+      "placer",
+      "routiner",
+      "unifier",
+    ],
+  },
+  {
     id: "all-install-to-home-screen",
     date: "2026-12-12",
     kind: "fixed",

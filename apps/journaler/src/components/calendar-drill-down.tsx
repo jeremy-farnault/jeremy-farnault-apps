@@ -1,5 +1,7 @@
 "use client";
 
+import { errorMessage, unwrap } from "@jf/auth/action";
+import { toast } from "sonner";
 /**
  * CalendarDrillDown — hierarchical year → month → day scope picker.
  * Self-contained (owns trigger + popover + Server Action calls).
@@ -69,8 +71,10 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
   async function loadYears() {
     setLoading(true);
     try {
-      const rows = await getCalendarYearsAction(filtersRef.current);
+      const rows = await unwrap(getCalendarYearsAction(filtersRef.current));
       setYears(rows);
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -90,8 +94,10 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
     setLevel("months");
     setLoading(true);
     try {
-      const rows = await getCalendarMonthsAction(year, filtersRef.current);
+      const rows = await unwrap(getCalendarMonthsAction(year, filtersRef.current));
       setMonths(rows);
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -103,8 +109,10 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
     setLevel("days");
     setLoading(true);
     try {
-      const rows = await getCalendarDaysAction(drilledYear, month, filtersRef.current);
+      const rows = await unwrap(getCalendarDaysAction(drilledYear, month, filtersRef.current));
       setDays(rows);
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setLoading(false);
     }

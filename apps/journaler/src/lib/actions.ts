@@ -2,6 +2,7 @@
 
 import type { CardEntry } from "@/components/entry-card";
 import { requireAppAccess } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import { deleteEntryById, getEntryById, insertEntry, updateEntryById } from "./entry-mutations";
 import {
   DEFAULT_FILTERS,
@@ -36,55 +37,60 @@ function toCardEntry(e: JournalerEntry): CardEntry {
 
 // ─── Read actions ─────────────────────────────────────────────────────────────
 
-export async function fetchEntriesAction(
+export const fetchEntriesAction = action(async function fetchEntriesAction(
   cursor: EntryCursor | null,
   filters: FilterParams = DEFAULT_FILTERS
 ) {
   const userId = await getUserId();
   const { entries, nextCursor } = await getEntries(userId, cursor, filters);
   return { entries: entries.map(toCardEntry), nextCursor };
-}
+});
 
-export async function searchEntriesAction(query: string, filters: FilterParams = DEFAULT_FILTERS) {
+export const searchEntriesAction = action(async function searchEntriesAction(
+  query: string,
+  filters: FilterParams = DEFAULT_FILTERS
+) {
   if (!query.trim()) return [];
   const userId = await getUserId();
   const results = await searchEntries(userId, query.trim(), filters);
   return results.map(toCardEntry);
-}
+});
 
-export async function getCalendarYearsAction(
+export const getCalendarYearsAction = action(async function getCalendarYearsAction(
   filters: Pick<FilterParams, "categories" | "rating"> = { categories: [], rating: null }
 ) {
   const userId = await getUserId();
   return getCalendarYears(userId, filters);
-}
+});
 
-export async function getCalendarMonthsAction(
+export const getCalendarMonthsAction = action(async function getCalendarMonthsAction(
   year: number,
   filters: Pick<FilterParams, "categories" | "rating"> = { categories: [], rating: null }
 ) {
   const userId = await getUserId();
   return getCalendarMonths(userId, year, filters);
-}
+});
 
-export async function getCalendarDaysAction(
+export const getCalendarDaysAction = action(async function getCalendarDaysAction(
   year: number,
   month: number,
   filters: Pick<FilterParams, "categories" | "rating"> = { categories: [], rating: null }
 ) {
   const userId = await getUserId();
   return getCalendarDays(userId, year, month, filters);
-}
+});
 
 // ─── Mutation actions ─────────────────────────────────────────────────────────
 
-export async function generatePresignedUploadUrlAction(
-  filename: string
-): Promise<{ key: string; url: string }> {
-  return generatePresignedUploadUrl(filename);
-}
+export const generatePresignedUploadUrlAction = action(
+  async function generatePresignedUploadUrlAction(
+    filename: string
+  ): Promise<{ key: string; url: string }> {
+    return generatePresignedUploadUrl(filename);
+  }
+);
 
-export async function createEntryAction(input: {
+export const createEntryAction = action(async function createEntryAction(input: {
   title: string;
   category: EntryCategory;
   date: string;
@@ -104,9 +110,9 @@ export async function createEntryAction(input: {
     imageKey: input.imageKey,
     imageUrl: input.imageKey ? getPublicImageUrl(input.imageKey) : null,
   };
-}
+});
 
-export async function updateEntryAction(input: {
+export const updateEntryAction = action(async function updateEntryAction(input: {
   id: string;
   title: string;
   category: EntryCategory;
@@ -118,7 +124,7 @@ export async function updateEntryAction(input: {
 }): Promise<CardEntry> {
   const userId = await getUserId();
   const existing = await getEntryById(userId, input.id);
-  if (!existing) throw new Error("Entry not found");
+  if (!existing) throw new ActionError("Entry not found");
 
   let newImageKey = input.imageKey;
 
@@ -148,16 +154,18 @@ export async function updateEntryAction(input: {
     imageKey: newImageKey,
     imageUrl: newImageKey ? getPublicImageUrl(newImageKey) : null,
   };
-}
+});
 
-export async function deleteEntryAction(id: string): Promise<void> {
+export const deleteEntryAction = action(async function deleteEntryAction(
+  id: string
+): Promise<void> {
   const userId = await getUserId();
   const existing = await getEntryById(userId, id);
-  if (!existing) throw new Error("Entry not found");
+  if (!existing) throw new ActionError("Entry not found");
 
   if (existing.imageKey) {
     await deleteS3Object(existing.imageKey);
   }
 
   await deleteEntryById(userId, id);
-}
+});

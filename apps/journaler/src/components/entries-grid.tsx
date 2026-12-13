@@ -3,9 +3,11 @@
 import { deleteEntryAction, fetchEntriesAction, searchEntriesAction } from "@/lib/actions";
 import type { FilterParams, SortOption } from "@/lib/queries";
 import type { EntryCursor } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { FloatingCTA, Grid } from "@jf/ui";
 import { StackPlusIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { type CardEntry, EntryCard } from "./entry-card";
 import { EntryFormModal } from "./entry-form-modal";
 import { FilterBar } from "./filter-bar";
@@ -111,7 +113,7 @@ export function EntriesGrid({ initialEntries, initialNextCursor, filters }: Prop
       ([entry]) => {
         if (entry?.isIntersecting) {
           setLoading(true);
-          fetchEntriesAction(nextCursor, filters)
+          unwrap(fetchEntriesAction(nextCursor, filters))
             .then(({ entries: newEntries, nextCursor: newCursor }) => {
               setEntries((prev) => {
                 const seen = new Set(prev.map((e) => e.id));
@@ -154,8 +156,10 @@ export function EntriesGrid({ initialEntries, initialNextCursor, filters }: Prop
     const id = ++searchIdRef.current;
     setSearchLoading(true);
     try {
-      const results = await searchEntriesAction(value, filters);
+      const results = await unwrap(searchEntriesAction(value, filters));
       if (id === searchIdRef.current) setSearchResults(results);
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       if (id === searchIdRef.current) setSearchLoading(false);
     }
@@ -199,8 +203,12 @@ export function EntriesGrid({ initialEntries, initialNextCursor, filters }: Prop
                     setModalOpen(true);
                   }}
                   onDelete={async (e) => {
-                    await deleteEntryAction(e.id);
-                    handleEntryDeleted(e.id);
+                    try {
+                      await unwrap(deleteEntryAction(e.id));
+                      handleEntryDeleted(e.id);
+                    } catch (err) {
+                      toast.error(errorMessage(err));
+                    }
                   }}
                 />
               ))}
