@@ -6,10 +6,12 @@ import {
   updateEntryAction,
 } from "@/lib/actions";
 import type { EntryCategory } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { Button, DatePicker, Select, SelectItem, TextInput, Textarea } from "@jf/ui";
 import { XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { CardEntry } from "./entry-card";
 
 type ImageState =
@@ -138,7 +140,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
       if (imageState.status === "existing") {
         imageKey = imageState.key;
       } else if (imageState.status === "pending") {
-        const { key, url } = await generatePresignedUploadUrlAction(imageState.file.name);
+        const { key, url } = await unwrap(generatePresignedUploadUrlAction(imageState.file.name));
         await fetch(url, {
           method: "PUT",
           body: imageState.file,
@@ -158,17 +160,21 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
 
       let result: CardEntry;
       if (isEdit) {
-        result = await updateEntryAction({
-          id: entry.id,
-          ...payload,
-          removeImage: imageState.status === "removed",
-        });
+        result = await unwrap(
+          updateEntryAction({
+            id: entry.id,
+            ...payload,
+            removeImage: imageState.status === "removed",
+          })
+        );
       } else {
-        result = await createEntryAction(payload);
+        result = await unwrap(createEntryAction(payload));
       }
 
       onSuccess(result, isEdit);
       onClose();
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
