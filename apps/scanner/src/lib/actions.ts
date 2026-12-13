@@ -3,6 +3,13 @@
 import { requireAppAccess } from "@jf/auth";
 import { getUserSettings } from "@jf/auth/settings";
 import { SUPPORTED_CURRENCIES, db, scannerItems, scannerLinks } from "@jf/db";
+import {
+  type UploadRequest,
+  assertOwnKey,
+  deleteObjects,
+  deleteReplaced,
+  presignImageUpload,
+} from "@jf/storage";
 import { and, eq } from "drizzle-orm";
 
 import type { DiscoverySource } from "./discovery";
@@ -11,7 +18,6 @@ import { defaultSteamRegion, normalizeUrl, parseLink, readPrice, storeFor } from
 import { nameMatchKey } from "./price-reader/match-key";
 import { psConceptUrl } from "./price-reader/ps-store";
 import { findTrackedLinks, getPsLink, getWishlistMatchKeys } from "./queries";
-import { deleteImage, ownsKey, presignUpload } from "./s3";
 import {
   type AddInput,
   type ImageChoice,
@@ -118,8 +124,10 @@ export async function addItemAction(
 }
 
 /** Presigns the browser's upload of an image the user picked. */
-export async function presignImageUploadAction(): Promise<{ key: string; url: string }> {
-  return presignUpload(await getUserId());
+export async function presignImageUploadAction(
+  request: UploadRequest
+): Promise<{ key: string; url: string }> {
+  return presignImageUpload("scanner", await getUserId(), request);
 }
 
 /** Replaces an item's image with an uploaded one, or removes it; the old object is deleted. */
@@ -128,7 +136,7 @@ export async function setItemImageAction(input: {
   key: string | null;
 }): Promise<void> {
   const userId = await getUserId();
-  if (input.key !== null && !ownsKey(userId, input.key)) throw new Error("Forbidden");
+  assertOwnKey("scanner", userId, input.key);
 
   const [item] = await db
     .select({ imageKey: scannerItems.imageKey })
@@ -141,7 +149,7 @@ export async function setItemImageAction(input: {
     .update(scannerItems)
     .set({ imageKey: input.key, updatedAt: new Date() })
     .where(eq(scannerItems.id, input.itemId));
-  if (item.imageKey && item.imageKey !== input.key) await deleteImage(userId, item.imageKey);
+  await deleteReplaced("scanner", userId, item.imageKey, input.key);
 }
 
 /** Adds a previewed link to one of the user's wishlist items. */
@@ -218,7 +226,7 @@ export async function deleteItemAction(input: { itemId: string }): Promise<void>
     .delete(scannerItems)
     .where(and(eq(scannerItems.id, input.itemId), eq(scannerItems.userId, userId)))
     .returning({ imageKey: scannerItems.imageKey });
-  if (deleted?.imageKey) await deleteImage(userId, deleted.imageKey);
+  await deleteObjects("scanner", userId, [deleted?.imageKey]);
 }
 
 /**

@@ -1,3 +1,5 @@
+import { type PresignUpload, uploadImage } from "@jf/ui/upload";
+
 /** Product images show at up to ~120px; nothing larger is worth its bytes. */
 const MAX_SIDE = 512;
 
@@ -29,18 +31,7 @@ export async function toItemImageBlob(file: File): Promise<Blob> {
   return blob;
 }
 
-/** Uploads a picked image through a presigned URL and returns its key. */
-export async function uploadItemImage(
-  file: File,
-  presign: () => Promise<{ key: string; url: string }>
-): Promise<string> {
-  const blob = await toItemImageBlob(file);
-  const { key, url } = await presign();
-  const res = await fetch(url, {
-    method: "PUT",
-    body: blob,
-    headers: { "Content-Type": "image/jpeg" },
-  });
-  if (!res.ok) throw new Error("Image upload failed. Try again.");
-  return key;
+/** Shrinks a picked image and uploads it through a presigned URL; returns its key. */
+export async function uploadItemImage(file: File, presign: PresignUpload): Promise<string> {
+  return uploadImage(await toItemImageBlob(file), presign);
 }
