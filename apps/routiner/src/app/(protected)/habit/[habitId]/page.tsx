@@ -1,6 +1,5 @@
 import { getHabit } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 import { notFound } from "next/navigation";
 import { HabitDetailClient } from "./habit-detail-client";
 
@@ -14,8 +13,7 @@ export default async function HabitDetailPage({
   const { habitId } = await params;
   if (!UUID_RE.test(habitId)) notFound();
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("routiner");
 
   const habit = await getHabit(userId, habitId);
   if (!habit) notFound();
