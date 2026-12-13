@@ -3,6 +3,7 @@
 import { useSidebar } from "@/components/sidebar-provider";
 import { deleteConversation, updateConversationTitle } from "@/lib/actions";
 import type { ConversationListItem } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, TextInput, cn } from "@jf/ui";
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
@@ -33,14 +34,14 @@ export function ConversationRow({ conversation }: { conversation: ConversationLi
     setEditing(false);
     const title = draft.trim();
     if (!title || title === conversation.title) return;
-    await updateConversationTitle(conversation.id, title);
+    await unwrap(updateConversationTitle(conversation.id, title));
     renameInList(conversation.id, title);
   }
 
   async function handleDelete() {
     setBusy(true);
     try {
-      await deleteConversation(conversation.id);
+      await unwrap(deleteConversation(conversation.id));
       removeFromList(conversation.id);
       if (isActive) {
         setActiveId(undefined);
