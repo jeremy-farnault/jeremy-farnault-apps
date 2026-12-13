@@ -3,6 +3,7 @@ import { HandleSettings } from "@/components/handle-settings";
 import { TagSettings } from "@/components/tag-settings";
 import { getUserTags } from "@/lib/tag-actions";
 import { getSessionUser } from "@/lib/user";
+import { unwrap } from "@jf/auth/action";
 import { redirect } from "next/navigation";
 
 export default async function SettingsPage() {
@@ -10,7 +11,7 @@ export default async function SettingsPage() {
   if (!sessionUser) redirect("/");
   if (sessionUser.access.status === "locked") return <ExposerLock access={sessionUser.access} />;
 
-  const tags = await getUserTags();
+  const tags = await unwrap(getUserTags());
 
   return (
     <main className="flex w-full flex-1 flex-col gap-8 px-4 py-8">

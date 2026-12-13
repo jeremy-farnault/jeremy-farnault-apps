@@ -5,6 +5,7 @@ import { FeedItem } from "@/components/feed-item";
 import { ItemFormModal } from "@/components/item-form-modal";
 import { fetchFeedPageAction } from "@/lib/actions";
 import type { FeedCursor, FeedFilters, FeedItem as FeedItemData, FeedTag } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { FloatingCTA } from "@jf/ui";
 import { ImagesIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -73,7 +74,7 @@ export function PortfolioFeed({
         return;
       }
       setLoading(true);
-      fetchFeedPageAction(handle, null, f)
+      unwrap(fetchFeedPageAction(handle, null, f))
         .then(({ items: next, nextCursor }) => {
           setItems(next);
           setCursor(nextCursor);
@@ -97,7 +98,7 @@ export function PortfolioFeed({
   const loadMore = useCallback(() => {
     if (!cursor || loading) return;
     setLoading(true);
-    fetchFeedPageAction(handle, cursor, filtersRef.current)
+    unwrap(fetchFeedPageAction(handle, cursor, filtersRef.current))
       .then(({ items: next, nextCursor }) => {
         setItems((prev) => [...prev, ...next]);
         setCursor(nextCursor);

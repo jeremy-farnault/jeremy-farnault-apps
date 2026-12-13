@@ -1,6 +1,7 @@
 "use client";
 
 import { setHandle } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import { getHandleError, normalizeHandle } from "@jf/auth/handle";
 import { Button, TextInput } from "@jf/ui";
 import { useMemo, useState, useTransition } from "react";
@@ -19,7 +20,7 @@ export function HandleSettings({ currentHandle }: { currentHandle: string }) {
     if (!canSubmit) return;
     setServerError(null);
     startTransition(async () => {
-      const result = await setHandle(value);
+      const result = await unwrap(setHandle(value));
       // A successful call redirects to /[new-handle] and never returns; only errors resolve.
       if (result?.error) setServerError(result.error);
     });

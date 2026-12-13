@@ -2,6 +2,7 @@
 
 import { auth } from "@jf/auth";
 import { appAccess } from "@jf/auth/access";
+import { action } from "@jf/auth/action";
 import { getHandleError, normalizeHandle } from "@jf/auth/handle";
 import { db, user } from "@jf/db";
 import { and, eq, ne } from "drizzle-orm";
@@ -21,7 +22,9 @@ import { getSessionUser } from "./user";
  * their page. Returns `{ error }` on any rejection; on success it redirects and never
  * returns normally.
  */
-export async function setHandle(rawHandle: string): Promise<{ error: string } | undefined> {
+export const setHandle = action(async function setHandle(
+  rawHandle: string
+): Promise<{ error: string } | undefined> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return { error: "You must be signed in." };
   if (appAccess(session, "exposer").status === "locked") {
@@ -51,14 +54,14 @@ export async function setHandle(rawHandle: string): Promise<{ error: string } | 
   }
 
   redirect(`/${handle}`);
-}
+});
 
 /**
  * Load-more for the portfolio feed. Re-resolves the owner and recomputes draft visibility
  * from the session on every call so access control is never client-controlled. Returns an
  * empty page for an unknown handle.
  */
-export async function fetchFeedPageAction(
+export const fetchFeedPageAction = action(async function fetchFeedPageAction(
   handle: string,
   cursor: FeedCursor | null,
   filters: FeedFilters
@@ -70,7 +73,7 @@ export async function fetchFeedPageAction(
   const isOwner = me?.id === owner.id;
 
   return getFeedPage(owner.id, isOwner, cursor, filters);
-}
+});
 
 function isUniqueViolation(err: unknown): boolean {
   return (
