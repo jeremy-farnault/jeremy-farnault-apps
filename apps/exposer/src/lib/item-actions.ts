@@ -38,9 +38,6 @@ export type EditItem = {
   tags: string[];
 };
 
-// Making and changing a portfolio is gated (Exposer stores photos); viewing one isn't.
-const requireUserId = () => requireAppAccess("exposer");
-
 /**
  * Throws unless every photo is one of the user's uploads (`exposer/<userId>/…`) with a sane
  * size: the keys come from the browser, and a stored key is shown publicly and later deleted.
@@ -72,7 +69,7 @@ export const createItemAction = action(async function createItemAction(input: {
   photos: PhotoInput[];
   tags: string[];
 }): Promise<void> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
   if (input.photos.length === 0) throw new ActionError("An item needs at least one photo.");
   assertOwnPhotos(input.photos, userId);
 
@@ -117,7 +114,7 @@ export const updateItemAction = action(async function updateItemAction(input: {
   photos: PhotoInput[];
   tags: string[];
 }): Promise<void> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
   if (input.photos.length === 0) throw new ActionError("An item needs at least one photo.");
   assertOwnPhotos(input.photos, userId);
 
@@ -177,7 +174,7 @@ export const updateItemAction = action(async function updateItemAction(input: {
 });
 
 export const deleteItemAction = action(async function deleteItemAction(id: string): Promise<void> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
 
   const [existing] = await db
     .select({ id: exposerItems.id })
@@ -203,7 +200,7 @@ export const deleteItemAction = action(async function deleteItemAction(id: strin
 export const getItemForEdit = action(async function getItemForEdit(
   id: string
 ): Promise<EditItem | null> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
 
   const [item] = await db
     .select({
