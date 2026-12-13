@@ -1,12 +1,11 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { getSession } from "@jf/auth";
 import { appAccess } from "@jf/auth/access";
 import { action } from "@jf/auth/action";
 import { getHandleError, normalizeHandle } from "@jf/auth/handle";
 import { db, user } from "@jf/db";
 import { and, eq, ne } from "drizzle-orm";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   type FeedCursor,
@@ -25,7 +24,7 @@ import { getSessionUser } from "./user";
 export const setHandle = action(async function setHandle(
   rawHandle: string
 ): Promise<{ error: string } | undefined> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) return { error: "You must be signed in." };
   if (appAccess(session, "exposer").status === "locked") {
     return { error: "Exposer needs approval before you can make a portfolio." };

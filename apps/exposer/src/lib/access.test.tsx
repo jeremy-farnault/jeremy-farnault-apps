@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@jf/auth", () => ({
   auth: { api: { getSession: async () => m.session } },
+  getSession: async () => m.session,
   requireAppAccess: async (appId: string) => {
     if (!m.session) throw new ActionError("Unauthorized");
     if (appAccess(m.session, appId).status === "locked") throw new ActionError("Forbidden");

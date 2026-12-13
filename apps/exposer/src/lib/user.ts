@@ -1,10 +1,9 @@
 import "server-only";
 
-import { auth } from "@jf/auth";
+import { getSession } from "@jf/auth";
 import { type AppAccess, appAccess } from "@jf/auth/access";
 import { db, user } from "@jf/db";
 import { eq } from "drizzle-orm";
-import { headers } from "next/headers";
 
 export type SessionUser = {
   id: string;
@@ -23,7 +22,7 @@ export type SessionUser = {
  * Viewing a portfolio is open to everyone; `access` gates making and changing one.
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) return null;
 
   const [row] = await db

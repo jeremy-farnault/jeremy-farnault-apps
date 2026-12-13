@@ -7,9 +7,6 @@ import { and, asc, eq } from "drizzle-orm";
 
 export type Tag = { id: string; name: string; color: string | null };
 
-// Making and changing a portfolio is gated (Exposer stores photos); viewing one isn't.
-const requireUserId = () => requireAppAccess("exposer");
-
 function isUniqueViolation(err: unknown): boolean {
   return (
     typeof err === "object" &&
@@ -21,7 +18,7 @@ function isUniqueViolation(err: unknown): boolean {
 
 /** The signed-in user's tags, ordered by name. */
 export const getUserTags = action(async function getUserTags(): Promise<Tag[]> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
   return db
     .select({ id: exposerTags.id, name: exposerTags.name, color: exposerTags.color })
     .from(exposerTags)
@@ -34,7 +31,7 @@ export const createTagAction = action(async function createTagAction(
   name: string,
   color?: string | null
 ): Promise<Tag> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
   const trimmed = name.trim();
   if (!trimmed) throw new ActionError("Tag name is required.");
 
@@ -59,7 +56,7 @@ export const renameTagAction = action(async function renameTagAction(
   id: string,
   name: string
 ): Promise<{ error: string } | undefined> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
   const trimmed = name.trim();
   if (!trimmed) return { error: "Tag name is required." };
 
@@ -78,7 +75,7 @@ export const setTagColorAction = action(async function setTagColorAction(
   id: string,
   color: string | null
 ): Promise<void> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
   await db
     .update(exposerTags)
     .set({ color })
@@ -86,7 +83,7 @@ export const setTagColorAction = action(async function setTagColorAction(
 });
 
 export const deleteTagAction = action(async function deleteTagAction(id: string): Promise<void> {
-  const userId = await requireUserId();
+  const userId = await requireAppAccess("exposer");
   // Join rows drop via FK cascade; items are untouched.
   await db.delete(exposerTags).where(and(eq(exposerTags.id, id), eq(exposerTags.userId, userId)));
 });
