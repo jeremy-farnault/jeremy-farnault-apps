@@ -8,8 +8,7 @@ import {
   getEntries,
 } from "@/lib/queries";
 import { getPublicImageUrl } from "@/lib/s3-url";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 import { Suspense } from "react";
 
 type PageProps = {
@@ -64,8 +63,7 @@ function parseFilters(raw: Record<string, string | string[] | undefined>): Filte
 }
 
 export default async function JournalerPage({ searchParams }: PageProps) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id || "";
+  const userId = await requireUserId("journaler");
 
   const raw = await searchParams;
   const filters = parseFilters(raw);
