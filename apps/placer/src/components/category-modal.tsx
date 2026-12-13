@@ -3,6 +3,7 @@
 import { createCategory, deleteCategory } from "@/lib/actions";
 import { CATEGORY_ICONS, DEFAULT_CATEGORY_COLOR, DEFAULT_CATEGORY_ICON } from "@/lib/constants";
 import type { CategoryRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -38,7 +39,7 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
     }
     startAddTransition(async () => {
       try {
-        await createCategory({ name, color, icon });
+        await unwrap(createCategory({ name, color, icon }));
         toast.success("Category added");
         setName("");
         setNameError(undefined);
@@ -54,7 +55,7 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
     if (!deletingCategory) return;
     startDeleteTransition(async () => {
       try {
-        await deleteCategory(deletingCategory.id);
+        await unwrap(deleteCategory(deletingCategory.id));
         toast.success("Category deleted");
         setDeletingCategory(null);
       } catch (err) {
