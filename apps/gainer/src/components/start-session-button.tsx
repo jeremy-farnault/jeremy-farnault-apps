@@ -1,6 +1,7 @@
 "use client";
 
 import { startSession } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import { Button } from "@jf/ui";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -11,7 +12,7 @@ export function StartSessionButton() {
   function handleClick() {
     startTransition(async () => {
       try {
-        await startSession();
+        await unwrap(startSession());
       } catch {
         toast.error("Failed to start session");
       }

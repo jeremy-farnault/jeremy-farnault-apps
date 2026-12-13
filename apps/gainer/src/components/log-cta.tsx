@@ -1,6 +1,7 @@
 "use client";
 
 import { addExerciseToSession } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import type { gainerExercises } from "@jf/db";
 import { ActionModal, TextInput } from "@jf/ui";
 import { BarbellIcon, TimerIcon, XIcon } from "@phosphor-icons/react";
@@ -117,7 +118,9 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
     }
     setIsExercisePending(true);
     try {
-      await addExerciseToSession(sessionId, selected, isNewExercise ? newExerciseType : undefined);
+      await unwrap(
+        addExerciseToSession(sessionId, selected, isNewExercise ? newExerciseType : undefined)
+      );
       handleExerciseClose();
     } catch {
       toast.error("Failed to add exercise");

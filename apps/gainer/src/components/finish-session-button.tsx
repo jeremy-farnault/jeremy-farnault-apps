@@ -1,6 +1,7 @@
 "use client";
 
 import { finishSession } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Button } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -16,7 +17,7 @@ export function FinishSessionButton({ sessionId }: FinishSessionButtonProps) {
   function handleConfirm() {
     startTransition(async () => {
       try {
-        await finishSession(sessionId);
+        await unwrap(finishSession(sessionId));
         setModalOpen(false);
       } catch {
         toast.error("Failed to finish session");
