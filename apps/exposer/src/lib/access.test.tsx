@@ -33,7 +33,12 @@ vi.mock("./queries", () => ({
   getFilterableTags: async () => [],
 }));
 vi.mock("./tags", () => ({ resolveTagIds: async () => [] }));
-vi.mock("./s3", () => ({ deleteS3Object: vi.fn(), generatePresignedUploadUrl: vi.fn() }));
+vi.mock("@jf/storage", () => ({
+  deleteObjects: vi.fn(),
+  ownsKey: (app: string, userId: string, key: string) => key.startsWith(`${app}/${userId}/`),
+  presignImageUpload: vi.fn(),
+  publicUrl: (key: string) => key,
+}));
 
 import HandlePage from "../app/[handle]/page";
 import { ExposerLock } from "../components/exposer-lock";
