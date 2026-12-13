@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { fakeResponse } from "../test-response";
 import { readPrice } from "./index";
 import { parsePsLink } from "./ps-store";
 
@@ -10,12 +11,8 @@ import { parsePsLink } from "./ps-store";
 
 function servePage(fixture: string, finalUrl?: string) {
   const html = readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url), "utf8");
-  return (async (input: string | URL) => ({
-    status: 200,
-    ok: true,
-    url: finalUrl ?? String(input),
-    text: async () => html,
-  })) as unknown as typeof fetch;
+  return (async (input: string | URL) =>
+    fakeResponse(html, { status: 200, url: finalUrl ?? String(input) })) as unknown as typeof fetch;
 }
 
 const PRODUCT = {

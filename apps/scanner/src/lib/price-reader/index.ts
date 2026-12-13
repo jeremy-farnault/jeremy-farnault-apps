@@ -1,5 +1,6 @@
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@jf/db";
 
+import { publicFetch, readCappedText } from "../public-fetch";
 import { readGenericPage } from "./generic";
 import { nameMatchKey } from "./match-key";
 import {
@@ -31,13 +32,18 @@ export { SEARCHABLE_STORES } from "./stores";
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 const TIMEOUT_MS = 15_000;
+/** A product page or store answer larger than this isn't read: big shop pages are 1 to 3 MB. */
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
 export type ReadOptions = {
   /** Country code, for stores whose price depends on it (Steam). Unused by web shops. */
   region?: string | null;
   /** The edition to price, when the page sells several. */
   editionId?: string | null;
-  /** Injected so tests read saved pages instead of the network. */
+  /**
+   * Injected so tests read saved pages instead of the network. Defaults to `publicFetch`,
+   * which only reaches public addresses.
+   */
   fetch?: typeof fetch;
 };
 
@@ -51,7 +57,7 @@ export async function readPrice(input: string, options: ReadOptions = {}): Promi
   if (!url) return { ok: false, reason: "unreadable", detail: "Not a web link" };
 
   const store = storeFor(url);
-  const fetchFn = options.fetch ?? fetch;
+  const fetchFn = options.fetch ?? publicFetch;
   const editionId = options.editionId ?? null;
 
   if (store === "ps-store") {
@@ -113,7 +119,7 @@ export async function searchStore(
   region: string,
   options: { fetch?: typeof fetch } = {}
 ): Promise<SearchResult> {
-  const fetchFn = options.fetch ?? fetch;
+  const fetchFn = options.fetch ?? publicFetch;
   if (store === "steam") {
     const res = await fetchPage(new URL(steamSearchUrl(term, region)), fetchFn);
     if (!res.ok) return { ok: false, detail: res.detail ?? res.reason };
@@ -131,7 +137,7 @@ export async function searchStore(
         cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      body = await res.text();
+      body = await readCappedText(res, MAX_BODY_BYTES);
     } catch (err) {
       return { ok: false, detail: err instanceof Error ? err.message : String(err) };
     }
@@ -153,7 +159,6 @@ async function fetchPage(url: URL, fetchFn: typeof fetch): Promise<Fetched> {
         Accept: "text/html,application/xhtml+xml",
         "Accept-Language": "en,sv;q=0.8",
       },
-      redirect: "follow",
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -176,7 +181,15 @@ async function fetchPage(url: URL, fetchFn: typeof fetch): Promise<Fetched> {
   } catch {
     // Keep the requested URL.
   }
-  return { ok: true, html: await res.text(), url: finalUrl };
+  try {
+    return { ok: true, html: await readCappedText(res, MAX_BODY_BYTES), url: finalUrl };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: "unreadable",
+      detail: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 function isSupported(currency: string): currency is SupportedCurrency {

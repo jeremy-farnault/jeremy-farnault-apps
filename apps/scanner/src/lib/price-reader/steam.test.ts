@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { fakeResponse } from "../test-response";
 import { readPrice } from "./index";
 import { defaultSteamRegion, steamApiUrl } from "./steam";
 import { normalizeUrl } from "./url";
@@ -19,7 +20,7 @@ function serveSteam() {
       new URL(`./fixtures/steam-${app}-${cc}.json`, import.meta.url),
       "utf8"
     );
-    return { status: 200, ok: true, url: String(input), text: async () => body };
+    return fakeResponse(body, { status: 200, url: String(input) });
   }) as unknown as typeof fetch;
 }
 
