@@ -8,6 +8,7 @@ import {
 import type { EntryCategory } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
 import { Button, DatePicker, Select, SelectItem, TextInput, Textarea } from "@jf/ui";
+import { today } from "@jf/ui/dates";
 import { XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
@@ -36,10 +37,6 @@ type FormErrors = {
 
 const CATEGORIES: EntryCategory[] = ["Book", "Game", "Manga", "Movie", "TV Show"];
 const RATINGS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
-
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 type Props = {
   isOpen: boolean;
