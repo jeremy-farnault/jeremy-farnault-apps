@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDuration, formatPace } from "@/lib/format";
 import {
   CartesianGrid,
   Line,
@@ -20,20 +21,6 @@ interface ExerciseProgressChartProps {
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
-}
-
-function formatDuration(s: number): string {
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  if (h > 0) return `${h}:${m.toString().padStart(2, "0")}:${sec.toString().padStart(2, "0")}`;
-  return `${m}:${sec.toString().padStart(2, "0")}`;
-}
-
-function formatPace(secondsPerKm: number): string {
-  const m = Math.floor(secondsPerKm / 60);
-  const s = Math.round(secondsPerKm % 60);
-  return `${m}:${s.toString().padStart(2, "0")} /km`;
 }
 
 const formatters: Record<ChartType, (v: number) => string> = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { logSet } from "@/lib/actions";
+import { formatDistance, formatDuration } from "@/lib/format";
 import type { ExerciseType, LastSessionSummary, SessionExerciseWithSets } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { Button, TextInput } from "@jf/ui";
@@ -10,20 +11,6 @@ import { toast } from "sonner";
 interface ExerciseCardProps {
   data: SessionExerciseWithSets;
   lastSession?: LastSessionSummary;
-}
-
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  if (h > 0) return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-function formatDistance(meters: number): string {
-  return meters >= 1000
-    ? `${(meters / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 })} km`
-    : `${meters} m`;
 }
 
 function SetDisplay({
