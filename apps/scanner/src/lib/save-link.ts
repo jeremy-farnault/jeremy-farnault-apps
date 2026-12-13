@@ -3,6 +3,7 @@ import "server-only";
 import { scannerItems, scannerLinks, scannerPriceChecks, withTransaction } from "@jf/db";
 import { eq } from "drizzle-orm";
 
+import { deleteObjects, ownsKey } from "@jf/storage";
 import {
   type Edition,
   type RejectionReason,
@@ -11,7 +12,7 @@ import {
   readPrice,
 } from "./price-reader";
 import { findTrackedLinks } from "./queries";
-import { copyImage, deleteImage, ownsKey } from "./s3";
+import { copyImage } from "./shop-image";
 
 // The one path every link takes into the wishlist: pasted on the main page, added on an
 // item's page, or found in another store. Callers check the session; this checks the link.
@@ -99,7 +100,7 @@ export async function saveLink(
   if ("name" in target) {
     if (target.image === "found" && reading.imageUrl) {
       imageKey = await copyImage(userId, reading.imageUrl);
-    } else if (typeof target.image === "object" && ownsKey(userId, target.image.key)) {
+    } else if (typeof target.image === "object" && ownsKey("scanner", userId, target.image.key)) {
       imageKey = target.image.key;
     }
   }
@@ -152,7 +153,7 @@ export async function saveLink(
     });
     return { ok: true, itemId, name: reading.name, edition };
   } catch (err) {
-    if (imageKey) await deleteImage(userId, imageKey);
+    await deleteObjects("scanner", userId, [imageKey]);
     if (isUniqueViolation(err)) {
       const [tracked] = await findTrackedLinks(userId, normalizedUrl, reading.region);
       return {

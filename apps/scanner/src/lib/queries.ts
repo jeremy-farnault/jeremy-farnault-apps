@@ -1,6 +1,6 @@
 import { db, scannerItems, scannerLinks, scannerPriceChecks, user } from "@jf/db";
+import { publicUrl } from "@jf/storage";
 import { and, asc, desc, eq, inArray, isNull, max, min, sql } from "drizzle-orm";
-import { getPublicImageUrl } from "./s3-url";
 
 export type LinkRow = {
   id: string;
@@ -93,7 +93,7 @@ export async function getWishlist(userId: string): Promise<ItemRow[]> {
 
   return items.map(({ imageKey, ...item }) => ({
     ...item,
-    imageUrl: imageKey ? getPublicImageUrl(imageKey) : null,
+    imageUrl: imageKey ? publicUrl(imageKey) : null,
     links: links
       .filter((l) => l.itemId === item.id)
       .map(({ itemId: _, ...link }) => ({ ...link, latest: latestByLink.get(link.id) ?? null })),
@@ -227,7 +227,7 @@ export async function getItem(userId: string, itemId: string): Promise<ItemDetai
   const { imageKey, boughtPrice, boughtCurrency, boughtStore, boughtAt, ...rest } = found;
   const item = {
     ...rest,
-    imageUrl: imageKey ? getPublicImageUrl(imageKey) : null,
+    imageUrl: imageKey ? publicUrl(imageKey) : null,
     bought:
       rest.status === "bought" && boughtPrice !== null && boughtCurrency && boughtStore && boughtAt
         ? { price: boughtPrice, currency: boughtCurrency, store: boughtStore, at: boughtAt }
@@ -343,7 +343,7 @@ export async function getBought(userId: string): Promise<BoughtRow[]> {
     .orderBy(desc(scannerItems.boughtAt));
   return rows.map(({ imageKey, ...row }) => ({
     ...row,
-    imageUrl: imageKey ? getPublicImageUrl(imageKey) : null,
+    imageUrl: imageKey ? publicUrl(imageKey) : null,
   }));
 }
 

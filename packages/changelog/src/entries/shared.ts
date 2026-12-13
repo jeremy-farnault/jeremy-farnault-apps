@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-photos-stay-yours",
+    date: "2026-12-13",
+    kind: "fixed",
+    title: "Photos no longer replace each other",
+    description:
+      "Two photos with the same file name, like every iPhone photo, shared one copy: adding a second replaced the first, and deleting one item could take another's photo with it. Every photo is now stored on its own, a failed upload says so instead of saving an empty picture, and a photo you replace or remove is really deleted.",
+    apps: ["classer", "exposer", "journaler", "placer", "scanner", "unifier"],
+  },
+  {
     id: "all-today-is-your-day",
     date: "2026-12-13",
     kind: "fixed",
