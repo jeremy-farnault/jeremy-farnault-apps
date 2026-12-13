@@ -7,6 +7,7 @@ import {
   renameTagAction,
   setTagColorAction,
 } from "@/lib/tag-actions";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Button, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
 import { PaletteIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export function TagSettings({ initialTags }: { initialTags: Tag[] }) {
     if (!name) return;
     setNewName("");
     run(async () => {
-      await createTagAction(name);
+      await unwrap(createTagAction(name));
     });
   }
 
@@ -94,7 +95,7 @@ function TagRow({
       setName(tag.name);
       return;
     }
-    run(() => renameTagAction(tag.id, trimmed));
+    run(() => unwrap(renameTagAction(tag.id, trimmed)));
   }
 
   return (
@@ -151,7 +152,7 @@ function TagRow({
             onChange={(color) => {
               setColorOpen(false);
               run(async () => {
-                await setTagColorAction(tag.id, color);
+                await unwrap(setTagColorAction(tag.id, color));
               });
             }}
           />
@@ -162,7 +163,7 @@ function TagRow({
               onClick={() => {
                 setColorOpen(false);
                 run(async () => {
-                  await setTagColorAction(tag.id, null);
+                  await unwrap(setTagColorAction(tag.id, null));
                 });
               }}
               className="self-start text-xs text-(--text-muted) hover:text-(--text)"
@@ -184,7 +185,7 @@ function TagRow({
           onClick: () => {
             setConfirmDelete(false);
             run(async () => {
-              await deleteTagAction(tag.id);
+              await unwrap(deleteTagAction(tag.id));
             });
           },
         }}

@@ -1,4 +1,5 @@
 import { type AccessSession, appAccess } from "@jf/auth/access";
+import { ActionError, unwrap } from "@jf/auth/action";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Exposer's gate, route by route: viewing a portfolio is open to everyone, making or changing
@@ -13,8 +14,8 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@jf/auth", () => ({
   auth: { api: { getSession: async () => m.session } },
   requireAppAccess: async (appId: string) => {
-    if (!m.session) throw new Error("Unauthorized");
-    if (appAccess(m.session, appId).status === "locked") throw new Error("Forbidden");
+    if (!m.session) throw new ActionError("Unauthorized");
+    if (appAccess(m.session, appId).status === "locked") throw new ActionError("Forbidden");
     return m.session.user.id;
   },
 }));
@@ -61,7 +62,7 @@ describe("Exposer's gate", () => {
 
   it("loads more of a shared portfolio for a basic visitor", async () => {
     signIn("visitor", "basic");
-    await fetchFeedPageAction("sam", null, { tags: [], from: null, to: null });
+    await unwrap(fetchFeedPageAction("sam", null, { tags: [], from: null, to: null }));
     expect(m.getFeedPage).toHaveBeenCalledWith("owner", false, null, expect.anything());
   });
 
@@ -80,10 +81,10 @@ describe("Exposer's gate", () => {
       photos: [{ storageKey: "exposer/visitor/photo.jpg", width: 1, height: 1 }],
       tags: [],
     };
-    await expect(createItemAction(input)).rejects.toThrow("Forbidden");
+    await expect(unwrap(createItemAction(input))).rejects.toThrow("Forbidden");
     expect(m.withTransaction).not.toHaveBeenCalled();
     signIn("visitor", "approved");
-    await createItemAction(input);
+    await unwrap(createItemAction(input));
     expect(m.withTransaction).toHaveBeenCalledTimes(1);
   });
 });

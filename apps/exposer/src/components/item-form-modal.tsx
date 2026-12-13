@@ -12,6 +12,7 @@ import {
   updateItemAction,
 } from "@/lib/item-actions";
 import { type Tag, getUserTags } from "@/lib/tag-actions";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, Switch, TextInput } from "@jf/ui";
 import { extractPlainText } from "@jf/ui/rich-text";
 import {
@@ -75,7 +76,7 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
     if (!isOpen) return;
     setError(null);
     setConfirmingDelete(false);
-    getUserTags().then(setAvailableTags);
+    unwrap(getUserTags()).then(setAvailableTags);
 
     // Always start from a clean slate so state from a previously opened post
     // never flashes while the current one loads.
@@ -92,7 +93,7 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
     }
 
     setLoadingEdit(true);
-    getItemForEdit(itemId)
+    unwrap(getItemForEdit(itemId))
       .then((item) => {
         if (!item) {
           setError("This item could not be loaded.");
@@ -202,7 +203,7 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
           uploaded.push({ storageKey: photo.storageKey, width: photo.width, height: photo.height });
           continue;
         }
-        const { key, url } = await generatePresignedUploadUrlAction(photo.file.name);
+        const { key, url } = await unwrap(generatePresignedUploadUrlAction(photo.file.name));
         const res = await fetch(url, {
           method: "PUT",
           body: photo.file,
@@ -222,9 +223,9 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
       };
 
       if (isEdit && itemId) {
-        await updateItemAction({ id: itemId, ...payload });
+        await unwrap(updateItemAction({ id: itemId, ...payload }));
       } else {
-        await createItemAction(payload);
+        await unwrap(createItemAction(payload));
       }
       onSaved();
     } catch (err) {
@@ -238,7 +239,7 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
     if (!itemId) return;
     setSubmitting(true);
     try {
-      await deleteItemAction(itemId);
+      await unwrap(deleteItemAction(itemId));
       setConfirmingDelete(false);
       onSaved();
     } catch (err) {

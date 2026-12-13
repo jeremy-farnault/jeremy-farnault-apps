@@ -1,6 +1,7 @@
 "use server";
 
 import { requireAppAccess } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import {
   db,
   exposerItemTags,
@@ -47,21 +48,23 @@ const requireUserId = () => requireAppAccess("exposer");
 function assertOwnPhotos(photos: PhotoInput[], userId: string): void {
   for (const p of photos) {
     if (typeof p.storageKey !== "string" || !p.storageKey.startsWith(`exposer/${userId}/`)) {
-      throw new Error("Invalid photo.");
+      throw new ActionError("Invalid photo.");
     }
     if (!Number.isInteger(p.width) || !Number.isInteger(p.height) || p.width < 1 || p.height < 1) {
-      throw new Error("Invalid photo size.");
+      throw new ActionError("Invalid photo size.");
     }
   }
 }
 
-export async function generatePresignedUploadUrlAction(
-  filename: string
-): Promise<{ key: string; url: string }> {
-  return generatePresignedUploadUrl(filename);
-}
+export const generatePresignedUploadUrlAction = action(
+  async function generatePresignedUploadUrlAction(
+    filename: string
+  ): Promise<{ key: string; url: string }> {
+    return generatePresignedUploadUrl(filename);
+  }
+);
 
-export async function createItemAction(input: {
+export const createItemAction = action(async function createItemAction(input: {
   title: string | null;
   description: string | null;
   date: string;
@@ -70,7 +73,7 @@ export async function createItemAction(input: {
   tags: string[];
 }): Promise<void> {
   const userId = await requireUserId();
-  if (input.photos.length === 0) throw new Error("An item needs at least one photo.");
+  if (input.photos.length === 0) throw new ActionError("An item needs at least one photo.");
   assertOwnPhotos(input.photos, userId);
 
   // Tags are resolved (create-or-reuse) up front; independent of the item transaction.
@@ -87,7 +90,7 @@ export async function createItemAction(input: {
         visibility: input.visibility,
       })
       .returning({ id: exposerItems.id });
-    if (!item) throw new Error("Failed to create item.");
+    if (!item) throw new ActionError("Failed to create item.");
 
     await tx.insert(exposerPhotos).values(
       input.photos.map((p, i) => ({
@@ -103,9 +106,9 @@ export async function createItemAction(input: {
       await tx.insert(exposerItemTags).values(tagIds.map((tagId) => ({ itemId: item.id, tagId })));
     }
   });
-}
+});
 
-export async function updateItemAction(input: {
+export const updateItemAction = action(async function updateItemAction(input: {
   id: string;
   title: string | null;
   description: string | null;
@@ -115,7 +118,7 @@ export async function updateItemAction(input: {
   tags: string[];
 }): Promise<void> {
   const userId = await requireUserId();
-  if (input.photos.length === 0) throw new Error("An item needs at least one photo.");
+  if (input.photos.length === 0) throw new ActionError("An item needs at least one photo.");
   assertOwnPhotos(input.photos, userId);
 
   // Ownership check.
@@ -124,7 +127,7 @@ export async function updateItemAction(input: {
     .from(exposerItems)
     .where(and(eq(exposerItems.id, input.id), eq(exposerItems.userId, userId)))
     .limit(1);
-  if (!existing) throw new Error("Item not found.");
+  if (!existing) throw new ActionError("Item not found.");
 
   const tagIds = await resolveTagIds(userId, input.tags);
 
@@ -171,9 +174,9 @@ export async function updateItemAction(input: {
   for (const key of existingKeys) {
     if (!submittedKeys.has(key)) await deleteS3Object(key);
   }
-}
+});
 
-export async function deleteItemAction(id: string): Promise<void> {
+export const deleteItemAction = action(async function deleteItemAction(id: string): Promise<void> {
   const userId = await requireUserId();
 
   const [existing] = await db
@@ -181,7 +184,7 @@ export async function deleteItemAction(id: string): Promise<void> {
     .from(exposerItems)
     .where(and(eq(exposerItems.id, id), eq(exposerItems.userId, userId)))
     .limit(1);
-  if (!existing) throw new Error("Item not found.");
+  if (!existing) throw new ActionError("Item not found.");
 
   const keys = (
     await db
@@ -194,10 +197,12 @@ export async function deleteItemAction(id: string): Promise<void> {
   await db.delete(exposerItems).where(eq(exposerItems.id, id));
 
   for (const key of keys) await deleteS3Object(key);
-}
+});
 
 /** Ownership-checked full item for pre-populating the edit modal. */
-export async function getItemForEdit(id: string): Promise<EditItem | null> {
+export const getItemForEdit = action(async function getItemForEdit(
+  id: string
+): Promise<EditItem | null> {
   const userId = await requireUserId();
 
   const [item] = await db
@@ -247,4 +252,4 @@ export async function getItemForEdit(id: string): Promise<EditItem | null> {
     })),
     tags,
   };
-}
+});
