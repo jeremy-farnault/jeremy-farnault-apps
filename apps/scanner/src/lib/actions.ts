@@ -7,14 +7,7 @@ import { and, eq } from "drizzle-orm";
 
 import type { DiscoverySource } from "./discovery";
 import { type PreviewEdition, toPreviewEdition } from "./preview-edition";
-import {
-  type Edition,
-  defaultSteamRegion,
-  normalizeUrl,
-  parseLink,
-  readPrice,
-  storeFor,
-} from "./price-reader";
+import { defaultSteamRegion, normalizeUrl, parseLink, readPrice, storeFor } from "./price-reader";
 import { nameMatchKey } from "./price-reader/match-key";
 import { psConceptUrl } from "./price-reader/ps-store";
 import { findTrackedLinks, getPsLink, getWishlistMatchKeys } from "./queries";
