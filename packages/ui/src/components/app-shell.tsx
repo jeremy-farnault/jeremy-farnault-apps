@@ -3,6 +3,7 @@ import { AppBackground } from "./app-background";
 import { AppFooter, type AppFooterPlacement } from "./app-footer";
 import { AppSwitcher } from "./app-switcher";
 import { FuryoBadge } from "./furyo-badge";
+import { TimeZoneCookie } from "./time-zone-cookie";
 
 interface AppShellProps {
   appIcon: ReactNode;
@@ -42,6 +43,7 @@ export function AppShell({
         fullHeight ? "h-dvh overflow-hidden" : "min-h-screen"
       }`}
     >
+      <TimeZoneCookie />
       {background && <AppBackground src={background} />}
       <header className="sticky top-0 z-[4000] flex h-14 items-center justify-between px-4 w-full pt-3">
         {titleHref ? (

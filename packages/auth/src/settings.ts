@@ -1,4 +1,5 @@
 import { SUPPORTED_CURRENCIES, type SupportedCurrency, db, userSettings } from "@jf/db";
+import { TIME_ZONE_COOKIE, parseTimeZone } from "@jf/ui/dates";
 import {
   DEFAULT_THEME,
   THEME_COOKIE,
@@ -61,4 +62,13 @@ export function themeCookieOptions() {
     httpOnly: false,
     secure: process.env.NODE_ENV === "production",
   };
+}
+
+/**
+ * The user's time zone, from the cookie their browser writes (`TimeZoneCookie`), or the
+ * default. Server pages use it for "today" instead of the server's UTC clock.
+ */
+export async function getTimeZone(): Promise<string> {
+  const value = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
+  return parseTimeZone(value ? decodeURIComponent(value) : undefined);
 }
