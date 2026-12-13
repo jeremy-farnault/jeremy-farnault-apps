@@ -2,6 +2,7 @@
 
 import { logHabitAction } from "@/lib/actions";
 import type { Habit, HabitLog } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, Switch, Textarea } from "@jf/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -44,17 +45,19 @@ export function LogHabitModal({ isOpen, onClose, habit, targetDate, existingLog 
     startTransition(async () => {
       try {
         const trimmedComment = comment.trim();
-        await logHabitAction({
-          habitId: habit.id,
-          date,
-          value,
-          ...(trimmedComment ? { comment: trimmedComment } : {}),
-        });
+        await unwrap(
+          logHabitAction({
+            habitId: habit.id,
+            date,
+            value,
+            ...(trimmedComment ? { comment: trimmedComment } : {}),
+          })
+        );
         toast.success(existingLog ? "Log updated" : "Logged");
         router.refresh();
         onClose();
-      } catch {
-        toast.error("Something went wrong");
+      } catch (err) {
+        toast.error(errorMessage(err));
       }
     });
   }

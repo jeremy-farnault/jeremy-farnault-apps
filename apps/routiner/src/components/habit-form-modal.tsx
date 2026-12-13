@@ -2,6 +2,7 @@
 
 import { createHabitAction, updateHabitAction } from "@/lib/actions";
 import type { Habit } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, Select, SelectItem, TextInput, Textarea, Tooltip } from "@jf/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -76,27 +77,31 @@ export function HabitFormModal({ isOpen, onClose, habit, onCreated }: Props) {
       try {
         const desc = description.trim() || undefined;
         if (isEditMode && habit) {
-          await updateHabitAction({
-            id: habit.id,
-            name: name.trim(),
-            color,
-            ...(desc !== undefined ? { description: desc } : {}),
-          });
+          await unwrap(
+            updateHabitAction({
+              id: habit.id,
+              name: name.trim(),
+              color,
+              ...(desc !== undefined ? { description: desc } : {}),
+            })
+          );
         } else {
-          const newHabit = await createHabitAction({
-            name: name.trim(),
-            type: type as "boolean" | "numeric" | "time",
-            startDate,
-            color,
-            ...(desc !== undefined ? { description: desc } : {}),
-          });
+          const newHabit = await unwrap(
+            createHabitAction({
+              name: name.trim(),
+              type: type as "boolean" | "numeric" | "time",
+              startDate,
+              color,
+              ...(desc !== undefined ? { description: desc } : {}),
+            })
+          );
           onCreated?.(newHabit);
         }
         toast.success(isEditMode ? "Habit updated" : "Habit created");
         router.refresh();
         onClose();
-      } catch {
-        toast.error("Something went wrong");
+      } catch (err) {
+        toast.error(errorMessage(err));
       }
     });
   }

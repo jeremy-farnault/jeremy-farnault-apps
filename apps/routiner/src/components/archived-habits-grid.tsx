@@ -2,6 +2,7 @@
 
 import { deleteHabitAction, unarchiveHabitAction } from "@/lib/actions";
 import type { Habit, HabitLog, SortOption } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Grid } from "@jf/ui";
 import { ArchiveIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -47,7 +48,7 @@ export function ArchivedHabitsGrid({ habits: initialHabits, logs, sort }: Props)
 
   async function handleUnarchive(id: string) {
     removeHabit(id);
-    await unarchiveHabitAction(id);
+    await unwrap(unarchiveHabitAction(id));
   }
 
   function handleDeleteRequest(id: string) {
@@ -60,7 +61,7 @@ export function ArchivedHabitsGrid({ habits: initialHabits, logs, sort }: Props)
     const id = deleteTargetId;
     removeHabit(id);
     try {
-      await deleteHabitAction(id);
+      await unwrap(deleteHabitAction(id));
     } finally {
       setDeleteTargetId(null);
       setIsDeleting(false);
