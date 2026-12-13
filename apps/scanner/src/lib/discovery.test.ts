@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type DiscoverySource, type DiscoveryTarget, discover, rankByName } from "./discovery";
+import { fakeResponse } from "./test-response";
 
 // Concept pages saved from the PS Store: Horizon Forbidden West (concept 10000886, fetched
 // 2026-10-24) and Mortal Shell (234489, fetched 2026-10-26). Mortal Shell is sold as two
@@ -15,12 +16,7 @@ function serve(
   const requested: string[] = [];
   const fetchFn = (async (input: string | URL) => {
     requested.push(String(input));
-    return {
-      status,
-      ok: status < 400,
-      url: finalUrl ?? String(input),
-      text: async () => body,
-    };
+    return fakeResponse(body, { status, url: finalUrl ?? String(input) });
   }) as unknown as typeof fetch;
   return { fetch: fetchFn, requested };
 }
@@ -143,12 +139,7 @@ function psStore({ concept = 200, search }: { concept?: number; search?: string 
   const fetchFn = (async (input: string | URL) => {
     const url = String(input);
     requested.push(url);
-    const respond = (status: number, body: string) => ({
-      status,
-      ok: status < 400,
-      url,
-      text: async () => body,
-    });
+    const respond = (status: number, body: string) => fakeResponse(body, { status, url });
     const fixture = (name: string) =>
       readFileSync(new URL(`./price-reader/fixtures/${name}`, import.meta.url), "utf8");
     if (url.includes("/concept/")) return respond(concept, fixture("ps-concept-ja-jp.html"));
@@ -269,7 +260,7 @@ function steamStore() {
       new URL(`./price-reader/fixtures/${fixture}`, import.meta.url),
       "utf8"
     );
-    return { status: 200, ok: true, url, text: async () => body };
+    return fakeResponse(body, { status: 200, url: url });
   }) as unknown as typeof fetch;
   return { fetch: fetchFn, requested };
 }

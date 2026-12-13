@@ -1,26 +1,18 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { fakeResponse } from "../test-response";
 import { readPrice } from "./index";
 
 /** A fetch that serves one saved page, as if the shop had answered with it. */
 function servePage(fixture: string, { status = 200, url }: { status?: number; url?: string } = {}) {
   const html = readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url), "utf8");
-  return (async (input: string | URL) => ({
-    status,
-    ok: status >= 200 && status < 300,
-    url: url ?? String(input),
-    text: async () => html,
-  })) as unknown as typeof fetch;
+  return (async (input: string | URL) =>
+    fakeResponse(html, { status, url: url ?? String(input) })) as unknown as typeof fetch;
 }
 
 function serveStatus(status: number) {
-  return (async () => ({
-    status,
-    ok: false,
-    url: "",
-    text: async () => "",
-  })) as unknown as typeof fetch;
+  return (async () => fakeResponse("", { status, url: "" })) as unknown as typeof fetch;
 }
 
 const KJELL =
@@ -150,5 +142,24 @@ describe("readPrice failures", () => {
     }) as unknown as typeof fetch;
     const result = await readPrice("https://shop.example/x", { fetch: failing });
     expect(result).toEqual({ ok: false, reason: "unreadable", detail: "ECONNRESET" });
+  });
+});
+
+describe("what the reader fetches", () => {
+  it("refuses a link to a private address, without fetching it", async () => {
+    const result = await readPrice("http://169.254.169.254/latest/meta-data");
+    expect(result).toMatchObject({
+      ok: false,
+      reason: "unreadable",
+      detail: "Not a public address",
+    });
+  });
+
+  it("refuses a page larger than 5 MB", async () => {
+    const huge = "x".repeat(5 * 1024 * 1024 + 1);
+    const result = await readPrice("https://shop.example/x", {
+      fetch: (async () => fakeResponse(huge)) as unknown as typeof fetch,
+    });
+    expect(result).toMatchObject({ ok: false, reason: "unreadable", detail: "Too large" });
   });
 });
