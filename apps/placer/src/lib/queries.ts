@@ -1,6 +1,6 @@
 import { db, placerCategories, placerSpots } from "@jf/db";
+import { publicUrl } from "@jf/storage";
 import { eq } from "drizzle-orm";
-import { getPublicImageUrl } from "./s3-url";
 
 export type CategoryRow = {
   id: string;
@@ -13,6 +13,7 @@ export type SpotRow = {
   id: string;
   name: string;
   description: string | null;
+  photoKey: string | null;
   photoUrl: string | null;
   lat: number;
   lng: number;
@@ -57,26 +58,16 @@ export async function getSpots(userId: string): Promise<SpotRow[]> {
 
   return rows
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-    .map(
-      ({
-        createdAt: _,
-        photoKey,
-        categoryId,
-        categoryName,
-        categoryColor,
-        categoryIcon,
-        ...r
-      }) => ({
-        ...r,
-        photoUrl: photoKey ? getPublicImageUrl(photoKey) : null,
-        category: categoryId
-          ? {
-              id: categoryId,
-              name: categoryName ?? "",
-              color: categoryColor ?? "",
-              icon: categoryIcon ?? "",
-            }
-          : null,
-      })
-    );
+    .map(({ createdAt: _, categoryId, categoryName, categoryColor, categoryIcon, ...r }) => ({
+      ...r,
+      photoUrl: r.photoKey ? publicUrl(r.photoKey) : null,
+      category: categoryId
+        ? {
+            id: categoryId,
+            name: categoryName ?? "",
+            color: categoryColor ?? "",
+            icon: categoryIcon ?? "",
+          }
+        : null,
+    }));
 }
