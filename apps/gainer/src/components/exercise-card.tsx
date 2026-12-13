@@ -2,6 +2,7 @@
 
 import { logSet } from "@/lib/actions";
 import type { ExerciseType, LastSessionSummary, SessionExerciseWithSets } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { Button, TextInput } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -99,7 +100,7 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
       }
       startTransition(async () => {
         try {
-          await logSet(data.id, { weight, reps: repsNum });
+          await unwrap(logSet(data.id, { weight, reps: repsNum }));
           setWeight("");
           setReps("");
         } catch {
@@ -114,7 +115,7 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
       }
       startTransition(async () => {
         try {
-          await logSet(data.id, { reps: repsNum });
+          await unwrap(logSet(data.id, { reps: repsNum }));
           setReps("");
         } catch {
           toast.error("Failed to log set");
@@ -130,7 +131,7 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
       const durationSeconds = min * 60 + sec;
       startTransition(async () => {
         try {
-          await logSet(data.id, { durationSeconds });
+          await unwrap(logSet(data.id, { durationSeconds }));
           setMinutes("");
           setSeconds("");
         } catch {
@@ -154,7 +155,7 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
       const durationSeconds = min * 60 + sec;
       startTransition(async () => {
         try {
-          await logSet(data.id, { distanceMeters, durationSeconds });
+          await unwrap(logSet(data.id, { distanceMeters, durationSeconds }));
           setDistanceKm("");
           setMinutes("");
           setSeconds("");

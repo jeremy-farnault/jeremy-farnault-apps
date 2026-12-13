@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import { db, gainerExercises, gainerSessionExercises, gainerSessions, gainerSets } from "@jf/db";
 import { and, count, eq, isNull, max, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -8,7 +9,7 @@ import { headers } from "next/headers";
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
+  if (!session) throw new ActionError("Unauthorized");
   return session.user.id;
 }
 
@@ -28,7 +29,7 @@ async function assertOpenSession(sessionId: string, userId: string): Promise<voi
       )
     )
     .limit(1);
-  if (!row) throw new Error("Workout not found or already finished");
+  if (!row) throw new ActionError("Workout not found or already finished");
 }
 
 /** Throws unless `sessionExerciseId` belongs to one of the user's open workouts. */
@@ -45,26 +46,26 @@ async function assertOpenSessionExercise(sessionExerciseId: string, userId: stri
       )
     )
     .limit(1);
-  if (!row) throw new Error("Workout not found or already finished");
+  if (!row) throw new ActionError("Workout not found or already finished");
 }
 
-export async function startSession(): Promise<void> {
+export const startSession = action(async function startSession(): Promise<void> {
   const userId = await getAuthUserId();
   const name = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
   await db.insert(gainerSessions).values({ userId, name });
   revalidatePath("/", "layout");
-}
+});
 
-export async function finishSession(sessionId: string): Promise<void> {
+export const finishSession = action(async function finishSession(sessionId: string): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .update(gainerSessions)
     .set({ finishedAt: new Date() })
     .where(and(eq(gainerSessions.id, sessionId), eq(gainerSessions.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function addExerciseToSession(
+export const addExerciseToSession = action(async function addExerciseToSession(
   sessionId: string,
   exerciseName: string,
   exerciseType: "standard" | "pdc" | "duration" | "cardio" = "standard"
@@ -72,7 +73,7 @@ export async function addExerciseToSession(
   const userId = await getAuthUserId();
 
   const trimmedName = exerciseName.trim();
-  if (!trimmedName) throw new Error("Exercise name is required");
+  if (!trimmedName) throw new ActionError("Exercise name is required");
   await assertOpenSession(sessionId, userId);
 
   // Prefer the user's own exercise; fall back to predefined (userId IS NULL)
@@ -109,7 +110,7 @@ export async function addExerciseToSession(
       .insert(gainerExercises)
       .values({ name: trimmedName, isCustom: true, userId, type: exerciseType })
       .returning({ id: gainerExercises.id });
-    if (!created[0]) throw new Error("Failed to create exercise");
+    if (!created[0]) throw new ActionError("Failed to create exercise");
     exerciseId = created[0].id;
   }
 
@@ -122,9 +123,9 @@ export async function addExerciseToSession(
   await db.insert(gainerSessionExercises).values({ sessionId, exerciseId, position: nextPosition });
 
   revalidatePath("/", "layout");
-}
+});
 
-export async function logSet(
+export const logSet = action(async function logSet(
   sessionExerciseId: string,
   data: {
     weight?: string;
@@ -152,4 +153,4 @@ export async function logSet(
   });
 
   revalidatePath("/", "layout");
-}
+});
