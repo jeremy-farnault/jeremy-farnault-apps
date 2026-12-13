@@ -14,6 +14,7 @@ import {
 import { type Tag, getUserTags } from "@/lib/tag-actions";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, Switch, TextInput } from "@jf/ui";
+import { today } from "@jf/ui/dates";
 import { extractPlainText } from "@jf/ui/rich-text";
 import {
   ArrowLeftIcon,
@@ -27,10 +28,6 @@ import { useEffect, useRef, useState } from "react";
 type PhotoDraft =
   | { kind: "existing"; storageKey: string; url: string; width: number; height: number }
   | { kind: "pending"; file: File; previewUrl: string; width: number; height: number };
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function previewUrlOf(photo: PhotoDraft): string {
   return photo.kind === "existing" ? photo.url : photo.previewUrl;
