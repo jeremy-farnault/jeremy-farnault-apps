@@ -1,18 +1,11 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import { db, routinerHabits, routinerLogs } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { type Habit, getHabit, searchHabits } from "./queries";
-
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new ActionError("Unauthorized");
-  return session.user.id;
-}
 
 // ─── Read actions ─────────────────────────────────────────────────────────────
 
@@ -20,7 +13,7 @@ export const searchHabitsAction = action(async function searchHabitsAction(
   query: string
 ): Promise<Habit[]> {
   if (!query.trim()) return [];
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("routiner");
   return searchHabits(userId, query.trim());
 });
 
@@ -33,7 +26,7 @@ export const createHabitAction = action(async function createHabitAction(input: 
   color: string;
   description?: string;
 }): Promise<Habit> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("routiner");
   const [habit] = await db
     .insert(routinerHabits)
     .values({
@@ -56,7 +49,7 @@ export const updateHabitAction = action(async function updateHabitAction(input: 
   color: string;
   description?: string;
 }): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("routiner");
   await db
     .update(routinerHabits)
     .set({
@@ -72,7 +65,7 @@ export const updateHabitAction = action(async function updateHabitAction(input: 
 export const archiveHabitAction = action(async function archiveHabitAction(
   habitId: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("routiner");
   await db
     .update(routinerHabits)
     .set({ archivedAt: new Date(), updatedAt: new Date() })
@@ -83,7 +76,7 @@ export const archiveHabitAction = action(async function archiveHabitAction(
 export const unarchiveHabitAction = action(async function unarchiveHabitAction(
   habitId: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("routiner");
   await db
     .update(routinerHabits)
     .set({ archivedAt: null, updatedAt: new Date() })
@@ -94,7 +87,7 @@ export const unarchiveHabitAction = action(async function unarchiveHabitAction(
 export const deleteHabitAction = action(async function deleteHabitAction(
   habitId: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("routiner");
   await db
     .delete(routinerHabits)
     .where(and(eq(routinerHabits.id, habitId), eq(routinerHabits.userId, userId)));
@@ -107,7 +100,7 @@ export const logHabitAction = action(async function logHabitAction(input: {
   value: string;
   comment?: string;
 }): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("routiner");
   const habit = await getHabit(userId, input.habitId);
   if (!habit) throw new ActionError("Habit not found");
 
