@@ -2,6 +2,7 @@
 
 import type { CategoryTrend } from "@/lib/insights";
 import { cn } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import { useState } from "react";
 import {
   Bar,
@@ -16,10 +17,6 @@ import {
 } from "recharts";
 
 const FLAG_COLOR = "var(--red-500)";
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 function formatAxisTick(value: number): string {
   const abs = Math.abs(value);
@@ -57,7 +54,7 @@ function TrendTooltip({
         color: "var(--text-inverse)",
       }}
     >
-      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       <p style={{ margin: 0 }}>Spent: {formatMoney(value("amount"), currency)}</p>
       <p style={{ margin: 0 }}>12-month average: {formatMoney(value("average"), currency)}</p>
       {flagged && <p style={{ margin: "4px 0 0 0" }}>Well above its average</p>}
@@ -127,7 +124,7 @@ export function CategoryTrendsChart({
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTickProps}

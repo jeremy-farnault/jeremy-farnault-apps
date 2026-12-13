@@ -1,6 +1,7 @@
 "use client";
 
 import type { Inflation } from "@/lib/insights";
+import { formatMonth } from "@jf/ui/dates";
 import {
   CartesianGrid,
   Line,
@@ -15,14 +16,6 @@ type ReadyInflation = Extract<Inflation, { status: "ready" }>;
 
 const NOMINAL_COLOR = "var(--text-subtle)";
 const REAL_COLOR = "var(--primary)";
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
-
-function formatLongMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
 
 function formatAxisTick(value: number): string {
   const abs = Math.abs(value);
@@ -59,7 +52,7 @@ function InflationTooltip({
         color: "var(--text-inverse)",
       }}
     >
-      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       {payload.map((item) => (
         <p key={item.dataKey} style={{ margin: 0 }}>
           {item.name}: {formatMoney(item.value, currency)}
@@ -93,7 +86,7 @@ function Pair({
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTickProps}
@@ -144,7 +137,7 @@ export function InflationChart({
   inflation: ReadyInflation;
   currency: string;
 }) {
-  const baseLabel = `In ${formatLongMonth(inflation.baseMonth)} money`;
+  const baseLabel = `In ${formatMonth(inflation.baseMonth)} money`;
   const worth = inflation.points.filter((p) => p.realNetWorth !== null);
   const first = worth[0];
   const last = worth.at(-1);

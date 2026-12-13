@@ -1,12 +1,5 @@
 import type { HeatmapRow } from "@/lib/insights";
-
-function monthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "narrow" });
-}
-
-function fullMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
+import { formatMonth } from "@jf/ui/dates";
 
 /** A cell's fill: the category's colour, from faint at its lowest month to full at its highest. */
 function cellColor(color: string, intensity: number | null): string {
@@ -43,11 +36,11 @@ export function SpendingHeatmap({
                 <th
                   key={month}
                   className="min-w-6 font-normal text-(--text-subtle)"
-                  title={fullMonth(month)}
+                  title={formatMonth(month)}
                 >
                   {month.endsWith("-01")
-                    ? `${monthLabel(month)}’${month.slice(2, 4)}`
-                    : monthLabel(month)}
+                    ? `${formatMonth(month, "narrow")}’${month.slice(2, 4)}`
+                    : formatMonth(month, "narrow")}
                 </th>
               ))}
             </tr>
@@ -70,8 +63,8 @@ export function SpendingHeatmap({
                       style={{ backgroundColor: cellColor(color, cell.intensity) }}
                       title={
                         cell.amount === null
-                          ? `${fullMonth(cell.month)}: nothing logged`
-                          : `${fullMonth(cell.month)}: ${currency} ${Math.round(cell.amount).toLocaleString("en-US")}`
+                          ? `${formatMonth(cell.month)}: nothing logged`
+                          : `${formatMonth(cell.month)}: ${currency} ${Math.round(cell.amount).toLocaleString("en-US")}`
                       }
                     />
                   ))}

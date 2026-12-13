@@ -7,6 +7,7 @@ import {
   INCOME_SOURCE_COLORS,
 } from "@/lib/constants";
 import type { AssetSourceRow, IncomeSourceRow, MonthlyTotals } from "@/lib/queries";
+import { formatMonth } from "@jf/ui/dates";
 import {
   Bar,
   BarChart,
@@ -23,10 +24,6 @@ import {
 // The same colour as the net worth line on Insights.
 const NET_WORTH_COLOR = "var(--primary)";
 const NET_WORTH_KEY = "netWorth";
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -57,7 +54,7 @@ function ChartTooltip({
       }}
     >
       <p style={{ color: "var(--text-inverse)", margin: "0 0 4px 0" }}>
-        {formatMonthLabel(label ?? "")}
+        {formatMonth(label ?? "", "compact")}
       </p>
       {items.map((item) => (
         <div
@@ -129,7 +126,7 @@ function AllChartTooltip({
       }}
     >
       <p style={{ color: "var(--text-inverse)", margin: "0 0 4px 0" }}>
-        {formatMonthLabel(label ?? "")}
+        {formatMonth(label ?? "", "compact")}
       </p>
       {entries.map(([prefix, { total, color }]) => (
         <div
@@ -241,7 +238,7 @@ export function OverviewChart({
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="month"
-              tickFormatter={formatMonthLabel}
+              tickFormatter={(month: string) => formatMonth(month, "compact")}
               tickLine={false}
               axisLine={false}
               tick={axisTickProps}
@@ -274,7 +271,7 @@ export function OverviewChart({
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="month"
-              tickFormatter={formatMonthLabel}
+              tickFormatter={(month: string) => formatMonth(month, "compact")}
               tickLine={false}
               axisLine={false}
               tick={axisTickProps}
@@ -310,7 +307,7 @@ export function OverviewChart({
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="month"
-              tickFormatter={formatMonthLabel}
+              tickFormatter={(month: string) => formatMonth(month, "compact")}
               tickLine={false}
               axisLine={false}
               tick={axisTickProps}
@@ -349,7 +346,7 @@ export function OverviewChart({
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="month"
-              tickFormatter={formatMonthLabel}
+              tickFormatter={(month: string) => formatMonth(month, "compact")}
               tickLine={false}
               axisLine={false}
               tick={axisTickProps}

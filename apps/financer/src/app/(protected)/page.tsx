@@ -66,8 +66,10 @@ import {
   getSpendingForMonth,
 } from "@/lib/queries";
 import { requireUserId } from "@jf/auth";
+import { getTimeZone } from "@jf/auth/settings";
 import { getMonthExchangeRates } from "@jf/db";
 import { ViewToggle } from "@jf/ui";
+import { addMonths, currentMonth } from "@jf/ui/dates";
 import { redirect } from "next/navigation";
 
 function convertSpendingRows(
@@ -219,18 +221,9 @@ function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
     }));
 }
 
-function getCurrentMonth() {
-  return new Date().toISOString().slice(0, 7);
-}
-
-function getLast12Months(): string[] {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-  }
-  return months;
+/** The 12 months up to and including `month`, oldest first. */
+function last12Months(month: string): string[] {
+  return Array.from({ length: 12 }, (_, i) => addMonths(month, i - 11));
 }
 
 function isValidMonth(s?: string): s is string {
@@ -269,7 +262,8 @@ export default async function FinancerPage({
   const range: InsightsRange = INSIGHTS_RANGES.includes(rangeParam as InsightsRange)
     ? (rangeParam as InsightsRange)
     : "12m";
-  const month = isValidMonth(monthParam) ? monthParam : getCurrentMonth();
+  const thisMonth = currentMonth(await getTimeZone());
+  const month = isValidMonth(monthParam) ? monthParam : thisMonth;
 
   const userId = await requireUserId("financer");
 
@@ -307,7 +301,7 @@ export default async function FinancerPage({
   const [monthlyTotals, overviewAssetSources, overviewIncomeSources, overviewSpendingCategories] =
     show.overview
       ? await Promise.all([
-          getMonthlyTotals(userId, getLast12Months()),
+          getMonthlyTotals(userId, last12Months(thisMonth)),
           getAssetSources(userId),
           getIncomeSources(userId),
           getSpendingCategories(userId),
@@ -316,7 +310,7 @@ export default async function FinancerPage({
 
   const [insightsInput, insightsCategories, insightsIncomeSources] = show.insights
     ? await Promise.all([
-        getInsightsInput(userId, range, getCurrentMonth()),
+        getInsightsInput(userId, range, thisMonth),
         getSpendingCategories(userId),
         getIncomeSources(userId),
       ])
@@ -336,7 +330,7 @@ export default async function FinancerPage({
   const portfolio = portfolioSnapshot ? buildPortfolio(portfolioSnapshot) : null;
 
   const performanceInput = show.performance
-    ? await getPerformanceInput(userId, range, getCurrentMonth(), month)
+    ? await getPerformanceInput(userId, range, thisMonth, month)
     : null;
   const performance = performanceInput ? buildPerformance(performanceInput) : null;
   const pastFlows = performanceInput ? pastFlowsTable(performanceInput) : null;

@@ -1,16 +1,13 @@
 "use client";
 
 import type { YearOverYear } from "@/lib/insights";
+import { formatMonth } from "@jf/ui/dates";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type ReadyYoy = Extract<YearOverYear, { status: "ready" }>;
 
 const LAST_YEAR_COLOR = "var(--text-subtle)";
 const THIS_YEAR_COLOR = "var(--primary)";
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 function formatAxisTick(value: number): string {
   return Math.abs(value) >= 1_000 ? `${(value / 1_000).toFixed(0)}k` : `${Math.round(value)}`;
@@ -45,7 +42,7 @@ function YoyTooltip({
         color: "var(--text-inverse)",
       }}
     >
-      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       <p style={{ margin: 0 }}>This year: {formatMoney(value("thisYear"), currency)}</p>
       <p style={{ margin: 0 }}>A year earlier: {formatMoney(value("lastYear"), currency)}</p>
     </div>
@@ -82,7 +79,7 @@ export function YearOverYearChart({ yoy, currency }: { yoy: ReadyYoy; currency: 
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTickProps}

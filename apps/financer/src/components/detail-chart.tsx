@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import { useState } from "react";
 import {
   CartesianGrid,
@@ -17,10 +18,6 @@ export type DetailSeries = {
   color: string;
   values: (number | null)[];
 };
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -58,7 +55,7 @@ function DetailTooltip({
       }}
     >
       <p style={{ color: "var(--text-inverse)", margin: "0 0 4px 0" }}>
-        {formatMonthLabel(label ?? "")}
+        {formatMonth(label ?? "", "compact")}
       </p>
       {items.map((item) => (
         <div
@@ -236,7 +233,7 @@ export function DetailChart({
               <CartesianGrid vertical={false} stroke="var(--border)" />
               <XAxis
                 dataKey="month"
-                tickFormatter={formatMonthLabel}
+                tickFormatter={(month: string) => formatMonth(month, "compact")}
                 tickLine={false}
                 axisLine={false}
                 tick={axisTickProps}

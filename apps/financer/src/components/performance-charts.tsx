@@ -11,6 +11,7 @@ import type {
 } from "@/lib/performance";
 import { ASSET_CLASSES, UNTAGGED } from "@/lib/portfolio-lists";
 import { Select, SelectItem } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import { useState } from "react";
 import {
   Area,
@@ -37,10 +38,6 @@ const MARKET_COLOR = "var(--primary)";
 const CURRENCY_COLOR = "var(--teal-400)";
 
 const axisTick = { fontSize: 10, fill: "var(--text-subtle)" };
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-}
 
 function formatAxisMoney(value: number): string {
   const abs = Math.abs(value);
@@ -93,7 +90,7 @@ function ChartTooltip({
         color: "var(--text-inverse)",
       }}
     >
-      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       {lines(value, payload[0]?.payload ?? {}).map(([name, text]) => (
         <p key={name} style={{ margin: 0 }}>
           {name}: {text}
@@ -183,7 +180,7 @@ export function ContributionsChart({
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTick}
@@ -280,7 +277,7 @@ export function CurrencyMarketChart({
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTick}
@@ -360,7 +357,7 @@ export function DrawdownChart({ drawdown }: { drawdown: Extract<Drawdown, { stat
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTick}
@@ -559,7 +556,7 @@ export function AllocationChart({
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis
             dataKey="month"
-            tickFormatter={formatMonthLabel}
+            tickFormatter={(month: string) => formatMonth(month, "compact")}
             tickLine={false}
             axisLine={false}
             tick={axisTick}
@@ -644,7 +641,7 @@ export function HoldingValueLine({
     return (
       <p className="px-1 text-xs text-(--text-subtle)">
         {only
-          ? `${formatMoney(only.home, homeCurrency)} in ${formatMonthLabel(only.month)}. The line fills month by month.`
+          ? `${formatMoney(only.home, homeCurrency)} in ${formatMonth(only.month, "compact")}. The line fills month by month.`
           : "No value yet."}
       </p>
     );
@@ -654,7 +651,7 @@ export function HoldingValueLine({
       <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
         <XAxis
           dataKey="month"
-          tickFormatter={formatMonthLabel}
+          tickFormatter={(month: string) => formatMonth(month, "compact")}
           tickLine={false}
           axisLine={false}
           tick={axisTick}

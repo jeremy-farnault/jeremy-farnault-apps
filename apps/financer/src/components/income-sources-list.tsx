@@ -12,16 +12,10 @@ import { FALLBACK_COLOR, INCOME_SOURCE_COLORS } from "@/lib/constants";
 import type { IncomeEntryRow, IncomeSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
 
 interface IncomeSourcesListProps {
   sources: IncomeSourceRow[];

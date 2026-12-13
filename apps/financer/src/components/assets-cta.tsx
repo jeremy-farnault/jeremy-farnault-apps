@@ -6,6 +6,7 @@ import { CURRENCIES } from "@/lib/constants";
 import type { AssetSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, Switch, TextInput } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import { MinusIcon, PlusCircleIcon, PlusIcon, VaultIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -17,13 +18,6 @@ interface AssetsCtaProps {
 }
 
 type AssetLogRow = { sourceId: string; currency: string; value: string };
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
-}
 
 export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps) {
   // Add source modal state

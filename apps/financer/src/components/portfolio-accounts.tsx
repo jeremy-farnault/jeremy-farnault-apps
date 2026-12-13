@@ -14,6 +14,7 @@ import { NO_SPLITS, type Splits } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
+import { formatMonth } from "@jf/ui/dates";
 import {
   ArrowCounterClockwiseIcon,
   CaretRightIcon,
@@ -33,13 +34,6 @@ export function accountAnchor(accountId: string): string {
 
 function formatAmount(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function formatMonth(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
 }
 
 function formatQuantity(quantity: number): string {

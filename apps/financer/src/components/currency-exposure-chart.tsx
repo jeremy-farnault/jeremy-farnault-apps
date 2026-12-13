@@ -2,6 +2,7 @@
 
 import { CURRENCY_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { CurrencyExposure } from "@/lib/insights";
+import { formatMonth } from "@jf/ui/dates";
 import {
   Bar,
   BarChart,
@@ -19,10 +20,6 @@ const FX_COLOR = "var(--teal-400)";
 
 function colorOf(currency: string): string {
   return CURRENCY_COLORS[currency as keyof typeof CURRENCY_COLORS] ?? FALLBACK_COLOR;
-}
-
-function formatMonthLabel(month: string): string {
-  return new Date(`${month}-01`).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
 }
 
 function formatAxisTick(value: number): string {
@@ -62,7 +59,7 @@ function ExposureTooltip({
         color: "var(--text-inverse)",
       }}
     >
-      <p style={{ margin: "0 0 4px 0" }}>{formatMonthLabel(label ?? "")}</p>
+      <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       {items.map((item) => (
         <p key={item.dataKey} style={{ margin: 0 }}>
           {item.name}: {currency} {Math.round(item.value ?? 0).toLocaleString("en-US")}
@@ -91,7 +88,7 @@ export function CurrencyExposureChart({
   const xAxis = (
     <XAxis
       dataKey="month"
-      tickFormatter={formatMonthLabel}
+      tickFormatter={(month: string) => formatMonth(month, "compact")}
       tickLine={false}
       axisLine={false}
       tick={axisTickProps}
