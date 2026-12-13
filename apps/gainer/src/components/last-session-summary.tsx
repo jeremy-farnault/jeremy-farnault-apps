@@ -1,5 +1,7 @@
 import type { ExerciseType, SessionExerciseWithSets } from "@/lib/queries";
+import { getTimeZone } from "@jf/auth/settings";
 import type { gainerSessions } from "@jf/db";
+import { dayOf, daysBetween, today } from "@jf/ui/dates";
 
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -27,9 +29,9 @@ function formatSet(set: SessionExerciseWithSets["sets"][number], type: ExerciseT
   return `${set.weight} kg × ${set.reps}`;
 }
 
-function formatRelativeDate(date: Date): string {
-  const diffMs = Date.now() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+/** How long ago `date` was, in calendar days of the user's time zone. */
+function formatRelativeDate(date: Date, timeZone: string): string {
+  const diffDays = daysBetween(dayOf(date, timeZone), today(timeZone));
   if (diffDays === 0) return "today";
   if (diffDays === 1) return "yesterday";
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -45,14 +47,15 @@ interface LastSessionSummaryProps {
   exercisesWithSets: SessionExerciseWithSets[];
 }
 
-export function LastSessionSummary({ session, exercisesWithSets }: LastSessionSummaryProps) {
+export async function LastSessionSummary({ session, exercisesWithSets }: LastSessionSummaryProps) {
   const date = session.finishedAt ?? session.startedAt;
+  const timeZone = await getTimeZone();
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline gap-2">
         <p className="text-sm font-semibold text-(--text)">{session.name}</p>
-        <span className="text-xs text-(--text-muted)">{formatRelativeDate(date)}</span>
+        <span className="text-xs text-(--text-muted)">{formatRelativeDate(date, timeZone)}</span>
       </div>
 
       {exercisesWithSets.length === 0 ? (

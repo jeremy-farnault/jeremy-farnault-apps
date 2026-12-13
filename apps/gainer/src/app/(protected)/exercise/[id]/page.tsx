@@ -1,6 +1,7 @@
 import { ExerciseProgressChart } from "@/components/exercise-progress-chart";
 import { getExerciseWithSets } from "@/lib/queries";
 import { requireUserId } from "@jf/auth";
+import { getTimeZone } from "@jf/auth/settings";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -45,6 +46,7 @@ export default async function ExerciseDetailPage({
   if (!UUID_RE.test(id)) notFound();
 
   const userId = await requireUserId("gainer");
+  const timeZone = await getTimeZone();
 
   const result = await getExerciseWithSets(userId, id);
   if (!result) notFound();
@@ -277,7 +279,7 @@ export default async function ExerciseDetailPage({
         {sessionGroups.map((group) => (
           <div key={group.id} className="flex flex-col gap-2">
             <p className="text-xs text-(--text-muted)">
-              {group.date.toLocaleDateString("en-GB", { dateStyle: "long" })}
+              {group.date.toLocaleDateString("en-GB", { dateStyle: "long", timeZone })}
             </p>
             <div className="flex gap-3 items-start">
               <div className="flex flex-col gap-1 flex-1">
