@@ -1,6 +1,7 @@
 "use client";
 
 import { Tooltip } from "@jf/ui";
+import { addDays, today } from "@jf/ui/dates";
 import { type CSSProperties, useLayoutEffect, useRef } from "react";
 
 /**
@@ -25,16 +26,6 @@ interface HabitHeatmapProps {
 }
 
 // ─── Date utilities ───────────────────────────────────────────────────────────
-
-function toDateStr(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function shiftDays(dateStr: string, days: number): string {
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return toDateStr(d);
-}
 
 // ISO Monday-first: 0=Mon … 6=Sun
 function dayOfWeek(dateStr: string): number {
@@ -118,12 +109,12 @@ function getNumericStep(value: number, min: number, median: number, max: number)
 // ─── Grid builder ─────────────────────────────────────────────────────────────
 
 function buildWeekColumns(today: string): (string | null)[][] {
-  const gridStart = shiftDays(today, -364);
+  const gridStart = addDays(today, -364);
   const weeks: (string | null)[][] = [];
   let week: (string | null)[] = new Array(7).fill(null);
 
   for (let i = 0; i < 365; i++) {
-    const date = shiftDays(gridStart, i);
+    const date = addDays(gridStart, i);
     const dow = dayOfWeek(date);
     week[dow] = date;
     if (dow === 6) {
@@ -173,7 +164,7 @@ export function HabitHeatmap({
   onDayClick,
   onMeasured,
 }: HabitHeatmapProps) {
-  const today = toDateStr(new Date());
+  const todayDay = today();
   const { hue, step: pickedStep } = parseColor(color);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -237,7 +228,7 @@ export function HabitHeatmap({
     return `${label} · ${logValue}`;
   }
 
-  const weeks = buildWeekColumns(today);
+  const weeks = buildWeekColumns(todayDay);
   const monthLabels = buildMonthLabels(weeks);
 
   return (
@@ -287,7 +278,7 @@ export function HabitHeatmap({
                   if (date === null) return <div key={row} className="size-3" />;
 
                   const isBeforeStart = date < startDate;
-                  const isFuture = date > today;
+                  const isFuture = date > todayDay;
                   const squareStyle = getSquareStyle(date);
                   const isInteractive = !isBeforeStart && !isFuture && !!onDayClick;
 

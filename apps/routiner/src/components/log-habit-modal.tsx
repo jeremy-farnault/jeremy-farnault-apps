@@ -4,6 +4,7 @@ import { logHabitAction } from "@/lib/actions";
 import type { Habit, HabitLog } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, Switch, Textarea } from "@jf/ui";
+import { today } from "@jf/ui/dates";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -15,10 +16,6 @@ type Props = {
   targetDate: string;
   existingLog?: HabitLog;
 };
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function LogHabitModal({ isOpen, onClose, habit, targetDate, existingLog }: Props) {
   const router = useRouter();
@@ -72,7 +69,7 @@ export function LogHabitModal({ isOpen, onClose, habit, targetDate, existingLog 
         value={date}
         onChange={setDate}
         minDate={habit.startDate}
-        maxDate={todayIso()}
+        maxDate={today()}
         accentColor={habit.color}
       />
       {habit.type === "boolean" && (
