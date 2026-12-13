@@ -23,6 +23,10 @@
       "types": "./src/lib/dates.ts",
       "import": "./src/lib/dates.ts"
     },
+    "./numbers": {
+      "types": "./src/lib/numbers.ts",
+      "import": "./src/lib/numbers.ts"
+    },
     "./rich-text": {
       "types": "./src/lib/rich-text.ts",
       "import": "./src/lib/rich-text.ts"
