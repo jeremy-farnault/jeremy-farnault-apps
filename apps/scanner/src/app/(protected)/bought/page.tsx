@@ -1,10 +1,8 @@
 import { BoughtList } from "@/components/bought-list";
 import { getBought } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 export default async function BoughtPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const items = await getBought(session?.user.id ?? "");
+  const items = await getBought(await requireUserId("scanner"));
   return <BoughtList items={items} />;
 }

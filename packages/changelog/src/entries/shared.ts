@@ -3,6 +3,27 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-expired-session-signs-in",
+    date: "2026-12-13",
+    kind: "fixed",
+    title: "An expired session asks you to sign in again",
+    description:
+      "When your session had expired, the app opened empty, as if you had no data. It now sends you to sign in, then back to the app.",
+    apps: [
+      "classer",
+      "doser",
+      "financer",
+      "gainer",
+      "journaler",
+      "noter",
+      "organiser",
+      "placer",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "all-error-messages",
     date: "2026-12-13",
     kind: "fixed",
