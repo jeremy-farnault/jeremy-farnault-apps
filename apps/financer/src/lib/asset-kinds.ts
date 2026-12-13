@@ -1,3 +1,4 @@
+import { ActionError } from "@jf/auth/action";
 /**
  * What an asset source is: something owned with one value (`asset`), an account whose value is
  * the sum of what it holds (`holdings`), or something owed (`debt`).
@@ -29,7 +30,7 @@ export function storedAssetValue(kind: AssetKind, input: string): string {
   const trimmed = input.trim();
   const amount = Number(trimmed);
   if (!trimmed || Number.isNaN(amount) || amount < 0) {
-    throw new Error("Value must be a valid number");
+    throw new ActionError("Value must be a valid number");
   }
   return kind === "debt" && amount !== 0 ? `-${trimmed}` : trimmed;
 }

@@ -18,6 +18,7 @@ import {
 } from "@/lib/asset-kinds";
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { AssetEntryRow, AssetSourceRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import {
   ActionModal,
   COLOR_PALETTE,
@@ -93,13 +94,15 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     if (!editingSource || !name.trim() || !currency.trim()) return;
     startTransition(async () => {
       try {
-        await updateAssetSource(editingSource.id, {
-          name,
-          currency,
-          kind,
-          locked,
-          investable,
-        });
+        await unwrap(
+          updateAssetSource(editingSource.id, {
+            name,
+            currency,
+            kind,
+            locked,
+            investable,
+          })
+        );
         toast.success("Source updated");
         handleEditClose();
       } catch (err) {
@@ -112,7 +115,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     if (!deletingSource) return;
     startTransition(async () => {
       try {
-        await deleteAssetSource(deletingSource.id);
+        await unwrap(deleteAssetSource(deletingSource.id));
         toast.success("Source deleted");
         setDeletingSource(null);
       } catch (err) {
@@ -140,7 +143,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     }
     startTransition(async () => {
       try {
-        await addAssetEntry(loggingSource.id, month, logValue);
+        await unwrap(addAssetEntry(loggingSource.id, month, logValue));
         toast.success("Amount logged");
         handleLogClose();
       } catch (err) {
@@ -173,7 +176,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     }
     startTransition(async () => {
       try {
-        await updateAssetEntry(editingEntry.id, editEntryValue);
+        await unwrap(updateAssetEntry(editingEntry.id, editEntryValue));
         toast.success("Entry updated");
         handleEditEntryClose();
       } catch (err) {
@@ -186,7 +189,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     if (!deletingEntryId) return;
     startTransition(async () => {
       try {
-        await deleteAssetEntry(deletingEntryId);
+        await unwrap(deleteAssetEntry(deletingEntryId));
         toast.success("Entry deleted");
         setDeletingEntryId(null);
       } catch (err) {
@@ -199,7 +202,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
     setColoringSourceId(null);
     startTransition(async () => {
       try {
-        await updateAssetSourceColor(sourceId, color);
+        await unwrap(updateAssetSourceColor(sourceId, color));
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
       }

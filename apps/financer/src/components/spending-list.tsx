@@ -3,6 +3,7 @@
 import { deleteSpendingEntry, updateSpendingEntry } from "@/lib/actions";
 import { CURRENCIES, SPENDING_CATEGORIES } from "@/lib/constants";
 import type { SpendingCategoryRow, SpendingEntryRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -61,11 +62,13 @@ export function SpendingList({
     }
     startTransition(async () => {
       try {
-        await updateSpendingEntry(editingEntry.id, {
-          category: editCategory,
-          currency: editCurrency,
-          value: editValue,
-        });
+        await unwrap(
+          updateSpendingEntry(editingEntry.id, {
+            category: editCategory,
+            currency: editCurrency,
+            value: editValue,
+          })
+        );
         toast.success("Entry updated");
         handleEditClose();
       } catch (err) {
@@ -78,7 +81,7 @@ export function SpendingList({
     if (!deletingEntryId) return;
     startTransition(async () => {
       try {
-        await deleteSpendingEntry(deletingEntryId);
+        await unwrap(deleteSpendingEntry(deletingEntryId));
         toast.success("Entry deleted");
         setDeletingEntryId(null);
       } catch (err) {

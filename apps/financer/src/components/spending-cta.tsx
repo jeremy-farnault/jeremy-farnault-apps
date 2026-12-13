@@ -4,6 +4,7 @@ import { createSpendingCategory, createSpendingEntries } from "@/lib/actions";
 import { CURRENCIES, SPENDING_CATEGORIES } from "@/lib/constants";
 import type { SpendingCategoryRow } from "@/lib/queries";
 import { categoryTotals, parseQuickEntry } from "@/lib/quick-entry";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { MinusIcon, PlusCircleIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -56,7 +57,7 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
     if (!newCategoryName.trim()) return;
     startAddCategoryTransition(async () => {
       try {
-        await createSpendingCategory({ name: newCategoryName });
+        await unwrap(createSpendingCategory({ name: newCategoryName }));
         toast.success("Category added");
         handleAddCategoryClose();
       } catch (err) {
@@ -163,7 +164,7 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
     startTransition(async () => {
       try {
         // One request for every row: all saved or none, so a retry after an error is safe.
-        await createSpendingEntries(viewedMonth, validRows);
+        await unwrap(createSpendingEntries(viewedMonth, validRows));
         toast.success("Entries saved");
         handleClose();
       } catch (err) {

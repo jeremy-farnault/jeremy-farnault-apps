@@ -14,6 +14,7 @@ import {
   type Portfolio,
   type PortfolioPictureName,
 } from "@/lib/portfolio";
+import { unwrap } from "@jf/auth/action";
 import { Button, TextInput, cn } from "@jf/ui";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useId, useState, useTransition } from "react";
@@ -230,7 +231,7 @@ function HomeBiasLine({ homeBias }: { homeBias: HomeBias }) {
     const fraction = Number(threshold.replace(",", ".")) / 100;
     startTransition(async () => {
       try {
-        await setHomeBiasThreshold(fraction);
+        await unwrap(setHomeBiasThreshold(fraction));
         toast.success("Threshold saved");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");

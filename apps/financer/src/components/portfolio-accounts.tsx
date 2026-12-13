@@ -12,6 +12,7 @@ import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants
 import type { HoldingPoint } from "@/lib/performance";
 import { NO_SPLITS, type Splits } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import {
   ArrowCounterClockwiseIcon,
@@ -87,10 +88,12 @@ function HoldingRow({
     }
     startTransition(async () => {
       try {
-        await setHoldingValue(holding.id, month, {
-          value: draft.trim(),
-          quantity: holding.quantity === null ? "" : String(holding.quantity),
-        });
+        await unwrap(
+          setHoldingValue(holding.id, month, {
+            value: draft.trim(),
+            quantity: holding.quantity === null ? "" : String(holding.quantity),
+          })
+        );
         toast.success(`${holding.name} saved`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -281,14 +284,16 @@ export function PortfolioAccounts({
         quantity !== (editing.quantity === null ? "" : String(editing.quantity)));
     runEdit(async (holding) => {
       if (detailsChanged) {
-        await updateHolding(holding.id, {
-          name: editName,
-          currency: editCurrency,
-          ticker: editTicker,
-        });
+        await unwrap(
+          updateHolding(holding.id, {
+            name: editName,
+            currency: editCurrency,
+            ticker: editTicker,
+          })
+        );
       }
       if (valueChanged) {
-        await setHoldingValue(holding.id, month, { value, quantity });
+        await unwrap(setHoldingValue(holding.id, month, { value, quantity }));
       }
       return `${editName.trim()} saved`;
     });
@@ -296,14 +301,14 @@ export function PortfolioAccounts({
 
   function handleRemoveConfirm() {
     runEdit(async (holding) => {
-      await removeHoldingValue(holding.id, month);
+      await unwrap(removeHoldingValue(holding.id, month));
       return `${holding.name} removed from ${formatMonth(month)}`;
     });
   }
 
   function handleDeleteConfirm() {
     runEdit(async (holding) => {
-      await deleteHolding(holding.id);
+      await unwrap(deleteHolding(holding.id));
       return `${holding.name} deleted`;
     });
   }
@@ -315,7 +320,7 @@ export function PortfolioAccounts({
     setStartingId(account.id);
     startStartTransition(async () => {
       try {
-        const from = await startHoldingsMonth(account.id, month);
+        const from = await unwrap(startHoldingsMonth(account.id, month));
         toast.success(`${account.name} started from ${formatMonth(from)}`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -329,7 +334,7 @@ export function PortfolioAccounts({
     if (!addingTo || !name.trim() || !currency) return;
     startTransition(async () => {
       try {
-        await createHolding(addingTo.id, { name, currency, ticker });
+        await unwrap(createHolding(addingTo.id, { name, currency, ticker }));
         toast.success("Holding added");
         handleAddClose();
       } catch (err) {

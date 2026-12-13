@@ -1,6 +1,7 @@
 "use client";
 
 import { combineAssetMonth, combineIncomeMonth, combineSpendingMonth } from "@/lib/actions";
+import { type ActionResult, unwrap } from "@jf/auth/action";
 import { ActionModal } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -16,7 +17,7 @@ export interface CombinePreview {
   total: number;
 }
 
-const COMBINE: Record<CombineKind, (month: string) => Promise<void>> = {
+const COMBINE: Record<CombineKind, (month: string) => Promise<ActionResult<void>>> = {
   spending: combineSpendingMonth,
   income: combineIncomeMonth,
   assets: combineAssetMonth,
@@ -48,7 +49,7 @@ export function CombineButton({ kind, month, groups }: CombineButtonProps) {
   function handleConfirm() {
     startTransition(async () => {
       try {
-        await COMBINE[kind](month);
+        await unwrap(COMBINE[kind](month));
         toast.success("Entries combined");
         setModalOpen(false);
       } catch (err) {

@@ -18,6 +18,7 @@ import {
   isCompleteSplit,
   splitSum,
 } from "@/lib/portfolio-lists";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput, cn } from "@jf/ui";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { type ReactNode, createContext, useContext, useState, useTransition } from "react";
@@ -228,7 +229,7 @@ function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () =
     }
     startTransition(async () => {
       try {
-        await setSplits(target.owner, splits);
+        await unwrap(setSplits(target.owner, splits));
         toast.success(`${target.name} tagged`);
         onClose();
       } catch (err) {

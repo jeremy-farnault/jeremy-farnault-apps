@@ -2,6 +2,7 @@
 
 import { setFiAssumptions } from "@/lib/actions";
 import type { FiProgress } from "@/lib/insights";
+import { unwrap } from "@jf/auth/action";
 import { Button, TextInput } from "@jf/ui";
 import { useId, useState, useTransition } from "react";
 import {
@@ -86,7 +87,7 @@ function Assumptions({ fi }: { fi: ReadyFi }) {
     const returnRate = Number(realReturn.replace(",", ".")) / 100;
     startTransition(async () => {
       try {
-        await setFiAssumptions({ withdrawalRate, realReturn: returnRate });
+        await unwrap(setFiAssumptions({ withdrawalRate, realReturn: returnRate }));
         toast.success("Assumptions saved");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");

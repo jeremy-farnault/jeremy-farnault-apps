@@ -10,6 +10,7 @@ import {
 } from "@/lib/actions";
 import { FALLBACK_COLOR, INCOME_SOURCE_COLORS } from "@/lib/constants";
 import type { IncomeEntryRow, IncomeSourceRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -66,7 +67,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     if (!editingSource || !name.trim() || !currency.trim()) return;
     startTransition(async () => {
       try {
-        await updateIncomeSource(editingSource.id, { name, currency });
+        await unwrap(updateIncomeSource(editingSource.id, { name, currency }));
         toast.success("Source updated");
         handleEditClose();
       } catch (err) {
@@ -79,7 +80,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     if (!deletingSource) return;
     startTransition(async () => {
       try {
-        await deleteIncomeSource(deletingSource.id);
+        await unwrap(deleteIncomeSource(deletingSource.id));
         toast.success("Source deleted");
         setDeletingSource(null);
       } catch (err) {
@@ -107,7 +108,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     }
     startTransition(async () => {
       try {
-        await addIncomeEntry(loggingSource.id, month, logValue);
+        await unwrap(addIncomeEntry(loggingSource.id, month, logValue));
         toast.success("Amount logged");
         handleLogClose();
       } catch (err) {
@@ -135,7 +136,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     }
     startTransition(async () => {
       try {
-        await updateIncomeEntry(editingEntry.id, editEntryValue);
+        await unwrap(updateIncomeEntry(editingEntry.id, editEntryValue));
         toast.success("Entry updated");
         handleEditEntryClose();
       } catch (err) {
@@ -148,7 +149,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     if (!deletingEntryId) return;
     startTransition(async () => {
       try {
-        await deleteIncomeEntry(deletingEntryId);
+        await unwrap(deleteIncomeEntry(deletingEntryId));
         toast.success("Entry deleted");
         setDeletingEntryId(null);
       } catch (err) {
@@ -161,7 +162,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     setColoringSourceId(null);
     startTransition(async () => {
       try {
-        await updateIncomeSourceColor(sourceId, color);
+        await unwrap(updateIncomeSourceColor(sourceId, color));
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
       }

@@ -4,6 +4,7 @@ import { addAssetEntry, createAssetSource } from "@/lib/actions";
 import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/lib/asset-kinds";
 import { CURRENCIES } from "@/lib/constants";
 import type { AssetSourceRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, Switch, TextInput } from "@jf/ui";
 import { MinusIcon, PlusCircleIcon, PlusIcon, VaultIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -54,7 +55,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
     if (!name.trim() || !sourceCurrency.trim()) return;
     startAddSourceTransition(async () => {
       try {
-        await createAssetSource({ name, currency: sourceCurrency, kind, investable });
+        await unwrap(createAssetSource({ name, currency: sourceCurrency, kind, investable }));
         toast.success("Source added");
         handleAddSourceClose();
       } catch (err) {
@@ -128,7 +129,9 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
     const validRows = nonBlank.map(({ row }) => row);
     startBulkTransition(async () => {
       try {
-        await Promise.all(validRows.map((r) => addAssetEntry(r.sourceId, viewedMonth, r.value)));
+        await Promise.all(
+          validRows.map((r) => unwrap(addAssetEntry(r.sourceId, viewedMonth, r.value)))
+        );
         toast.success("Entries saved");
         handleBulkClose();
       } catch (err) {

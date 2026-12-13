@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import {
   db,
   financerAssetEntries,
@@ -50,7 +51,7 @@ import {
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
+  if (!session) throw new ActionError("Unauthorized");
   return session.user.id;
 }
 
@@ -61,19 +62,19 @@ export type SpendingEntryInput = { category: string; value: string; currency: st
  * every row is checked first, and they go in as a single insert, which Postgres applies as a
  * whole or not at all. So a failed save stores nothing, and retrying it can't duplicate rows.
  */
-export async function createSpendingEntries(
+export const createSpendingEntries = action(async function createSpendingEntries(
   month: string,
   rows: SpendingEntryInput[]
 ): Promise<void> {
-  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("Invalid month");
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new ActionError("Invalid month");
   if (rows.length === 0) return;
   rows.forEach((row, i) => {
     const line = rows.length > 1 ? ` (row ${i + 1})` : "";
-    if (!row.category.trim()) throw new Error(`Category is required${line}`);
+    if (!row.category.trim()) throw new ActionError(`Category is required${line}`);
     const value = Number(row.value);
-    if (!value || value <= 0) throw new Error(`Value must be a positive number${line}`);
+    if (!value || value <= 0) throw new ActionError(`Value must be a positive number${line}`);
     if (!(CURRENCIES as readonly string[]).includes(row.currency)) {
-      throw new Error(`Unsupported currency ${row.currency}${line}`);
+      throw new ActionError(`Unsupported currency ${row.currency}${line}`);
     }
   });
 
@@ -88,15 +89,15 @@ export async function createSpendingEntries(
     }))
   );
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateSpendingEntry(
+export const updateSpendingEntry = action(async function updateSpendingEntry(
   id: string,
   data: { category: string; currency: string; value: string }
 ): Promise<void> {
-  if (!data.category.trim()) throw new Error("Category is required");
+  if (!data.category.trim()) throw new ActionError("Category is required");
   const numericValue = Number(data.value);
-  if (!numericValue || numericValue <= 0) throw new Error("Value must be a positive number");
+  if (!numericValue || numericValue <= 0) throw new ActionError("Value must be a positive number");
   const userId = await getAuthUserId();
   await db
     .update(financerEntries)
@@ -108,30 +109,37 @@ export async function updateSpendingEntry(
     })
     .where(and(eq(financerEntries.id, id), eq(financerEntries.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteSpendingEntry(id: string): Promise<void> {
+export const deleteSpendingEntry = action(async function deleteSpendingEntry(
+  id: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .delete(financerEntries)
     .where(and(eq(financerEntries.id, id), eq(financerEntries.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
 // ─── Spending category actions ────────────────────────────────────────────────
 
-export async function createSpendingCategory(data: { name: string }): Promise<void> {
-  if (!data.name.trim()) throw new Error("Name is required");
+export const createSpendingCategory = action(async function createSpendingCategory(data: {
+  name: string;
+}): Promise<void> {
+  if (!data.name.trim()) throw new ActionError("Name is required");
   const userId = await getAuthUserId();
   await db.insert(financerSpendingCategories).values({
     userId,
     name: data.name.trim(),
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateSpendingCategory(id: string, data: { name: string }): Promise<void> {
-  if (!data.name.trim()) throw new Error("Name is required");
+export const updateSpendingCategory = action(async function updateSpendingCategory(
+  id: string,
+  data: { name: string }
+): Promise<void> {
+  if (!data.name.trim()) throw new ActionError("Name is required");
   const userId = await getAuthUserId();
   const [existing] = await db
     .select({ name: financerSpendingCategories.name })
@@ -139,7 +147,7 @@ export async function updateSpendingCategory(id: string, data: { name: string })
     .where(
       and(eq(financerSpendingCategories.id, id), eq(financerSpendingCategories.userId, userId))
     );
-  if (!existing) throw new Error("Category not found");
+  if (!existing) throw new ActionError("Category not found");
   const newName = data.name.trim();
   await withTransaction(async (tx) => {
     await tx
@@ -158,9 +166,11 @@ export async function updateSpendingCategory(id: string, data: { name: string })
     }
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteSpendingCategory(id: string): Promise<void> {
+export const deleteSpendingCategory = action(async function deleteSpendingCategory(
+  id: string
+): Promise<void> {
   const userId = await getAuthUserId();
   const [category] = await db
     .select({ name: financerSpendingCategories.name })
@@ -168,32 +178,32 @@ export async function deleteSpendingCategory(id: string): Promise<void> {
     .where(
       and(eq(financerSpendingCategories.id, id), eq(financerSpendingCategories.userId, userId))
     );
-  if (!category) throw new Error("Category not found");
+  if (!category) throw new ActionError("Category not found");
   const [entryUsing] = await db
     .select({ id: financerEntries.id })
     .from(financerEntries)
     .where(and(eq(financerEntries.userId, userId), eq(financerEntries.category, category.name)))
     .limit(1);
-  if (entryUsing) throw new Error("This category has transactions assigned to it");
+  if (entryUsing) throw new ActionError("This category has transactions assigned to it");
   await db
     .delete(financerSpendingCategories)
     .where(
       and(eq(financerSpendingCategories.id, id), eq(financerSpendingCategories.userId, userId))
     );
   revalidatePath("/", "layout");
-}
+});
 
 // ─── Asset actions ────────────────────────────────────────────────────────────
 
-export async function createAssetSource(data: {
+export const createAssetSource = action(async function createAssetSource(data: {
   name: string;
   currency: string;
   kind: AssetKind;
   investable: boolean;
 }): Promise<void> {
-  if (!data.name.trim()) throw new Error("Name is required");
-  if (!data.currency.trim()) throw new Error("Currency is required");
-  if (!isAssetKind(data.kind)) throw new Error("Unknown kind");
+  if (!data.name.trim()) throw new ActionError("Name is required");
+  if (!data.currency.trim()) throw new ActionError("Currency is required");
+  if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
   const userId = await getAuthUserId();
   await db.insert(financerAssetSources).values({
     userId,
@@ -204,15 +214,15 @@ export async function createAssetSource(data: {
     investable: data.kind !== "debt" && data.investable,
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateAssetSource(
+export const updateAssetSource = action(async function updateAssetSource(
   id: string,
   data: { name: string; currency: string; kind: AssetKind; locked: boolean; investable: boolean }
 ): Promise<void> {
-  if (!data.name.trim()) throw new Error("Name is required");
-  if (!data.currency.trim()) throw new Error("Currency is required");
-  if (!isAssetKind(data.kind)) throw new Error("Unknown kind");
+  if (!data.name.trim()) throw new ActionError("Name is required");
+  if (!data.currency.trim()) throw new ActionError("Currency is required");
+  if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
   const userId = await getAuthUserId();
   await withTransaction(async (tx) => {
     const [source] = await tx
@@ -220,7 +230,7 @@ export async function updateAssetSource(
       .from(financerAssetSources)
       .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)))
       .for("update");
-    if (!source) throw new Error("Source not found");
+    if (!source) throw new ActionError("Source not found");
     const fromKind = toAssetKind(source.kind);
 
     const [holding] = await tx
@@ -229,7 +239,7 @@ export async function updateAssetSource(
       .where(and(eq(financerHoldings.accountId, id), eq(financerHoldings.userId, userId)))
       .limit(1);
     const refusal = kindChangeRefusal(fromKind, data.kind, !!holding);
-    if (refusal) throw new Error(refusal);
+    if (refusal) throw new ActionError(refusal);
 
     await tx
       .update(financerAssetSources)
@@ -261,24 +271,29 @@ export async function updateAssetSource(
     }
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateAssetSourceColor(id: string, color: string): Promise<void> {
+export const updateAssetSourceColor = action(async function updateAssetSourceColor(
+  id: string,
+  color: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .update(financerAssetSources)
     .set({ color, updatedAt: new Date() })
     .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteAssetSource(id: string): Promise<void> {
+export const deleteAssetSource = action(async function deleteAssetSource(
+  id: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .delete(financerAssetSources)
     .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
 const VALUE_FROM_HOLDINGS = "This account's value comes from its holdings, on the Portfolio tab";
 
@@ -291,52 +306,59 @@ async function getLoggableSourceKind(userId: string, sourceId: string): Promise<
     .select({ kind: financerAssetSources.kind })
     .from(financerAssetSources)
     .where(and(eq(financerAssetSources.id, sourceId), eq(financerAssetSources.userId, userId)));
-  if (!source) throw new Error("Source not found");
+  if (!source) throw new ActionError("Source not found");
   const kind = toAssetKind(source.kind);
-  if (kind === "holdings") throw new Error(VALUE_FROM_HOLDINGS);
+  if (kind === "holdings") throw new ActionError(VALUE_FROM_HOLDINGS);
   return kind;
 }
 
 // The user types a positive amount; the sign is applied here only, from the source's kind.
-export async function addAssetEntry(sourceId: string, month: string, value: string): Promise<void> {
+export const addAssetEntry = action(async function addAssetEntry(
+  sourceId: string,
+  month: string,
+  value: string
+): Promise<void> {
   const userId = await getAuthUserId();
   const stored = storedAssetValue(await getLoggableSourceKind(userId, sourceId), value);
   await db.insert(financerAssetEntries).values({ userId, sourceId, value: stored, month });
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateAssetEntry(id: string, value: string): Promise<void> {
+export const updateAssetEntry = action(async function updateAssetEntry(
+  id: string,
+  value: string
+): Promise<void> {
   const userId = await getAuthUserId();
   const [entry] = await db
     .select({ kind: financerAssetSources.kind })
     .from(financerAssetEntries)
     .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
     .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
-  if (!entry) throw new Error("Entry not found");
+  if (!entry) throw new ActionError("Entry not found");
   const kind = toAssetKind(entry.kind);
-  if (kind === "holdings") throw new Error(VALUE_FROM_HOLDINGS);
+  if (kind === "holdings") throw new ActionError(VALUE_FROM_HOLDINGS);
   const stored = storedAssetValue(kind, value);
   await db
     .update(financerAssetEntries)
     .set({ value: stored, updatedAt: new Date() })
     .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteAssetEntry(id: string): Promise<void> {
+export const deleteAssetEntry = action(async function deleteAssetEntry(id: string): Promise<void> {
   const userId = await getAuthUserId();
   const [entry] = await db
     .select({ kind: financerAssetSources.kind })
     .from(financerAssetEntries)
     .innerJoin(financerAssetSources, eq(financerAssetEntries.sourceId, financerAssetSources.id))
     .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
-  if (!entry) throw new Error("Entry not found");
-  if (toAssetKind(entry.kind) === "holdings") throw new Error(VALUE_FROM_HOLDINGS);
+  if (!entry) throw new ActionError("Entry not found");
+  if (toAssetKind(entry.kind) === "holdings") throw new ActionError(VALUE_FROM_HOLDINGS);
   await db
     .delete(financerAssetEntries)
     .where(and(eq(financerAssetEntries.id, id), eq(financerAssetEntries.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
 // ─── Holdings actions ─────────────────────────────────────────────────────────
 // An account with holdings is valued from them. Every change to its holding values writes
@@ -362,9 +384,9 @@ async function getHoldingsAccount(userId: string, accountId: string): Promise<Ho
     })
     .from(financerAssetSources)
     .where(and(eq(financerAssetSources.id, accountId), eq(financerAssetSources.userId, userId)));
-  if (!account) throw new Error("Account not found");
+  if (!account) throw new ActionError("Account not found");
   if (toAssetKind(account.kind) !== "holdings") {
-    throw new Error("This source isn't an account with holdings");
+    throw new ActionError("This source isn't an account with holdings");
   }
   return { id: account.id, currency: account.currency };
 }
@@ -383,7 +405,7 @@ async function getHolding(
     })
     .from(financerHoldings)
     .where(and(eq(financerHoldings.id, holdingId), eq(financerHoldings.userId, userId)));
-  if (!holding) throw new Error("Holding not found");
+  if (!holding) throw new ActionError("Holding not found");
   const { accountId, ...rest } = holding;
   return { ...rest, account: await getHoldingsAccount(userId, accountId) };
 }
@@ -417,7 +439,7 @@ async function assertUniqueHolding(
       )
     );
   if (existing && existing.id !== exceptId) {
-    throw new Error(`This account already holds ${name} in ${currency}`);
+    throw new ActionError(`This account already holds ${name} in ${currency}`);
   }
 }
 
@@ -464,13 +486,14 @@ async function writeAccountValues(
 }
 
 /** Adds a holding to an account with holdings: a name and a currency, optionally a ticker. */
-export async function createHolding(
+export const createHolding = action(async function createHolding(
   accountId: string,
   data: { name: string; currency: string; ticker?: string }
 ): Promise<void> {
   const name = data.name.trim();
-  if (!name) throw new Error("Name is required");
-  if (!isSupportedCurrency(data.currency)) throw new Error(`Unsupported currency ${data.currency}`);
+  if (!name) throw new ActionError("Name is required");
+  if (!isSupportedCurrency(data.currency))
+    throw new ActionError(`Unsupported currency ${data.currency}`);
   const userId = await getAuthUserId();
   const account = await getHoldingsAccount(userId, accountId);
   await assertUniqueHolding(account.id, name, data.currency);
@@ -482,19 +505,20 @@ export async function createHolding(
     ticker: data.ticker?.trim() || null,
   });
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * Renames a holding, or changes its currency or ticker. Its values are in its currency, so a
  * new currency rewrites the account's value in every month the holding has one.
  */
-export async function updateHolding(
+export const updateHolding = action(async function updateHolding(
   holdingId: string,
   data: { name: string; currency: string; ticker?: string }
 ): Promise<void> {
   const name = data.name.trim();
-  if (!name) throw new Error("Name is required");
-  if (!isSupportedCurrency(data.currency)) throw new Error(`Unsupported currency ${data.currency}`);
+  if (!name) throw new ActionError("Name is required");
+  if (!isSupportedCurrency(data.currency))
+    throw new ActionError(`Unsupported currency ${data.currency}`);
   const userId = await getAuthUserId();
   const holding = await getHolding(userId, holdingId);
   await assertUniqueHolding(holding.account.id, name, data.currency, holding.id);
@@ -510,25 +534,25 @@ export async function updateHolding(
     await writeAccountValues(tx, userId, holding.account, months, monthRates);
   });
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * Sets a holding's market value for a month, in the holding's currency, with an optional
  * quantity, and writes its account's value for that month through.
  */
-export async function setHoldingValue(
+export const setHoldingValue = action(async function setHoldingValue(
   holdingId: string,
   month: string,
   data: { value: string; quantity?: string }
 ): Promise<void> {
-  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
   const value = data.value.trim();
   if (!value || Number.isNaN(Number(value)) || Number(value) < 0) {
-    throw new Error("Value must be a valid number");
+    throw new ActionError("Value must be a valid number");
   }
   const quantity = data.quantity?.trim() || null;
   if (quantity !== null && (Number.isNaN(Number(quantity)) || Number(quantity) < 0)) {
-    throw new Error("Quantity must be a valid number");
+    throw new ActionError("Quantity must be a valid number");
   }
   const userId = await getAuthUserId();
   const holding = await getHolding(userId, holdingId);
@@ -545,7 +569,7 @@ export async function setHoldingValue(
     await writeAccountValues(tx, userId, holding.account, [month], monthRates);
   });
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * One of the user's sources that takes a net flow: owned (not a debt) and investable. Throws
@@ -556,19 +580,24 @@ async function getFlowSource(userId: string, sourceId: string): Promise<void> {
     .select({ kind: financerAssetSources.kind, investable: financerAssetSources.investable })
     .from(financerAssetSources)
     .where(and(eq(financerAssetSources.id, sourceId), eq(financerAssetSources.userId, userId)));
-  if (!source) throw new Error("Source not found");
-  if (toAssetKind(source.kind) === "debt") throw new Error("A debt has no net flow");
-  if (!source.investable) throw new Error("Only an investable source has a net flow");
+  if (!source) throw new ActionError("Source not found");
+  if (toAssetKind(source.kind) === "debt") throw new ActionError("A debt has no net flow");
+  if (!source.investable) throw new ActionError("Only an investable source has a net flow");
 }
 
 /**
  * Records a source's net flow for a month, in its currency: positive for money in, negative
  * for money out, 0 for a month where nothing moved. Replaces the month's flow if there is one.
  */
-export async function setFlow(sourceId: string, month: string, amount: string): Promise<void> {
-  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+export const setFlow = action(async function setFlow(
+  sourceId: string,
+  month: string,
+  amount: string
+): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
   const value = amount.trim();
-  if (!value || !Number.isFinite(Number(value))) throw new Error("Flow must be a valid number");
+  if (!value || !Number.isFinite(Number(value)))
+    throw new ActionError("Flow must be a valid number");
   const userId = await getAuthUserId();
   await getFlowSource(userId, sourceId);
   const stored = Number(value).toFixed(2);
@@ -580,7 +609,7 @@ export async function setFlow(sourceId: string, month: string, amount: string): 
       set: { amount: stored, updatedAt: new Date() },
     });
   revalidatePath("/", "layout");
-}
+});
 
 /** One cell of the past-flows table: an amount to record, or "" to clear the flow. */
 export type FlowChange = { sourceId: string; month: string; amount: string };
@@ -589,13 +618,13 @@ export type FlowChange = { sourceId: string; month: string; amount: string };
  * Saves the past-flows table's changed cells, all or none: every cell is checked first, then
  * they're written in one transaction. A blank amount clears the flow (missing, not 0).
  */
-export async function setFlows(changes: FlowChange[]): Promise<void> {
+export const setFlows = action(async function setFlows(changes: FlowChange[]): Promise<void> {
   if (changes.length === 0) return;
   for (const change of changes) {
-    if (!MONTH_PATTERN.test(change.month)) throw new Error("Invalid month");
+    if (!MONTH_PATTERN.test(change.month)) throw new ActionError("Invalid month");
     const amount = change.amount.trim();
     if (amount && !Number.isFinite(Number(amount))) {
-      throw new Error("Each flow must be a valid number");
+      throw new ActionError("Each flow must be a valid number");
     }
   }
   const userId = await getAuthUserId();
@@ -610,9 +639,9 @@ export async function setFlows(changes: FlowChange[]): Promise<void> {
     .where(and(eq(financerAssetSources.userId, userId), inArray(financerAssetSources.id, ids)));
   for (const id of ids) {
     const source = sources.find((s) => s.id === id);
-    if (!source) throw new Error("Source not found");
+    if (!source) throw new ActionError("Source not found");
     if (toAssetKind(source.kind) === "debt" || !source.investable) {
-      throw new Error("Only an investable source has a net flow");
+      throw new ActionError("Only an investable source has a net flow");
     }
   }
 
@@ -642,11 +671,14 @@ export async function setFlows(changes: FlowChange[]): Promise<void> {
     }
   });
   revalidatePath("/", "layout");
-}
+});
 
 /** Clears a source's net flow for a month: it's missing again, not 0. */
-export async function clearFlow(sourceId: string, month: string): Promise<void> {
-  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+export const clearFlow = action(async function clearFlow(
+  sourceId: string,
+  month: string
+): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
   const userId = await getAuthUserId();
   await db
     .delete(financerFlows)
@@ -658,15 +690,18 @@ export async function clearFlow(sourceId: string, month: string): Promise<void> 
       )
     );
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * Starts an account's month from its latest earlier month with holding values: copies every
  * value and quantity into `month` and writes the account's value through. Refused when the
  * month already has values for the account, so it can't run twice. Returns the copied month.
  */
-export async function startHoldingsMonth(accountId: string, month: string): Promise<string> {
-  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+export const startHoldingsMonth = action(async function startHoldingsMonth(
+  accountId: string,
+  month: string
+): Promise<string> {
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
   const userId = await getAuthUserId();
   const account = await getHoldingsAccount(userId, accountId);
   const monthRates = await getMonthExchangeRates([month]);
@@ -696,7 +731,7 @@ export async function startHoldingsMonth(accountId: string, month: string): Prom
         and(eq(financerHoldings.accountId, account.id), eq(financerHoldingValues.month, month))
       )
       .limit(1);
-    if (existing) throw new Error("This month already has values for this account");
+    if (existing) throw new ActionError("This month already has values for this account");
 
     const [latest] = await accountValues(tx)
       .where(
@@ -704,7 +739,7 @@ export async function startHoldingsMonth(accountId: string, month: string): Prom
       )
       .orderBy(desc(financerHoldingValues.month))
       .limit(1);
-    if (!latest) throw new Error("No earlier month has values for this account");
+    if (!latest) throw new ActionError("No earlier month has values for this account");
 
     const source = await accountValues(tx).where(
       and(eq(financerHoldings.accountId, account.id), eq(financerHoldingValues.month, latest.month))
@@ -726,11 +761,14 @@ export async function startHoldingsMonth(accountId: string, month: string): Prom
   });
   revalidatePath("/", "layout");
   return from;
-}
+});
 
 /** Removes a holding from one month (sold): its other months keep their values. */
-export async function removeHoldingValue(holdingId: string, month: string): Promise<void> {
-  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+export const removeHoldingValue = action(async function removeHoldingValue(
+  holdingId: string,
+  month: string
+): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
   const userId = await getAuthUserId();
   const holding = await getHolding(userId, holdingId);
   const monthRates = await getMonthExchangeRates([month]);
@@ -748,10 +786,10 @@ export async function removeHoldingValue(holdingId: string, month: string): Prom
     await writeAccountValues(tx, userId, holding.account, [month], monthRates);
   });
   revalidatePath("/", "layout");
-}
+});
 
 /** Deletes a holding and its values in every month, rewriting the account's value in each. */
-export async function deleteHolding(holdingId: string): Promise<void> {
+export const deleteHolding = action(async function deleteHolding(holdingId: string): Promise<void> {
   const userId = await getAuthUserId();
   const holding = await getHolding(userId, holdingId);
   const months = await getHoldingMonths(userId, holding.id);
@@ -765,7 +803,7 @@ export async function deleteHolding(holdingId: string): Promise<void> {
     await writeAccountValues(tx, userId, holding.account, months, monthRates);
   });
   revalidatePath("/", "layout");
-}
+});
 
 // ─── Tag actions ──────────────────────────────────────────────────────────────
 
@@ -778,15 +816,18 @@ export type TagOwner = { holdingId: string } | { sourceId: string };
  * replaced. A split that doesn't sum to 100 is saved; the Portfolio tab flags it. Debts and
  * accounts with holdings can't be tagged.
  */
-export async function setSplits(owner: TagOwner, splits: Splits): Promise<void> {
+export const setSplits = action(async function setSplits(
+  owner: TagOwner,
+  splits: Splits
+): Promise<void> {
   for (const dimension of SPLIT_DIMENSIONS) {
     const seen = new Set<string>();
     for (const { bucket, percent } of splits[dimension]) {
-      if (!isBucket(dimension, bucket)) throw new Error(`Unknown tag ${bucket}`);
-      if (seen.has(bucket)) throw new Error("Each tag can appear once in a split");
+      if (!isBucket(dimension, bucket)) throw new ActionError(`Unknown tag ${bucket}`);
+      if (seen.has(bucket)) throw new ActionError("Each tag can appear once in a split");
       seen.add(bucket);
       if (!Number.isFinite(percent) || percent <= 0 || percent > 100) {
-        throw new Error("Each percentage must be above 0 and at most 100");
+        throw new ActionError("Each percentage must be above 0 and at most 100");
       }
     }
   }
@@ -807,9 +848,9 @@ export async function setSplits(owner: TagOwner, splits: Splits): Promise<void> 
           and(eq(financerAssetSources.id, owner.sourceId), eq(financerAssetSources.userId, userId))
         )
         .for("update");
-      if (!source) throw new Error("Source not found");
+      if (!source) throw new ActionError("Source not found");
       if (toAssetKind(source.kind) !== "asset") {
-        throw new Error("Only single-value assets and holdings can be tagged");
+        throw new ActionError("Only single-value assets and holdings can be tagged");
       }
     }
     for (const dimension of SPLIT_DIMENSIONS) {
@@ -838,16 +879,16 @@ export async function setSplits(owner: TagOwner, splits: Splits): Promise<void> 
     }
   });
   revalidatePath("/", "layout");
-}
+});
 
 // ─── Income actions ───────────────────────────────────────────────────────────
 
-export async function createIncomeSource(data: {
+export const createIncomeSource = action(async function createIncomeSource(data: {
   name: string;
   currency: string;
 }): Promise<void> {
-  if (!data.name.trim()) throw new Error("Name is required");
-  if (!data.currency.trim()) throw new Error("Currency is required");
+  if (!data.name.trim()) throw new ActionError("Name is required");
+  if (!data.currency.trim()) throw new ActionError("Currency is required");
   const userId = await getAuthUserId();
   await db.insert(financerIncomeSources).values({
     userId,
@@ -855,14 +896,14 @@ export async function createIncomeSource(data: {
     currency: data.currency.trim().toUpperCase(),
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateIncomeSource(
+export const updateIncomeSource = action(async function updateIncomeSource(
   id: string,
   data: { name: string; currency: string }
 ): Promise<void> {
-  if (!data.name.trim()) throw new Error("Name is required");
-  if (!data.currency.trim()) throw new Error("Currency is required");
+  if (!data.name.trim()) throw new ActionError("Name is required");
+  if (!data.currency.trim()) throw new ActionError("Currency is required");
   const userId = await getAuthUserId();
   await db
     .update(financerIncomeSources)
@@ -873,33 +914,39 @@ export async function updateIncomeSource(
     })
     .where(and(eq(financerIncomeSources.id, id), eq(financerIncomeSources.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateIncomeSourceColor(id: string, color: string): Promise<void> {
+export const updateIncomeSourceColor = action(async function updateIncomeSourceColor(
+  id: string,
+  color: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .update(financerIncomeSources)
     .set({ color, updatedAt: new Date() })
     .where(and(eq(financerIncomeSources.id, id), eq(financerIncomeSources.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteIncomeSource(id: string): Promise<void> {
+export const deleteIncomeSource = action(async function deleteIncomeSource(
+  id: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .delete(financerIncomeSources)
     .where(and(eq(financerIncomeSources.id, id), eq(financerIncomeSources.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function addIncomeEntry(
+export const addIncomeEntry = action(async function addIncomeEntry(
   sourceId: string,
   month: string,
   value: string
 ): Promise<void> {
   const numericValue = Number(value);
-  if (!value.trim() || Number.isNaN(numericValue)) throw new Error("Value must be a valid number");
-  if (!MONTH_PATTERN.test(month)) throw new Error("Invalid month");
+  if (!value.trim() || Number.isNaN(numericValue))
+    throw new ActionError("Value must be a valid number");
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
   const userId = await getAuthUserId();
   // The source id comes from the browser: the entry must go to one of the user's sources.
   const [source] = await db
@@ -907,31 +954,39 @@ export async function addIncomeEntry(
     .from(financerIncomeSources)
     .where(and(eq(financerIncomeSources.id, sourceId), eq(financerIncomeSources.userId, userId)))
     .limit(1);
-  if (!source) throw new Error("Income source not found");
+  if (!source) throw new ActionError("Income source not found");
   await db.insert(financerIncomeEntries).values({ userId, sourceId, value, month });
   revalidatePath("/", "layout");
-}
+});
 
-export async function updateIncomeEntry(id: string, value: string): Promise<void> {
+export const updateIncomeEntry = action(async function updateIncomeEntry(
+  id: string,
+  value: string
+): Promise<void> {
   const numericValue = Number(value);
-  if (!value.trim() || Number.isNaN(numericValue)) throw new Error("Value must be a valid number");
+  if (!value.trim() || Number.isNaN(numericValue))
+    throw new ActionError("Value must be a valid number");
   const userId = await getAuthUserId();
   await db
     .update(financerIncomeEntries)
     .set({ value, updatedAt: new Date() })
     .where(and(eq(financerIncomeEntries.id, id), eq(financerIncomeEntries.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function deleteIncomeEntry(id: string): Promise<void> {
+export const deleteIncomeEntry = action(async function deleteIncomeEntry(
+  id: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .delete(financerIncomeEntries)
     .where(and(eq(financerIncomeEntries.id, id), eq(financerIncomeEntries.userId, userId)));
   revalidatePath("/", "layout");
-}
+});
 
-export async function setHomeCurrency(currency: string): Promise<void> {
+export const setHomeCurrency = action(async function setHomeCurrency(
+  currency: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await db
     .insert(financerUserSettings)
@@ -941,22 +996,22 @@ export async function setHomeCurrency(currency: string): Promise<void> {
       set: { homeCurrency: currency, updatedAt: new Date() },
     });
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * Saves Insights' FI assumptions, given as fractions: a withdrawal rate above 0 and up to 20%,
  * and a real return between −10% and 20%.
  */
-export async function setFiAssumptions(data: {
+export const setFiAssumptions = action(async function setFiAssumptions(data: {
   withdrawalRate: number;
   realReturn: number;
 }): Promise<void> {
   const { withdrawalRate, realReturn } = data;
   if (!Number.isFinite(withdrawalRate) || withdrawalRate <= 0 || withdrawalRate > 0.2) {
-    throw new Error("The withdrawal rate must be above 0% and at most 20%");
+    throw new ActionError("The withdrawal rate must be above 0% and at most 20%");
   }
   if (!Number.isFinite(realReturn) || realReturn < -0.1 || realReturn > 0.2) {
-    throw new Error("The return must be between −10% and 20%");
+    throw new ActionError("The return must be between −10% and 20%");
   }
   const userId = await getAuthUserId();
   const values = {
@@ -969,12 +1024,14 @@ export async function setFiAssumptions(data: {
     .values({ userId, ...values })
     .onConflictDoUpdate({ target: financerUserSettings.userId, set: values });
   revalidatePath("/", "layout");
-}
+});
 
 /** Saves the home-bias threshold, a fraction from 0 to 1 (0–100% in the form). */
-export async function setHomeBiasThreshold(threshold: number): Promise<void> {
+export const setHomeBiasThreshold = action(async function setHomeBiasThreshold(
+  threshold: number
+): Promise<void> {
   if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
-    throw new Error("The threshold must be between 0% and 100%");
+    throw new ActionError("The threshold must be between 0% and 100%");
   }
   const userId = await getAuthUserId();
   const values = { homeBiasThreshold: threshold.toFixed(4), updatedAt: new Date() };
@@ -983,26 +1040,26 @@ export async function setHomeBiasThreshold(threshold: number): Promise<void> {
     .values({ userId, ...values })
     .onConflictDoUpdate({ target: financerUserSettings.userId, set: values });
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * Saves the Portfolio target: a percent per asset class adding up to exactly 100, and the
  * profile it started from. Replaces the user's rows in one transaction; a class at 0 gets none.
  */
-export async function setTarget(data: {
+export const setTarget = action(async function setTarget(data: {
   profile: TargetProfile;
   percents: Partial<Record<string, number>>;
 }): Promise<void> {
-  if (!isTargetProfile(data.profile)) throw new Error("Unknown profile");
+  if (!isTargetProfile(data.profile)) throw new ActionError("Unknown profile");
   const entries = Object.entries(data.percents);
   for (const [assetClass, percent] of entries) {
-    if (!isAssetClass(assetClass)) throw new Error(`Unknown asset class: ${assetClass}`);
+    if (!isAssetClass(assetClass)) throw new ActionError(`Unknown asset class: ${assetClass}`);
     if (percent === undefined || !Number.isFinite(percent) || percent < 0 || percent > 100) {
-      throw new Error("Each class must be between 0% and 100%");
+      throw new ActionError("Each class must be between 0% and 100%");
     }
   }
   const sum = entries.reduce((total, [, percent]) => total + (percent ?? 0), 0);
-  if (Math.abs(sum - 100) > 0.001) throw new Error("The target must add up to 100%");
+  if (Math.abs(sum - 100) > 0.001) throw new ActionError("The target must add up to 100%");
 
   const userId = await getAuthUserId();
   const rows = ASSET_CLASSES.flatMap((assetClass) => {
@@ -1019,7 +1076,7 @@ export async function setTarget(data: {
       .onConflictDoUpdate({ target: financerUserSettings.userId, set: settings });
   });
   revalidatePath("/", "layout");
-}
+});
 
 // ─── Combine ──────────────────────────────────────────────────────────────────
 // Merge the viewed month's entries that belong together into one entry each, in one
@@ -1029,7 +1086,9 @@ export async function setTarget(data: {
 const NOTHING_TO_COMBINE = "Nothing to combine this month";
 const TOTALS_CHANGED = "Combining would change a total, so nothing was saved";
 
-export async function combineSpendingMonth(month: string): Promise<void> {
+export const combineSpendingMonth = action(async function combineSpendingMonth(
+  month: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await withTransaction(async (tx) => {
     const readMonth = () =>
@@ -1046,7 +1105,7 @@ export async function combineSpendingMonth(month: string): Promise<void> {
 
     const before = await readMonth();
     const groups = planSpendingCombine(before);
-    if (groups.length === 0) throw new Error(NOTHING_TO_COMBINE);
+    if (groups.length === 0) throw new ActionError(NOTHING_TO_COMBINE);
 
     await tx.insert(financerEntries).values(
       groups.map((g) => ({
@@ -1068,12 +1127,15 @@ export async function combineSpendingMonth(month: string): Promise<void> {
     );
 
     const after = await readMonth();
-    if (!sameTotals(spendingTotals(before), spendingTotals(after))) throw new Error(TOTALS_CHANGED);
+    if (!sameTotals(spendingTotals(before), spendingTotals(after)))
+      throw new ActionError(TOTALS_CHANGED);
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function combineIncomeMonth(month: string): Promise<void> {
+export const combineIncomeMonth = action(async function combineIncomeMonth(
+  month: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await withTransaction(async (tx) => {
     const readMonth = () =>
@@ -1091,7 +1153,7 @@ export async function combineIncomeMonth(month: string): Promise<void> {
 
     const before = await readMonth();
     const groups = planSourceCombine(before);
-    if (groups.length === 0) throw new Error(NOTHING_TO_COMBINE);
+    if (groups.length === 0) throw new ActionError(NOTHING_TO_COMBINE);
 
     await tx
       .insert(financerIncomeEntries)
@@ -1107,12 +1169,15 @@ export async function combineIncomeMonth(month: string): Promise<void> {
     );
 
     const after = await readMonth();
-    if (!sameTotals(sourceTotals(before), sourceTotals(after))) throw new Error(TOTALS_CHANGED);
+    if (!sameTotals(sourceTotals(before), sourceTotals(after)))
+      throw new ActionError(TOTALS_CHANGED);
   });
   revalidatePath("/", "layout");
-}
+});
 
-export async function combineAssetMonth(month: string): Promise<void> {
+export const combineAssetMonth = action(async function combineAssetMonth(
+  month: string
+): Promise<void> {
   const userId = await getAuthUserId();
   await withTransaction(async (tx) => {
     const readMonth = () =>
@@ -1128,7 +1193,7 @@ export async function combineAssetMonth(month: string): Promise<void> {
 
     const before = await readMonth();
     const groups = planSourceCombine(before);
-    if (groups.length === 0) throw new Error(NOTHING_TO_COMBINE);
+    if (groups.length === 0) throw new ActionError(NOTHING_TO_COMBINE);
 
     await tx
       .insert(financerAssetEntries)
@@ -1144,7 +1209,8 @@ export async function combineAssetMonth(month: string): Promise<void> {
     );
 
     const after = await readMonth();
-    if (!sameTotals(sourceTotals(before), sourceTotals(after))) throw new Error(TOTALS_CHANGED);
+    if (!sameTotals(sourceTotals(before), sourceTotals(after)))
+      throw new ActionError(TOTALS_CHANGED);
   });
   revalidatePath("/", "layout");
-}
+});

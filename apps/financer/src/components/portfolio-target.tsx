@@ -17,6 +17,7 @@ import {
   TARGET_PROFILE_PERCENTS,
   type TargetProfile,
 } from "@/lib/portfolio-lists";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Button, TextInput, cn } from "@jf/ui";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useId, useState, useTransition } from "react";
@@ -72,7 +73,7 @@ function ProfilePicker() {
   function pick(profile: TargetProfile) {
     startTransition(async () => {
       try {
-        await setTarget({ profile, percents: TARGET_PROFILE_PERCENTS[profile] });
+        await unwrap(setTarget({ profile, percents: TARGET_PROFILE_PERCENTS[profile] }));
         toast.success(`Target set to ${TARGET_PROFILE_LABELS[profile]}`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -251,10 +252,12 @@ function TargetEditor({
     if (!complete) return;
     startTransition(async () => {
       try {
-        await setTarget({
-          profile: draft.profile,
-          percents: Object.fromEntries(parsed.map(([c, value]) => [c, value ?? 0])),
-        });
+        await unwrap(
+          setTarget({
+            profile: draft.profile,
+            percents: Object.fromEntries(parsed.map(([c, value]) => [c, value ?? 0])),
+          })
+        );
         toast.success("Target saved");
         onClose();
       } catch (err) {

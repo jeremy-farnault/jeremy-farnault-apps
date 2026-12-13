@@ -3,6 +3,7 @@
 import { setFlows } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { PastFlowsTable as Table } from "@/lib/performance";
+import { unwrap } from "@jf/auth/action";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -60,7 +61,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
     });
     startTransition(async () => {
       try {
-        await setFlows(changes);
+        await unwrap(setFlows(changes));
         toast.success(`${changes.length} ${changes.length === 1 ? "flow" : "flows"} saved`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");

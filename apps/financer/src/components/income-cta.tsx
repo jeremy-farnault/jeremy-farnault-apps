@@ -3,6 +3,7 @@
 import { addIncomeEntry, createIncomeSource } from "@/lib/actions";
 import { CURRENCIES } from "@/lib/constants";
 import type { IncomeSourceRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { HandCoinsIcon, MinusIcon, PlusCircleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -49,7 +50,7 @@ export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps
     if (!name.trim() || !sourceCurrency.trim()) return;
     startAddSourceTransition(async () => {
       try {
-        await createIncomeSource({ name, currency: sourceCurrency });
+        await unwrap(createIncomeSource({ name, currency: sourceCurrency }));
         toast.success("Source added");
         handleAddSourceClose();
       } catch (err) {
@@ -123,7 +124,9 @@ export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps
     const validRows = nonBlank.map(({ row }) => row);
     startBulkTransition(async () => {
       try {
-        await Promise.all(validRows.map((r) => addIncomeEntry(r.sourceId, viewedMonth, r.value)));
+        await Promise.all(
+          validRows.map((r) => unwrap(addIncomeEntry(r.sourceId, viewedMonth, r.value)))
+        );
         toast.success("Entries saved");
         handleBulkClose();
       } catch (err) {
