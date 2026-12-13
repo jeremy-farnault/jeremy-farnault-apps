@@ -6,8 +6,8 @@ import {
   unifierSlots,
   unifierTouches,
 } from "@jf/db";
+import { publicUrl } from "@jf/storage";
 import { and, asc, desc, eq, ilike, max } from "drizzle-orm";
-import { getPublicImageUrl } from "./s3-url";
 
 export type ArcRow = {
   id: string;
@@ -47,7 +47,7 @@ const personColumns = {
 function withAvatarUrl<T extends { avatarKey: string | null }>(
   row: T
 ): T & { avatarUrl: string | null } {
-  return { ...row, avatarUrl: row.avatarKey ? getPublicImageUrl(row.avatarKey) : null };
+  return { ...row, avatarUrl: row.avatarKey ? publicUrl(row.avatarKey) : null };
 }
 
 export type SlotRow = {
@@ -248,6 +248,6 @@ export async function searchPeople(userId: string, query: string): Promise<Perso
 
   return rows.map(({ avatarKey, ...rest }) => ({
     ...rest,
-    avatarUrl: avatarKey ? getPublicImageUrl(avatarKey) : null,
+    avatarUrl: avatarKey ? publicUrl(avatarKey) : null,
   }));
 }

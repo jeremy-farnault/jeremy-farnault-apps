@@ -4,18 +4,20 @@ import { generatePresignedUploadUrlAction } from "@/lib/actions";
 import { toAvatarBlob } from "@/lib/avatar-image";
 import type { PersonRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, COLOR_PALETTE, ColorPicker, Select, SelectItem, TextInput } from "@jf/ui";
+import {
+  ActionModal,
+  COLOR_PALETTE,
+  ColorPicker,
+  IMAGE_ACCEPT,
+  Select,
+  SelectItem,
+  TextInput,
+  useImageField,
+} from "@jf/ui";
 import { TrashIcon, XIcon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PersonBubble } from "./person-bubble";
-
-/** The avatar's lifecycle inside the form, before anything is written. */
-type ImageState =
-  | { status: "none" }
-  | { status: "existing"; key: string; url: string }
-  | { status: "pending"; file: File; previewUrl: string }
-  | { status: "removed" };
 
 export type PersonFormValues = {
   arcId: string;
@@ -47,11 +49,9 @@ export function PersonFormModal({ arcs, person, isOpen, onClose, onSubmit, onDel
   const [name, setName] = useState("");
   const [arcId, setArcId] = useState<string>(arcs[0]?.id ?? "");
   const [color, setColor] = useState<string | null>(null);
-  const [image, setImage] = useState<ImageState>({ status: "none" });
+  const avatar = useImageField();
   const [submitting, setSubmitting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [fileInputKey, setFileInputKey] = useState(0);
-  const previousImage = useRef<ImageState>(image);
 
   // Seeded at open so a cancelled edit never leaks into the next one.
   useEffect(() => {
@@ -59,60 +59,27 @@ export function PersonFormModal({ arcs, person, isOpen, onClose, onSubmit, onDel
     setName(person?.name ?? "");
     setArcId(person?.arcId ?? arcs[0]?.id ?? "");
     setColor(person?.color ?? null);
-    setImage(
+    avatar.reset(
       person?.avatarKey && person.avatarUrl
-        ? { status: "existing", key: person.avatarKey, url: person.avatarUrl }
-        : { status: "none" }
+        ? { key: person.avatarKey, url: person.avatarUrl }
+        : null
     );
     setConfirmingDelete(false);
-    setFileInputKey((k) => k + 1);
-  }, [isOpen, person, arcs]);
-
-  // Object URLs are only alive while their state is; releasing them on transition
-  // keeps a long editing session from holding every preview it ever made.
-  useEffect(() => {
-    const previous = previousImage.current;
-    if (previous.status === "pending" && image.status !== "pending") {
-      URL.revokeObjectURL(previous.previewUrl);
-    }
-    previousImage.current = image;
-  }, [image]);
+  }, [isOpen, person, arcs, avatar.reset]);
 
   const arc = arcs.find((a) => a.id === arcId);
 
-  const previewUrl =
-    image.status === "existing" ? image.url : image.status === "pending" ? image.previewUrl : null;
-
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImage({ status: "pending", file, previewUrl: URL.createObjectURL(file) });
-  }
-
-  function removeImage() {
-    setImage(image.status === "existing" ? { status: "removed" } : { status: "none" });
-    setFileInputKey((k) => k + 1);
-  }
+  const previewUrl = avatar.previewUrl;
 
   async function submit() {
     const trimmed = name.trim();
     if (!trimmed || !arcId || submitting) return;
     setSubmitting(true);
     try {
-      let avatarKey: string | null = null;
-      if (image.status === "existing") {
-        avatarKey = image.key;
-      } else if (image.status === "pending") {
-        const blob = await toAvatarBlob(image.file);
-        const { key, url } = await unwrap(generatePresignedUploadUrlAction(`${trimmed}.jpg`));
-        const res = await fetch(url, {
-          method: "PUT",
-          body: blob,
-          headers: { "Content-Type": "image/jpeg" },
-        });
-        if (!res.ok) throw new Error("Photo upload failed. Please try again.");
-        avatarKey = key;
-      }
+      const { imageKey: avatarKey } = await avatar.resolve(
+        (request) => unwrap(generatePresignedUploadUrlAction(request)),
+        toAvatarBlob
+      );
 
       await onSubmit({ arcId, name: trimmed, color, avatarKey });
       onClose();
@@ -165,7 +132,7 @@ export function PersonFormModal({ arcs, person, isOpen, onClose, onSubmit, onDel
               {previewUrl && (
                 <button
                   type="button"
-                  onClick={removeImage}
+                  onClick={avatar.remove}
                   disabled={submitting}
                   aria-label="Remove photo"
                   className="absolute -top-1 -right-1 grid h-6 w-6 place-items-center rounded-full bg-(--text) text-(--text-inverse) transition-transform active:scale-90 disabled:opacity-50"
@@ -177,11 +144,11 @@ export function PersonFormModal({ arcs, person, isOpen, onClose, onSubmit, onDel
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <TextInput value={name} onChange={setName} placeholder="Name" autoFocus />
               <input
-                key={fileInputKey}
+                key={avatar.inputKey}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 disabled={submitting}
-                onChange={handleFile}
+                onChange={avatar.pick}
                 aria-label="Choose a photo"
                 className="text-xs text-(--text-muted) file:mr-2 file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-2 file:py-1 file:text-xs file:text-(--text-secondary)"
               />
