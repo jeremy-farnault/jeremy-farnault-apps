@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@jf/auth";
+import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import {
   db,
@@ -21,7 +21,6 @@ import {
 } from "@jf/db";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import {
   type AssetKind,
   isAssetKind,
@@ -49,12 +48,6 @@ import {
   isTargetProfile,
 } from "./portfolio-lists";
 
-async function getAuthUserId(): Promise<string> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new ActionError("Unauthorized");
-  return session.user.id;
-}
-
 export type SpendingEntryInput = { category: string; value: string; currency: string };
 
 /**
@@ -78,7 +71,7 @@ export const createSpendingEntries = action(async function createSpendingEntries
     }
   });
 
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db.insert(financerEntries).values(
     rows.map((row) => ({
       userId,
@@ -98,7 +91,7 @@ export const updateSpendingEntry = action(async function updateSpendingEntry(
   if (!data.category.trim()) throw new ActionError("Category is required");
   const numericValue = Number(data.value);
   if (!numericValue || numericValue <= 0) throw new ActionError("Value must be a positive number");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .update(financerEntries)
     .set({
@@ -114,7 +107,7 @@ export const updateSpendingEntry = action(async function updateSpendingEntry(
 export const deleteSpendingEntry = action(async function deleteSpendingEntry(
   id: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .delete(financerEntries)
     .where(and(eq(financerEntries.id, id), eq(financerEntries.userId, userId)));
@@ -127,7 +120,7 @@ export const createSpendingCategory = action(async function createSpendingCatego
   name: string;
 }): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db.insert(financerSpendingCategories).values({
     userId,
     name: data.name.trim(),
@@ -140,7 +133,7 @@ export const updateSpendingCategory = action(async function updateSpendingCatego
   data: { name: string }
 ): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const [existing] = await db
     .select({ name: financerSpendingCategories.name })
     .from(financerSpendingCategories)
@@ -171,7 +164,7 @@ export const updateSpendingCategory = action(async function updateSpendingCatego
 export const deleteSpendingCategory = action(async function deleteSpendingCategory(
   id: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const [category] = await db
     .select({ name: financerSpendingCategories.name })
     .from(financerSpendingCategories)
@@ -204,7 +197,7 @@ export const createAssetSource = action(async function createAssetSource(data: {
   if (!data.name.trim()) throw new ActionError("Name is required");
   if (!data.currency.trim()) throw new ActionError("Currency is required");
   if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db.insert(financerAssetSources).values({
     userId,
     name: data.name.trim(),
@@ -223,7 +216,7 @@ export const updateAssetSource = action(async function updateAssetSource(
   if (!data.name.trim()) throw new ActionError("Name is required");
   if (!data.currency.trim()) throw new ActionError("Currency is required");
   if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await withTransaction(async (tx) => {
     const [source] = await tx
       .select({ kind: financerAssetSources.kind })
@@ -277,7 +270,7 @@ export const updateAssetSourceColor = action(async function updateAssetSourceCol
   id: string,
   color: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .update(financerAssetSources)
     .set({ color, updatedAt: new Date() })
@@ -288,7 +281,7 @@ export const updateAssetSourceColor = action(async function updateAssetSourceCol
 export const deleteAssetSource = action(async function deleteAssetSource(
   id: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .delete(financerAssetSources)
     .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
@@ -318,7 +311,7 @@ export const addAssetEntry = action(async function addAssetEntry(
   month: string,
   value: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const stored = storedAssetValue(await getLoggableSourceKind(userId, sourceId), value);
   await db.insert(financerAssetEntries).values({ userId, sourceId, value: stored, month });
   revalidatePath("/", "layout");
@@ -328,7 +321,7 @@ export const updateAssetEntry = action(async function updateAssetEntry(
   id: string,
   value: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const [entry] = await db
     .select({ kind: financerAssetSources.kind })
     .from(financerAssetEntries)
@@ -346,7 +339,7 @@ export const updateAssetEntry = action(async function updateAssetEntry(
 });
 
 export const deleteAssetEntry = action(async function deleteAssetEntry(id: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const [entry] = await db
     .select({ kind: financerAssetSources.kind })
     .from(financerAssetEntries)
@@ -494,7 +487,7 @@ export const createHolding = action(async function createHolding(
   if (!name) throw new ActionError("Name is required");
   if (!isSupportedCurrency(data.currency))
     throw new ActionError(`Unsupported currency ${data.currency}`);
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const account = await getHoldingsAccount(userId, accountId);
   await assertUniqueHolding(account.id, name, data.currency);
   await db.insert(financerHoldings).values({
@@ -519,7 +512,7 @@ export const updateHolding = action(async function updateHolding(
   if (!name) throw new ActionError("Name is required");
   if (!isSupportedCurrency(data.currency))
     throw new ActionError(`Unsupported currency ${data.currency}`);
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const holding = await getHolding(userId, holdingId);
   await assertUniqueHolding(holding.account.id, name, data.currency, holding.id);
   const months =
@@ -554,7 +547,7 @@ export const setHoldingValue = action(async function setHoldingValue(
   if (quantity !== null && (Number.isNaN(Number(quantity)) || Number(quantity) < 0)) {
     throw new ActionError("Quantity must be a valid number");
   }
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const holding = await getHolding(userId, holdingId);
   const monthRates = await getMonthExchangeRates([month]);
 
@@ -598,7 +591,7 @@ export const setFlow = action(async function setFlow(
   const value = amount.trim();
   if (!value || !Number.isFinite(Number(value)))
     throw new ActionError("Flow must be a valid number");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await getFlowSource(userId, sourceId);
   const stored = Number(value).toFixed(2);
   await db
@@ -627,7 +620,7 @@ export const setFlows = action(async function setFlows(changes: FlowChange[]): P
       throw new ActionError("Each flow must be a valid number");
     }
   }
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const ids = [...new Set(changes.map((c) => c.sourceId))];
   const sources = await db
     .select({
@@ -679,7 +672,7 @@ export const clearFlow = action(async function clearFlow(
   month: string
 ): Promise<void> {
   if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .delete(financerFlows)
     .where(
@@ -702,7 +695,7 @@ export const startHoldingsMonth = action(async function startHoldingsMonth(
   month: string
 ): Promise<string> {
   if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const account = await getHoldingsAccount(userId, accountId);
   const monthRates = await getMonthExchangeRates([month]);
 
@@ -769,7 +762,7 @@ export const removeHoldingValue = action(async function removeHoldingValue(
   month: string
 ): Promise<void> {
   if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const holding = await getHolding(userId, holdingId);
   const monthRates = await getMonthExchangeRates([month]);
 
@@ -790,7 +783,7 @@ export const removeHoldingValue = action(async function removeHoldingValue(
 
 /** Deletes a holding and its values in every month, rewriting the account's value in each. */
 export const deleteHolding = action(async function deleteHolding(holdingId: string): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const holding = await getHolding(userId, holdingId);
   const months = await getHoldingMonths(userId, holding.id);
   const monthRates = await getMonthExchangeRates(months);
@@ -831,7 +824,7 @@ export const setSplits = action(async function setSplits(
       }
     }
   }
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   if ("holdingId" in owner) await getHolding(userId, owner.holdingId);
   const ownerFilter =
     "holdingId" in owner
@@ -889,7 +882,7 @@ export const createIncomeSource = action(async function createIncomeSource(data:
 }): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
   if (!data.currency.trim()) throw new ActionError("Currency is required");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db.insert(financerIncomeSources).values({
     userId,
     name: data.name.trim(),
@@ -904,7 +897,7 @@ export const updateIncomeSource = action(async function updateIncomeSource(
 ): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
   if (!data.currency.trim()) throw new ActionError("Currency is required");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .update(financerIncomeSources)
     .set({
@@ -920,7 +913,7 @@ export const updateIncomeSourceColor = action(async function updateIncomeSourceC
   id: string,
   color: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .update(financerIncomeSources)
     .set({ color, updatedAt: new Date() })
@@ -931,7 +924,7 @@ export const updateIncomeSourceColor = action(async function updateIncomeSourceC
 export const deleteIncomeSource = action(async function deleteIncomeSource(
   id: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .delete(financerIncomeSources)
     .where(and(eq(financerIncomeSources.id, id), eq(financerIncomeSources.userId, userId)));
@@ -947,7 +940,7 @@ export const addIncomeEntry = action(async function addIncomeEntry(
   if (!value.trim() || Number.isNaN(numericValue))
     throw new ActionError("Value must be a valid number");
   if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   // The source id comes from the browser: the entry must go to one of the user's sources.
   const [source] = await db
     .select({ id: financerIncomeSources.id })
@@ -966,7 +959,7 @@ export const updateIncomeEntry = action(async function updateIncomeEntry(
   const numericValue = Number(value);
   if (!value.trim() || Number.isNaN(numericValue))
     throw new ActionError("Value must be a valid number");
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .update(financerIncomeEntries)
     .set({ value, updatedAt: new Date() })
@@ -977,7 +970,7 @@ export const updateIncomeEntry = action(async function updateIncomeEntry(
 export const deleteIncomeEntry = action(async function deleteIncomeEntry(
   id: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .delete(financerIncomeEntries)
     .where(and(eq(financerIncomeEntries.id, id), eq(financerIncomeEntries.userId, userId)));
@@ -987,7 +980,7 @@ export const deleteIncomeEntry = action(async function deleteIncomeEntry(
 export const setHomeCurrency = action(async function setHomeCurrency(
   currency: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await db
     .insert(financerUserSettings)
     .values({ userId, homeCurrency: currency, updatedAt: new Date() })
@@ -1013,7 +1006,7 @@ export const setFiAssumptions = action(async function setFiAssumptions(data: {
   if (!Number.isFinite(realReturn) || realReturn < -0.1 || realReturn > 0.2) {
     throw new ActionError("The return must be between −10% and 20%");
   }
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const values = {
     fiWithdrawalRate: withdrawalRate.toFixed(4),
     fiRealReturn: realReturn.toFixed(4),
@@ -1033,7 +1026,7 @@ export const setHomeBiasThreshold = action(async function setHomeBiasThreshold(
   if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
     throw new ActionError("The threshold must be between 0% and 100%");
   }
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const values = { homeBiasThreshold: threshold.toFixed(4), updatedAt: new Date() };
   await db
     .insert(financerUserSettings)
@@ -1061,7 +1054,7 @@ export const setTarget = action(async function setTarget(data: {
   const sum = entries.reduce((total, [, percent]) => total + (percent ?? 0), 0);
   if (Math.abs(sum - 100) > 0.001) throw new ActionError("The target must add up to 100%");
 
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   const rows = ASSET_CLASSES.flatMap((assetClass) => {
     const percent = data.percents[assetClass] ?? 0;
     return percent > 0 ? [{ userId, assetClass, percent: percent.toFixed(3) }] : [];
@@ -1089,7 +1082,7 @@ const TOTALS_CHANGED = "Combining would change a total, so nothing was saved";
 export const combineSpendingMonth = action(async function combineSpendingMonth(
   month: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await withTransaction(async (tx) => {
     const readMonth = () =>
       tx
@@ -1136,7 +1129,7 @@ export const combineSpendingMonth = action(async function combineSpendingMonth(
 export const combineIncomeMonth = action(async function combineIncomeMonth(
   month: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await withTransaction(async (tx) => {
     const readMonth = () =>
       tx
@@ -1178,7 +1171,7 @@ export const combineIncomeMonth = action(async function combineIncomeMonth(
 export const combineAssetMonth = action(async function combineAssetMonth(
   month: string
 ): Promise<void> {
-  const userId = await getAuthUserId();
+  const userId = await requireAppAccess("financer");
   await withTransaction(async (tx) => {
     const readMonth = () =>
       tx
