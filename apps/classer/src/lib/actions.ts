@@ -6,9 +6,9 @@ import { ActionError, action } from "@jf/auth/action";
 import { classerItems, db, withTransaction } from "@jf/db";
 import {
   type UploadRequest,
+  assertOwnKey,
   deleteObjects,
   deleteReplaced,
-  ownsKey,
   presignImageUpload,
   publicUrl,
 } from "@jf/storage";
@@ -37,14 +37,6 @@ export type ClasserResult = {
 // Refuses signed-out users and users below Classer's gate (it stores photos).
 const getUserId = () => requireAppAccess("classer");
 
-/**
- * Throws unless `key` is null or one of the user's uploads (`classer/<userId>/…`): the key
- * comes from the browser, and a stored key is later shown and deleted.
- */
-function assertOwnImageKey(key: string | null, userId: string): void {
-  if (key !== null && !ownsKey("classer", userId, key)) throw new ActionError("Invalid image");
-}
-
 export const generatePresignedUploadUrlAction = action(
   async function generatePresignedUploadUrlAction(
     request: UploadRequest
@@ -59,7 +51,7 @@ export const createClasserAction = action(async function createClasserAction(inp
   imageKey: string | null;
 }): Promise<ClasserResult> {
   const userId = await getUserId();
-  assertOwnImageKey(input.imageKey, userId);
+  assertOwnKey("classer", userId, input.imageKey);
   const { id } = await insertClasser(userId, input);
   return {
     id,
@@ -144,7 +136,7 @@ export const updateClasserAction = action(async function updateClasserAction(inp
   removeImage: boolean;
 }): Promise<ClasserResult> {
   const userId = await getUserId();
-  assertOwnImageKey(input.imageKey, userId);
+  assertOwnKey("classer", userId, input.imageKey);
   const existing = await getClasserById(userId, input.id);
   if (!existing) throw new ActionError("Classer not found");
 
@@ -185,7 +177,7 @@ export const createItemAction = action(async function createItemAction(input: {
   itemCount: number;
 }): Promise<ItemResult> {
   const userId = await getUserId();
-  assertOwnImageKey(input.imageKey, userId);
+  assertOwnKey("classer", userId, input.imageKey);
   // The classer id comes from the browser: the item must go into one of the user's classers.
   if (!(await getClasserById(userId, input.classerId))) throw new ActionError("Classer not found");
 
@@ -253,7 +245,7 @@ export const updateItemAction = action(async function updateItemAction(input: {
   itemCount: number;
 }): Promise<ItemResult> {
   const userId = await getUserId();
-  assertOwnImageKey(input.imageKey, userId);
+  assertOwnKey("classer", userId, input.imageKey);
   const existing = await getClasserItemById(userId, input.id);
   if (!existing) throw new ActionError("Item not found");
 

@@ -6,6 +6,7 @@ export {
   imageProblem,
 } from "@jf/ui/image-limits";
 export {
+  assertOwnKey,
   deleteObjects,
   deleteReplaced,
   newKey,

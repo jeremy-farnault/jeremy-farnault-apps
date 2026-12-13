@@ -3,6 +3,14 @@
 import type { CardEntry } from "@/components/entry-card";
 import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
+import {
+  type UploadRequest,
+  assertOwnKey,
+  deleteObjects,
+  deleteReplaced,
+  presignImageUpload,
+  publicUrl,
+} from "@jf/storage";
 import { deleteEntryById, getEntryById, insertEntry, updateEntryById } from "./entry-mutations";
 import {
   DEFAULT_FILTERS,
@@ -16,8 +24,6 @@ import {
   getEntries,
   searchEntries,
 } from "./queries";
-import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
-import { getPublicImageUrl } from "./s3-url";
 
 // Refuses signed-out users and users below Journaler's gate (it stores photos).
 const getUserId = () => requireAppAccess("journaler");
@@ -31,7 +37,7 @@ function toCardEntry(e: JournalerEntry): CardEntry {
     comment: e.comment,
     rating: e.rating,
     imageKey: e.imageKey,
-    imageUrl: e.imageKey ? getPublicImageUrl(e.imageKey) : null,
+    imageUrl: e.imageKey ? publicUrl(e.imageKey) : null,
   };
 }
 
@@ -84,9 +90,9 @@ export const getCalendarDaysAction = action(async function getCalendarDaysAction
 
 export const generatePresignedUploadUrlAction = action(
   async function generatePresignedUploadUrlAction(
-    filename: string
+    request: UploadRequest
   ): Promise<{ key: string; url: string }> {
-    return generatePresignedUploadUrl(filename);
+    return presignImageUpload("journaler", await getUserId(), request);
   }
 );
 
@@ -99,6 +105,7 @@ export const createEntryAction = action(async function createEntryAction(input: 
   imageKey: string | null;
 }): Promise<CardEntry> {
   const userId = await getUserId();
+  assertOwnKey("journaler", userId, input.imageKey);
   const { id } = await insertEntry(userId, input);
   return {
     id,
@@ -108,7 +115,7 @@ export const createEntryAction = action(async function createEntryAction(input: 
     comment: input.comment,
     rating: input.rating,
     imageKey: input.imageKey,
-    imageUrl: input.imageKey ? getPublicImageUrl(input.imageKey) : null,
+    imageUrl: input.imageKey ? publicUrl(input.imageKey) : null,
   };
 });
 
@@ -123,17 +130,11 @@ export const updateEntryAction = action(async function updateEntryAction(input: 
   removeImage: boolean;
 }): Promise<CardEntry> {
   const userId = await getUserId();
+  assertOwnKey("journaler", userId, input.imageKey);
   const existing = await getEntryById(userId, input.id);
   if (!existing) throw new ActionError("Entry not found");
 
-  let newImageKey = input.imageKey;
-
-  if (input.removeImage && existing.imageKey) {
-    await deleteS3Object(existing.imageKey);
-    newImageKey = null;
-  } else if (input.imageKey && input.imageKey !== existing.imageKey && existing.imageKey) {
-    await deleteS3Object(existing.imageKey);
-  }
+  const newImageKey = input.removeImage ? null : input.imageKey;
 
   await updateEntryById(userId, input.id, {
     title: input.title,
@@ -143,6 +144,7 @@ export const updateEntryAction = action(async function updateEntryAction(input: 
     rating: input.rating,
     imageKey: newImageKey,
   });
+  await deleteReplaced("journaler", userId, existing.imageKey, newImageKey);
 
   return {
     id: input.id,
@@ -152,7 +154,7 @@ export const updateEntryAction = action(async function updateEntryAction(input: 
     comment: input.comment,
     rating: input.rating,
     imageKey: newImageKey,
-    imageUrl: newImageKey ? getPublicImageUrl(newImageKey) : null,
+    imageUrl: newImageKey ? publicUrl(newImageKey) : null,
   };
 });
 
@@ -163,9 +165,6 @@ export const deleteEntryAction = action(async function deleteEntryAction(
   const existing = await getEntryById(userId, id);
   if (!existing) throw new ActionError("Entry not found");
 
-  if (existing.imageKey) {
-    await deleteS3Object(existing.imageKey);
-  }
-
   await deleteEntryById(userId, id);
+  await deleteObjects("journaler", userId, [existing.imageKey]);
 });

@@ -33,6 +33,14 @@ export function ownsKey(app: string, userId: string, key: string): boolean {
 }
 
 /**
+ * Throws unless `key` is null or in the user's folder: keys come from the browser, and a
+ * stored key is later shown and deleted.
+ */
+export function assertOwnKey(app: string, userId: string, key: string | null): void {
+  if (key !== null && !ownsKey(app, userId, key)) throw new ActionError("Invalid image");
+}
+
+/**
  * A fresh key in the user's folder. Unique, so two uploads never share an object: iOS names
  * every photo image.jpg, and a key built from the file name let deleting one item delete
  * another's image.
