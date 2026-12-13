@@ -18,6 +18,7 @@ import {
 } from "@/lib/actions";
 import { formatDrift, lastTouchAt } from "@/lib/drift";
 import type { ArcRow, PersonRow, SlotRow, TouchRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { TextInput, Textarea } from "@jf/ui";
 import { keyBetween } from "@jf/ui/ordering";
 import { ArrowLeftIcon, PencilSimpleIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
@@ -71,7 +72,7 @@ export function PersonDetailClient({
     if (next === previous) return;
     setValues((prev) => ({ ...prev, [slotId]: next }));
     try {
-      await setSlotValueAction({ personId: person.id, slotId, value });
+      await unwrap(setSlotValueAction({ personId: person.id, slotId, value }));
     } catch (err) {
       setValues((prev) => ({ ...prev, [slotId]: previous }));
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -87,21 +88,23 @@ export function PersonDetailClient({
     color: string | null;
     avatarKey: string | null;
   }) {
-    const updated = await updatePersonAction({
-      personId: person.id,
-      arcId: arc.id,
-      ...values,
-    });
+    const updated = await unwrap(
+      updatePersonAction({
+        personId: person.id,
+        arcId: arc.id,
+        ...values,
+      })
+    );
     setPerson(updated);
   }
 
   async function handleDeletePerson() {
-    await deletePersonAction({ personId: person.id });
+    await unwrap(deletePersonAction({ personId: person.id }));
     router.push("/");
   }
 
   async function handleAddSlot(label: string) {
-    const created = await createSlotAction({ arcId: arc.id, label });
+    const created = await unwrap(createSlotAction({ arcId: arc.id, label }));
     setSlots((prev) => [...prev, created]);
   }
 
@@ -109,7 +112,7 @@ export function PersonDetailClient({
     const snapshot = slots;
     setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, label } : s)));
     try {
-      await updateSlotAction({ slotId, label });
+      await unwrap(updateSlotAction({ slotId, label }));
     } catch (err) {
       setSlots(snapshot);
       throw err;
@@ -134,7 +137,7 @@ export function PersonDetailClient({
     const snapshot = slots;
     setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, position } : s)));
     try {
-      await moveSlotAction({ slotId, position });
+      await unwrap(moveSlotAction({ slotId, position }));
     } catch (err) {
       setSlots(snapshot);
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -145,7 +148,7 @@ export function PersonDetailClient({
     const snapshot = slots;
     setSlots((prev) => prev.filter((s) => s.id !== slotId));
     try {
-      await deleteSlotAction({ slotId });
+      await unwrap(deleteSlotAction({ slotId }));
     } catch (err) {
       setSlots(snapshot);
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -158,7 +161,7 @@ export function PersonDetailClient({
     const previous = savedNote;
     setSavedNote(trimmed);
     try {
-      await updatePersonNoteAction({ personId: person.id, note: trimmed });
+      await unwrap(updatePersonNoteAction({ personId: person.id, note: trimmed }));
     } catch (err) {
       setSavedNote(previous);
       setNote(previous);
@@ -176,7 +179,7 @@ export function PersonDetailClient({
       flaggedAt: important ? (prev.flaggedAt ?? new Date()) : null,
     }));
     try {
-      const updated = await setPersonImportantAction({ personId: person.id, important });
+      const updated = await unwrap(setPersonImportantAction({ personId: person.id, important }));
       setPerson(updated);
     } catch (err) {
       setPerson(previous);
@@ -186,7 +189,7 @@ export function PersonDetailClient({
 
   async function handleLogTouch(input: { note?: string; occurredAt?: Date }) {
     try {
-      const created = await logTouchAction({ personId: person.id, ...input });
+      const created = await unwrap(logTouchAction({ personId: person.id, ...input }));
       // Sorted rather than prepended: a back-dated touch belongs where it happened in the
       // timeline, and the marked dot at the top has to be the most recent contact rather
       // than the last one typed. Matches the server's own `occurredAt desc` ordering.

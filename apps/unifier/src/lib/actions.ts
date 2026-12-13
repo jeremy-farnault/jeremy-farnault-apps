@@ -1,6 +1,7 @@
 "use server";
 
 import { requireAppAccess } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import {
   db,
   unifierArcs,
@@ -44,12 +45,12 @@ function toPersonRow(row: Omit<PersonRow, "avatarUrl">): PersonRow {
 }
 
 /** Creates an arc at the end of the user's current arc order. */
-export async function createArcAction(input: {
+export const createArcAction = action(async function createArcAction(input: {
   name: string;
   color?: string | null;
 }): Promise<ArcRow> {
   const name = input.name.trim();
-  if (!name) throw new Error("Name is required");
+  if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
 
@@ -73,9 +74,9 @@ export async function createArcAction(input: {
     });
 
   const arc = inserted[0];
-  if (!arc) throw new Error("Failed to create arc");
+  if (!arc) throw new ActionError("Failed to create arc");
   return arc;
-}
+});
 
 /**
  * Throws unless `key` is null or one of the user's uploads (`unifier/<userId>/…`): the key
@@ -83,21 +84,21 @@ export async function createArcAction(input: {
  * write) left a person pointing at someone else's object.
  */
 function assertOwnAvatarKey(key: string | null | undefined, userId: string): void {
-  if (key && !key.startsWith(`unifier/${userId}/`)) throw new Error("Invalid photo");
+  if (key && !key.startsWith(`unifier/${userId}/`)) throw new ActionError("Invalid photo");
 }
 
 /**
  * Adds a person to an arc by name. A person always belongs to exactly one arc, so
  * `arcId` is required and is re-verified against the session user before insert.
  */
-export async function createPersonAction(input: {
+export const createPersonAction = action(async function createPersonAction(input: {
   arcId: string;
   name: string;
   color?: string | null;
   avatarKey?: string | null;
 }): Promise<PersonRow> {
   const name = input.name.trim();
-  if (!name) throw new Error("Name is required");
+  if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
   assertOwnAvatarKey(input.avatarKey, userId);
@@ -108,7 +109,7 @@ export async function createPersonAction(input: {
     .from(unifierArcs)
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)))
     .limit(1);
-  if (!arcs[0]) throw new Error("Arc not found");
+  if (!arcs[0]) throw new ActionError("Arc not found");
 
   const inserted = await db
     .insert(unifierPersons)
@@ -122,34 +123,37 @@ export async function createPersonAction(input: {
     .returning(personReturning);
 
   const person = inserted[0];
-  if (!person) throw new Error("Failed to create person");
+  if (!person) throw new ActionError("Failed to create person");
   return toPersonRow(person);
-}
+});
 
 /** Updates an arc's name and palette colour. */
-export async function updateArcAction(input: {
+export const updateArcAction = action(async function updateArcAction(input: {
   arcId: string;
   name: string;
   color: string | null;
 }): Promise<void> {
   const name = input.name.trim();
-  if (!name) throw new Error("Name is required");
+  if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
   await db
     .update(unifierArcs)
     .set({ name, color: input.color, updatedAt: new Date() })
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
-}
+});
 
 /** Reorders an arc. The client computes the fractional key; only this row is written. */
-export async function moveArcAction(input: { arcId: string; position: string }): Promise<void> {
+export const moveArcAction = action(async function moveArcAction(input: {
+  arcId: string;
+  position: string;
+}): Promise<void> {
   const userId = await getUserId();
   await db
     .update(unifierArcs)
     .set({ position: input.position, updatedAt: new Date() })
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
-}
+});
 
 /** Slot labels are compared case-insensitively on their trimmed text. */
 function normaliseLabel(label: string): string {
@@ -219,11 +223,13 @@ async function rebaseSlotValues(
 }
 
 /** Presigns a single avatar upload; the browser PUTs the file straight to S3. */
-export async function generatePresignedUploadUrlAction(
-  filename: string
-): Promise<{ key: string; url: string }> {
-  return generatePresignedUploadUrl(filename);
-}
+export const generatePresignedUploadUrlAction = action(
+  async function generatePresignedUploadUrlAction(
+    filename: string
+  ): Promise<{ key: string; url: string }> {
+    return generatePresignedUploadUrl(filename);
+  }
+);
 
 /**
  * Updates a person's name, arc, bubble colour and avatar in one write — the person
@@ -234,7 +240,7 @@ export async function generatePresignedUploadUrlAction(
  * `movePersonAction` does. A replaced or removed avatar deletes the old S3 object:
  * nothing else ever references it, so leaving it behind is pure litter.
  */
-export async function updatePersonAction(input: {
+export const updatePersonAction = action(async function updatePersonAction(input: {
   personId: string;
   name: string;
   arcId: string;
@@ -242,7 +248,7 @@ export async function updatePersonAction(input: {
   avatarKey: string | null;
 }): Promise<PersonRow> {
   const name = input.name.trim();
-  if (!name) throw new Error("Name is required");
+  if (!name) throw new ActionError("Name is required");
 
   const userId = await getUserId();
   assertOwnAvatarKey(input.avatarKey, userId);
@@ -257,14 +263,14 @@ export async function updatePersonAction(input: {
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)))
     .limit(1);
   const current = persons[0];
-  if (!current) throw new Error("Person not found");
+  if (!current) throw new ActionError("Person not found");
 
   const arcs = await db
     .select({ id: unifierArcs.id })
     .from(unifierArcs)
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)))
     .limit(1);
-  if (!arcs[0]) throw new Error("Arc not found");
+  if (!arcs[0]) throw new ActionError("Arc not found");
 
   if (current.arcId !== input.arcId) {
     await rebaseSlotValues(userId, current.id, input.arcId);
@@ -283,20 +289,22 @@ export async function updatePersonAction(input: {
     .returning(personReturning);
 
   const row = updated[0];
-  if (!row) throw new Error("Failed to update person");
+  if (!row) throw new ActionError("Failed to update person");
 
   if (current.avatarKey && current.avatarKey !== input.avatarKey) {
     await deleteS3Object(current.avatarKey);
   }
 
   return toPersonRow(row);
-}
+});
 
 /**
  * Deletes a person. Their slot values and touches go with them via the FK cascades;
  * their avatar object is removed here, since nothing cascades into S3.
  */
-export async function deletePersonAction(input: { personId: string }): Promise<void> {
+export const deletePersonAction = action(async function deletePersonAction(input: {
+  personId: string;
+}): Promise<void> {
   const userId = await getUserId();
 
   const persons = await db
@@ -305,17 +313,17 @@ export async function deletePersonAction(input: { personId: string }): Promise<v
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)))
     .limit(1);
   const person = persons[0];
-  if (!person) throw new Error("Person not found");
+  if (!person) throw new ActionError("Person not found");
 
   await db
     .delete(unifierPersons)
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)));
 
   if (person.avatarKey) await deleteS3Object(person.avatarKey);
-}
+});
 
 /** Moves a person into another arc, re-basing their slot values onto its template. */
-export async function movePersonAction(input: {
+export const movePersonAction = action(async function movePersonAction(input: {
   personId: string;
   targetArcId: string;
 }): Promise<PersonRow> {
@@ -327,14 +335,14 @@ export async function movePersonAction(input: {
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)))
     .limit(1);
   const person = persons[0];
-  if (!person) throw new Error("Person not found");
+  if (!person) throw new ActionError("Person not found");
 
   const arcs = await db
     .select({ id: unifierArcs.id })
     .from(unifierArcs)
     .where(and(eq(unifierArcs.id, input.targetArcId), eq(unifierArcs.userId, userId)))
     .limit(1);
-  if (!arcs[0]) throw new Error("Arc not found");
+  if (!arcs[0]) throw new ActionError("Arc not found");
 
   await rebaseSlotValues(userId, person.id, input.targetArcId);
 
@@ -345,9 +353,9 @@ export async function movePersonAction(input: {
     .returning(personReturning);
 
   const row = updated[0];
-  if (!row) throw new Error("Failed to move person");
+  if (!row) throw new ActionError("Failed to move person");
   return toPersonRow(row);
-}
+});
 
 type DeleteArcInput =
   | { arcId: string; mode: "delete-people" }
@@ -362,7 +370,7 @@ type DeleteArcInput =
  * Unlike Organiser's columns there is no "cannot delete the last one" rule: zero arcs
  * is a valid state that returns the user to the first-run empty state.
  */
-export async function deleteArcAction(
+export const deleteArcAction = action(async function deleteArcAction(
   input: DeleteArcInput
 ): Promise<{ movedPersons: PersonRow[] }> {
   const userId = await getUserId();
@@ -372,20 +380,20 @@ export async function deleteArcAction(
     .from(unifierArcs)
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)))
     .limit(1);
-  if (!source[0]) throw new Error("Arc not found");
+  if (!source[0]) throw new ActionError("Arc not found");
 
   const movedPersons: PersonRow[] = [];
 
   if (input.mode === "move-people") {
     if (input.targetArcId === input.arcId) {
-      throw new Error("Target arc must differ from the arc being deleted");
+      throw new ActionError("Target arc must differ from the arc being deleted");
     }
     const target = await db
       .select({ id: unifierArcs.id })
       .from(unifierArcs)
       .where(and(eq(unifierArcs.id, input.targetArcId), eq(unifierArcs.userId, userId)))
       .limit(1);
-    if (!target[0]) throw new Error("Target arc not found");
+    if (!target[0]) throw new ActionError("Target arc not found");
 
     const people = await db
       .select({ id: unifierPersons.id })
@@ -410,15 +418,15 @@ export async function deleteArcAction(
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
 
   return { movedPersons };
-}
+});
 
 /** Adds a slot to an arc's template, at the end of its current slot order. */
-export async function createSlotAction(input: {
+export const createSlotAction = action(async function createSlotAction(input: {
   arcId: string;
   label: string;
 }): Promise<SlotRow> {
   const label = input.label.trim();
-  if (!label) throw new Error("Label is required");
+  if (!label) throw new ActionError("Label is required");
 
   const userId = await getUserId();
 
@@ -427,7 +435,7 @@ export async function createSlotAction(input: {
     .from(unifierArcs)
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)))
     .limit(1);
-  if (!arcs[0]) throw new Error("Arc not found");
+  if (!arcs[0]) throw new ActionError("Arc not found");
 
   const last = await db
     .select({ position: unifierSlots.position })
@@ -447,41 +455,49 @@ export async function createSlotAction(input: {
     });
 
   const slot = inserted[0];
-  if (!slot) throw new Error("Failed to create slot");
+  if (!slot) throw new ActionError("Failed to create slot");
   return slot;
-}
+});
 
 /** Renames a slot. The change is inherited by every person in the arc. */
-export async function updateSlotAction(input: { slotId: string; label: string }): Promise<void> {
+export const updateSlotAction = action(async function updateSlotAction(input: {
+  slotId: string;
+  label: string;
+}): Promise<void> {
   const label = input.label.trim();
-  if (!label) throw new Error("Label is required");
+  if (!label) throw new ActionError("Label is required");
 
   const userId = await getUserId();
   await db
     .update(unifierSlots)
     .set({ label, updatedAt: new Date() })
     .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)));
-}
+});
 
 /** Reorders a slot within its arc. The client computes the fractional key. */
-export async function moveSlotAction(input: { slotId: string; position: string }): Promise<void> {
+export const moveSlotAction = action(async function moveSlotAction(input: {
+  slotId: string;
+  position: string;
+}): Promise<void> {
   const userId = await getUserId();
   await db
     .update(unifierSlots)
     .set({ position: input.position, updatedAt: new Date() })
     .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)));
-}
+});
 
 /**
  * Removes a slot from an arc's template. Every person's value for it goes with it,
  * via the FK cascade on `unifier_slot_values.slot_id`.
  */
-export async function deleteSlotAction(input: { slotId: string }): Promise<void> {
+export const deleteSlotAction = action(async function deleteSlotAction(input: {
+  slotId: string;
+}): Promise<void> {
   const userId = await getUserId();
   await db
     .delete(unifierSlots)
     .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)));
-}
+});
 
 /**
  * Sets one person's value for one slot. Blanking a value removes the row rather than
@@ -490,7 +506,7 @@ export async function deleteSlotAction(input: { slotId: string }): Promise<void>
  * The slot must belong to the person's own arc — people only ever carry their arc's
  * template, never a slot borrowed from elsewhere.
  */
-export async function setSlotValueAction(input: {
+export const setSlotValueAction = action(async function setSlotValueAction(input: {
   personId: string;
   slotId: string;
   value: string;
@@ -503,7 +519,7 @@ export async function setSlotValueAction(input: {
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)))
     .limit(1);
   const person = persons[0];
-  if (!person) throw new Error("Person not found");
+  if (!person) throw new ActionError("Person not found");
 
   const slots = await db
     .select({ id: unifierSlots.id })
@@ -516,7 +532,7 @@ export async function setSlotValueAction(input: {
       )
     )
     .limit(1);
-  if (!slots[0]) throw new Error("Slot not found");
+  if (!slots[0]) throw new ActionError("Slot not found");
 
   const value = input.value.trim();
 
@@ -540,13 +556,13 @@ export async function setSlotValueAction(input: {
       target: [unifierSlotValues.personId, unifierSlotValues.slotId],
       set: { value },
     });
-}
+});
 
 /**
  * Saves a person's free-text note — the standing overflow for anything the arc's slots
  * don't capture. Blanking it stores null rather than an empty string.
  */
-export async function updatePersonNoteAction(input: {
+export const updatePersonNoteAction = action(async function updatePersonNoteAction(input: {
   personId: string;
   note: string;
 }): Promise<void> {
@@ -556,7 +572,7 @@ export async function updatePersonNoteAction(input: {
     .update(unifierPersons)
     .set({ note: note === "" ? null : note, updatedAt: new Date() })
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)));
-}
+});
 
 /**
  * Logs a contact with a person. The note is optional — a bare touch is the one-tap case,
@@ -573,7 +589,7 @@ export async function updatePersonNoteAction(input: {
  * Deliberately does not write any status field: drift is derived from touch history at
  * render time, so there is nothing here to keep in sync.
  */
-export async function logTouchAction(input: {
+export const logTouchAction = action(async function logTouchAction(input: {
   personId: string;
   note?: string;
   occurredAt?: Date;
@@ -585,18 +601,18 @@ export async function logTouchAction(input: {
     .from(unifierPersons)
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)))
     .limit(1);
-  if (!persons[0]) throw new Error("Person not found");
+  if (!persons[0]) throw new ActionError("Person not found");
 
   const note = input.note?.trim();
 
   const occurredAt = input.occurredAt;
   if (occurredAt !== undefined) {
     if (!(occurredAt instanceof Date) || Number.isNaN(occurredAt.getTime())) {
-      throw new Error("Invalid date");
+      throw new ActionError("Invalid date");
     }
     // A day of slack, so a clock skewed against the server can still log "today".
     if (occurredAt.getTime() > Date.now() + 86_400_000) {
-      throw new Error("A touch can't be dated in the future");
+      throw new ActionError("A touch can't be dated in the future");
     }
   }
 
@@ -615,9 +631,9 @@ export async function logTouchAction(input: {
     });
 
   const touch = inserted[0];
-  if (!touch) throw new Error("Failed to log touch");
+  if (!touch) throw new ActionError("Failed to log touch");
   return touch;
-}
+});
 
 /**
  * Toggles a person's critical flag — "there's something here I don't want to forget".
@@ -630,7 +646,7 @@ export async function logTouchAction(input: {
  * There is no due date, checkbox, or done-state here by design: this is an attention
  * marker, not a task. Anything wanting task semantics belongs in Organiser.
  */
-export async function setPersonImportantAction(input: {
+export const setPersonImportantAction = action(async function setPersonImportantAction(input: {
   personId: string;
   important: boolean;
 }): Promise<PersonRow> {
@@ -642,7 +658,7 @@ export async function setPersonImportantAction(input: {
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)))
     .limit(1);
   const current = persons[0];
-  if (!current) throw new Error("Person not found");
+  if (!current) throw new ActionError("Person not found");
 
   const flaggedAt = input.important
     ? current.important && current.flaggedAt
@@ -657,12 +673,14 @@ export async function setPersonImportantAction(input: {
     .returning(personReturning);
 
   const row = updated[0];
-  if (!row) throw new Error("Failed to update flag");
+  if (!row) throw new ActionError("Failed to update flag");
   return toPersonRow(row);
-}
+});
 
 /** Name search backing the jump-to-person control, scoped to the session user. */
-export async function searchPeopleAction(query: string): Promise<PersonSearchRow[]> {
+export const searchPeopleAction = action(async function searchPeopleAction(
+  query: string
+): Promise<PersonSearchRow[]> {
   const userId = await getUserId();
   return searchPeople(userId, query);
-}
+});

@@ -17,6 +17,7 @@ import {
   updateSlotAction,
 } from "@/lib/actions";
 import type { ArcRow, PersonRow, SlotRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { keyBetween } from "@jf/ui/ordering";
 import { CirclesThreeIcon, ListIcon, TargetIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -69,22 +70,22 @@ export function UnifierClient({
   }
 
   async function handleCreateArc(input: { name: string; color: string | null }) {
-    const created = await createArcAction(input);
+    const created = await unwrap(createArcAction(input));
     setArcs((prev) => [...prev, created]);
   }
 
   async function handleAddPerson(arcId: string, name: string) {
-    const created = await createPersonAction({ arcId, name });
+    const created = await unwrap(createPersonAction({ arcId, name }));
     setPersons((prev) => [...prev, created]);
   }
 
   async function handleCreatePerson(values: PersonFormValues) {
-    const created = await createPersonAction(values);
+    const created = await unwrap(createPersonAction(values));
     setPersons((prev) => [...prev, created]);
   }
 
   async function handleUpdatePerson(personId: string, values: PersonFormValues) {
-    const updated = await updatePersonAction({ personId, ...values });
+    const updated = await unwrap(updatePersonAction({ personId, ...values }));
     setPersons((prev) => prev.map((p) => (p.id === personId ? updated : p)));
   }
 
@@ -92,7 +93,7 @@ export function UnifierClient({
     const snapshot = persons;
     setPersons((prev) => prev.filter((p) => p.id !== personId));
     try {
-      await deletePersonAction({ personId });
+      await unwrap(deletePersonAction({ personId }));
     } catch (err) {
       setPersons(snapshot);
       throw err;
@@ -103,7 +104,7 @@ export function UnifierClient({
     const snapshot = arcs;
     setArcs((prev) => prev.map((a) => (a.id === arcId ? { ...a, ...input } : a)));
     try {
-      await updateArcAction({ arcId, ...input });
+      await unwrap(updateArcAction({ arcId, ...input }));
     } catch (err) {
       setArcs(snapshot);
       throw err;
@@ -129,7 +130,7 @@ export function UnifierClient({
     const snapshot = arcs;
     setArcs((prev) => prev.map((a) => (a.id === arcId ? { ...a, position } : a)));
     try {
-      await moveArcAction({ arcId, position });
+      await unwrap(moveArcAction({ arcId, position }));
     } catch (err) {
       setArcs(snapshot);
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -137,10 +138,12 @@ export function UnifierClient({
   }
 
   async function handleDeleteArc(arcId: string, mode: DeleteArcMode) {
-    const { movedPersons } = await deleteArcAction(
-      mode.mode === "move-people"
-        ? { arcId, mode: "move-people", targetArcId: mode.targetArcId }
-        : { arcId, mode: "delete-people" }
+    const { movedPersons } = await unwrap(
+      deleteArcAction(
+        mode.mode === "move-people"
+          ? { arcId, mode: "move-people", targetArcId: mode.targetArcId }
+          : { arcId, mode: "delete-people" }
+      )
     );
     setArcs((prev) => prev.filter((a) => a.id !== arcId));
     setPersons((prev) => {
@@ -152,7 +155,7 @@ export function UnifierClient({
   }
 
   async function handleAddSlot(arcId: string, label: string) {
-    const created = await createSlotAction({ arcId, label });
+    const created = await unwrap(createSlotAction({ arcId, label }));
     setSlots((prev) => [...prev, created]);
   }
 
@@ -160,7 +163,7 @@ export function UnifierClient({
     const snapshot = slots;
     setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, label } : s)));
     try {
-      await updateSlotAction({ slotId, label });
+      await unwrap(updateSlotAction({ slotId, label }));
     } catch (err) {
       setSlots(snapshot);
       throw err;
@@ -185,7 +188,7 @@ export function UnifierClient({
     const snapshot = slots;
     setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, position } : s)));
     try {
-      await moveSlotAction({ slotId, position });
+      await unwrap(moveSlotAction({ slotId, position }));
     } catch (err) {
       setSlots(snapshot);
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -196,7 +199,7 @@ export function UnifierClient({
     const snapshot = slots;
     setSlots((prev) => prev.filter((s) => s.id !== slotId));
     try {
-      await deleteSlotAction({ slotId });
+      await unwrap(deleteSlotAction({ slotId }));
     } catch (err) {
       setSlots(snapshot);
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -209,7 +212,7 @@ export function UnifierClient({
     const stamp = new Date();
     setLastTouchAt((prev) => ({ ...prev, [personId]: stamp }));
     try {
-      const created = await logTouchAction({ personId });
+      const created = await unwrap(logTouchAction({ personId }));
       setLastTouchAt((prev) => ({ ...prev, [personId]: created.occurredAt }));
     } catch (err) {
       setLastTouchAt((prev) => {
@@ -233,7 +236,7 @@ export function UnifierClient({
       )
     );
     try {
-      const updated = await setPersonImportantAction({ personId, important });
+      const updated = await unwrap(setPersonImportantAction({ personId, important }));
       setPersons((prev) => prev.map((p) => (p.id === personId ? updated : p)));
     } catch (err) {
       setPersons(snapshot);
@@ -242,7 +245,7 @@ export function UnifierClient({
   }
 
   async function handleMovePerson(personId: string, targetArcId: string) {
-    const moved = await movePersonAction({ personId, targetArcId });
+    const moved = await unwrap(movePersonAction({ personId, targetArcId }));
     setPersons((prev) => prev.map((p) => (p.id === personId ? moved : p)));
   }
 
