@@ -3,6 +3,7 @@
 import { clearDayOverrideAction, setDayOverrideAction, setDoseTakenAction } from "@/lib/actions";
 import { getGridColumnCount, getGridPosition } from "@/lib/cycle";
 import type { Medicine, MedicineDayState } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { cn } from "@jf/ui";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
@@ -233,10 +234,12 @@ export function MedicineStrip({ medicine, days: initialDays, today, year, month,
     setPendingDates((prev) => new Set(prev).add(day.date));
 
     try {
-      await setDoseTakenAction({ medicineId: medicine.id, date: day.date, taken: nextTaken });
-    } catch {
+      await unwrap(
+        setDoseTakenAction({ medicineId: medicine.id, date: day.date, taken: nextTaken })
+      );
+    } catch (err) {
       setDayTaken(day.date, previousTaken);
-      toast.error("Something went wrong");
+      toast.error(errorMessage(err));
     } finally {
       setPendingDates((prev) => {
         const next = new Set(prev);
@@ -250,18 +253,20 @@ export function MedicineStrip({ medicine, days: initialDays, today, year, month,
     setIsApplyingOverride(true);
     try {
       if (choice === "auto") {
-        await clearDayOverrideAction({ medicineId: medicine.id, date: day.date });
+        await unwrap(clearDayOverrideAction({ medicineId: medicine.id, date: day.date }));
       } else {
-        await setDayOverrideAction({
-          medicineId: medicine.id,
-          date: day.date,
-          isOn: choice === "on",
-        });
+        await unwrap(
+          setDayOverrideAction({
+            medicineId: medicine.id,
+            date: day.date,
+            isOn: choice === "on",
+          })
+        );
       }
       setOpenOverrideDate(null);
       router.refresh();
-    } catch {
-      toast.error("Something went wrong");
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setIsApplyingOverride(false);
     }

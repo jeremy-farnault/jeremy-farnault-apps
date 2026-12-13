@@ -2,6 +2,7 @@
 
 import { createMedicineAction, updateMedicineAction } from "@/lib/actions";
 import type { Medicine, PillType } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, DatePicker, TextInput } from "@jf/ui";
 import { XIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -141,15 +142,15 @@ export function MedicineFormModal({ isOpen, onClose, medicine, initialTypes }: P
           })),
         };
         if (isEditMode && medicine) {
-          await updateMedicineAction({ id: medicine.id, ...input });
+          await unwrap(updateMedicineAction({ id: medicine.id, ...input }));
         } else {
-          await createMedicineAction(input);
+          await unwrap(createMedicineAction(input));
         }
         toast.success(isEditMode ? "Medicine updated" : "Medicine created");
         router.refresh();
         onClose();
-      } catch {
-        toast.error("Something went wrong");
+      } catch (err) {
+        toast.error(errorMessage(err));
       }
     });
   }

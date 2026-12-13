@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@jf/auth";
+import { ActionError, action } from "@jf/auth/action";
 import {
   db,
   doserDayOverrides,
@@ -18,7 +19,7 @@ import { type Medicine, getMedicineForUser, resolveMedicineDay } from "./queries
 
 async function getAuthUserId(): Promise<string> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) throw new Error("Unauthorized");
+  if (!session) throw new ActionError("Unauthorized");
   return session.user.id;
 }
 
@@ -30,7 +31,7 @@ type PillTypeInput = {
 
 // ─── Mutation actions ─────────────────────────────────────────────────────────
 
-export async function createMedicineAction(input: {
+export const createMedicineAction = action(async function createMedicineAction(input: {
   name: string;
   cycleStartDate: string;
   daysOff: number;
@@ -48,7 +49,7 @@ export async function createMedicineAction(input: {
         daysOff: input.daysOff,
       })
       .returning();
-    if (!medicine) throw new Error("Failed to create medicine");
+    if (!medicine) throw new ActionError("Failed to create medicine");
 
     await tx.insert(doserPillTypes).values(
       input.types.map((type, index) => ({
@@ -65,9 +66,9 @@ export async function createMedicineAction(input: {
 
   revalidatePath("/", "layout");
   return medicine;
-}
+});
 
-export async function updateMedicineAction(input: {
+export const updateMedicineAction = action(async function updateMedicineAction(input: {
   id: string;
   name: string;
   cycleStartDate: string;
@@ -76,7 +77,7 @@ export async function updateMedicineAction(input: {
 }): Promise<void> {
   const userId = await getAuthUserId();
   const medicine = await getMedicineForUser(input.id, userId);
-  if (!medicine) throw new Error("Medicine not found");
+  if (!medicine) throw new ActionError("Medicine not found");
 
   await withTransaction(async (tx) => {
     await tx
@@ -102,21 +103,21 @@ export async function updateMedicineAction(input: {
   });
 
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * Sets (not toggles) whether a dose was taken on a given day, since the client already computed
  * the next value for its own optimistic update. No-ops on an off day — mirrors the client-side
  * guard as defense-in-depth (e.g. an override could flip the day between page load and tap).
  */
-export async function setDoseTakenAction(input: {
+export const setDoseTakenAction = action(async function setDoseTakenAction(input: {
   medicineId: string;
   date: string;
   taken: boolean;
 }): Promise<void> {
   const userId = await getAuthUserId();
   const medicine = await getMedicineForUser(input.medicineId, userId);
-  if (!medicine) throw new Error("Medicine not found");
+  if (!medicine) throw new ActionError("Medicine not found");
 
   const isOn = await resolveMedicineDay(input.medicineId, input.date);
   if (!isOn) return;
@@ -129,17 +130,17 @@ export async function setDoseTakenAction(input: {
       set: { taken: input.taken, updatedAt: new Date() },
     });
   revalidatePath("/", "layout");
-}
+});
 
 /** Sets a manual on/off override for a specific day, taking precedence over the computed cycle. */
-export async function setDayOverrideAction(input: {
+export const setDayOverrideAction = action(async function setDayOverrideAction(input: {
   medicineId: string;
   date: string;
   isOn: boolean;
 }): Promise<void> {
   const userId = await getAuthUserId();
   const medicine = await getMedicineForUser(input.medicineId, userId);
-  if (!medicine) throw new Error("Medicine not found");
+  if (!medicine) throw new ActionError("Medicine not found");
 
   await db
     .insert(doserDayOverrides)
@@ -149,16 +150,16 @@ export async function setDayOverrideAction(input: {
       set: { isOn: input.isOn, updatedAt: new Date() },
     });
   revalidatePath("/", "layout");
-}
+});
 
 /** Removes a manual override, reverting a day back to its computed cycle value. Idempotent. */
-export async function clearDayOverrideAction(input: {
+export const clearDayOverrideAction = action(async function clearDayOverrideAction(input: {
   medicineId: string;
   date: string;
 }): Promise<void> {
   const userId = await getAuthUserId();
   const medicine = await getMedicineForUser(input.medicineId, userId);
-  if (!medicine) throw new Error("Medicine not found");
+  if (!medicine) throw new ActionError("Medicine not found");
 
   await db
     .delete(doserDayOverrides)
@@ -169,7 +170,7 @@ export async function clearDayOverrideAction(input: {
       )
     );
   revalidatePath("/", "layout");
-}
+});
 
 /**
  * Saves the full set of selected symptoms + note for a day in one batch (no per-toggle round
@@ -177,7 +178,7 @@ export async function clearDayOverrideAction(input: {
  * (AC #5), otherwise upserts the row and replaces its join-table entries wholesale — simpler than
  * diffing added/removed symptoms individually.
  */
-export async function setSymptomLogAction(input: {
+export const setSymptomLogAction = action(async function setSymptomLogAction(input: {
   date: string;
   symptomIds: string[];
   note: string | null;
@@ -201,7 +202,7 @@ export async function setSymptomLogAction(input: {
       set: { note: trimmedNote, updatedAt: new Date() },
     })
     .returning();
-  if (!log) throw new Error("Failed to save symptom log");
+  if (!log) throw new ActionError("Failed to save symptom log");
 
   await db.delete(doserSymptomLogEntries).where(eq(doserSymptomLogEntries.symptomLogId, log.id));
   if (input.symptomIds.length > 0) {
@@ -210,4 +211,4 @@ export async function setSymptomLogAction(input: {
       .values(input.symptomIds.map((symptomId) => ({ symptomLogId: log.id, symptomId })));
   }
   revalidatePath("/", "layout");
-}
+});
