@@ -1,8 +1,7 @@
 import { ExerciseProgressChart } from "@/components/exercise-progress-chart";
 import { getExerciseWithSets } from "@/lib/queries";
-import { auth } from "@jf/auth";
+import { requireUserId } from "@jf/auth";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -45,8 +44,7 @@ export default async function ExerciseDetailPage({
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("gainer");
 
   const result = await getExerciseWithSets(userId, id);
   if (!result) notFound();
