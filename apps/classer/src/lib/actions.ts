@@ -4,6 +4,14 @@ import type { ClasserCardData } from "@/components/classer-card";
 import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import { classerItems, db, withTransaction } from "@jf/db";
+import {
+  type UploadRequest,
+  deleteObjects,
+  deleteReplaced,
+  ownsKey,
+  presignImageUpload,
+  publicUrl,
+} from "@jf/storage";
 import { and, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
@@ -17,8 +25,6 @@ import {
 import { getClasserItemById, updateClasserItemById } from "./item-mutations";
 import type { ClasserCursor, ClasserRow } from "./queries";
 import { getClassers, searchClassers } from "./queries";
-import { deleteS3Object, generatePresignedUploadUrl } from "./s3";
-import { getPublicImageUrl } from "./s3-url";
 
 export type ClasserResult = {
   id: string;
@@ -36,14 +42,14 @@ const getUserId = () => requireAppAccess("classer");
  * comes from the browser, and a stored key is later shown and deleted.
  */
 function assertOwnImageKey(key: string | null, userId: string): void {
-  if (key !== null && !key.startsWith(`classer/${userId}/`)) throw new ActionError("Invalid image");
+  if (key !== null && !ownsKey("classer", userId, key)) throw new ActionError("Invalid image");
 }
 
 export const generatePresignedUploadUrlAction = action(
   async function generatePresignedUploadUrlAction(
-    filename: string
+    request: UploadRequest
   ): Promise<{ key: string; url: string }> {
-    return generatePresignedUploadUrl(filename);
+    return presignImageUpload("classer", await getUserId(), request);
   }
 );
 
@@ -60,7 +66,7 @@ export const createClasserAction = action(async function createClasserAction(inp
     name: input.name,
     description: input.description,
     imageKey: input.imageKey,
-    imageUrl: input.imageKey ? getPublicImageUrl(input.imageKey) : null,
+    imageUrl: input.imageKey ? publicUrl(input.imageKey) : null,
   };
 });
 
@@ -72,7 +78,7 @@ function toCardClasser(row: ClasserRow): ClasserCardData {
     name: row.name,
     description: row.description,
     imageKey: row.imageKey,
-    imageUrl: row.imageKey ? getPublicImageUrl(row.imageKey) : null,
+    imageUrl: row.imageKey ? publicUrl(row.imageKey) : null,
     itemCount: row.itemCount,
     updatedAt: row.updatedAt,
   };
@@ -123,12 +129,8 @@ export const deleteClasserAction = action(async function deleteClasserAction(
     .from(classerItems)
     .where(eq(classerItems.classerId, id));
 
-  await Promise.all([
-    existing.imageKey ? deleteS3Object(existing.imageKey) : Promise.resolve(),
-    ...items.filter((i) => i.imageKey).map((i) => deleteS3Object(i.imageKey!)),
-  ]);
-
   await deleteClasserById(userId, id);
+  await deleteObjects("classer", userId, [existing.imageKey, ...items.map((i) => i.imageKey)]);
   revalidatePath("/", "layout");
 });
 
@@ -146,27 +148,20 @@ export const updateClasserAction = action(async function updateClasserAction(inp
   const existing = await getClasserById(userId, input.id);
   if (!existing) throw new ActionError("Classer not found");
 
-  let newImageKey = input.imageKey;
-
-  if (input.removeImage && existing.imageKey) {
-    await deleteS3Object(existing.imageKey);
-    newImageKey = null;
-  } else if (input.imageKey && input.imageKey !== existing.imageKey && existing.imageKey) {
-    await deleteS3Object(existing.imageKey);
-  }
+  const newImageKey = input.removeImage ? null : input.imageKey;
 
   await updateClasserById(userId, input.id, {
     name: input.name,
     description: input.description,
     imageKey: newImageKey,
   });
-
+  await deleteReplaced("classer", userId, existing.imageKey, newImageKey);
   return {
     id: input.id,
     name: input.name,
     description: input.description,
     imageKey: newImageKey,
-    imageUrl: newImageKey ? getPublicImageUrl(newImageKey) : null,
+    imageUrl: newImageKey ? publicUrl(newImageKey) : null,
   };
 });
 
@@ -243,7 +238,7 @@ export const createItemAction = action(async function createItemAction(input: {
     name: input.name,
     description: input.description,
     imageKey: input.imageKey,
-    imageUrl: input.imageKey ? getPublicImageUrl(input.imageKey) : null,
+    imageUrl: input.imageKey ? publicUrl(input.imageKey) : null,
     rank: input.rank,
   };
 });
@@ -262,14 +257,7 @@ export const updateItemAction = action(async function updateItemAction(input: {
   const existing = await getClasserItemById(userId, input.id);
   if (!existing) throw new ActionError("Item not found");
 
-  let newImageKey = input.imageKey;
-
-  if (input.removeImage && existing.imageKey) {
-    await deleteS3Object(existing.imageKey);
-    newImageKey = null;
-  } else if (input.imageKey && input.imageKey !== existing.imageKey && existing.imageKey) {
-    await deleteS3Object(existing.imageKey);
-  }
+  const newImageKey = input.removeImage ? null : input.imageKey;
 
   if (input.rank === existing.rank) {
     await updateClasserItemById(userId, input.id, {
@@ -278,13 +266,14 @@ export const updateItemAction = action(async function updateItemAction(input: {
       imageKey: newImageKey,
       rank: existing.rank,
     });
+    await deleteReplaced("classer", userId, existing.imageKey, newImageKey);
     revalidatePath(`/classers/${existing.classerId}`);
     return {
       id: input.id,
       name: input.name,
       description: input.description,
       imageKey: newImageKey,
-      imageUrl: newImageKey ? getPublicImageUrl(newImageKey) : null,
+      imageUrl: newImageKey ? publicUrl(newImageKey) : null,
       rank: existing.rank,
     };
   }
@@ -295,7 +284,7 @@ export const updateItemAction = action(async function updateItemAction(input: {
       name: existing.name,
       description: existing.description,
       imageKey: existing.imageKey,
-      imageUrl: existing.imageKey ? getPublicImageUrl(existing.imageKey) : null,
+      imageUrl: existing.imageKey ? publicUrl(existing.imageKey) : null,
       rank: existing.rank,
     };
   }
@@ -366,7 +355,7 @@ export const updateItemAction = action(async function updateItemAction(input: {
       })
       .where(and(eq(classerItems.id, input.id), eq(classerItems.userId, userId)));
   });
-
+  await deleteReplaced("classer", userId, existing.imageKey, newImageKey);
   revalidatePath(`/classers/${existing.classerId}`);
 
   return {
@@ -374,7 +363,7 @@ export const updateItemAction = action(async function updateItemAction(input: {
     name: input.name,
     description: input.description,
     imageKey: newImageKey,
-    imageUrl: newImageKey ? getPublicImageUrl(newImageKey) : null,
+    imageUrl: newImageKey ? publicUrl(newImageKey) : null,
     rank: rankB,
   };
 });
@@ -386,8 +375,6 @@ export const deleteItemAction = action(async function deleteItemAction(input: {
   const userId = await getUserId();
   const existing = await getClasserItemById(userId, input.id);
   if (!existing) throw new ActionError("Item not found");
-
-  if (existing.imageKey) await deleteS3Object(existing.imageKey);
 
   const deletedRank = existing.rank;
 
@@ -417,6 +404,8 @@ export const deleteItemAction = action(async function deleteItemAction(input: {
         )
       );
   });
+
+  await deleteObjects("classer", userId, [existing.imageKey]);
 
   revalidatePath(`/classers/${input.classerId}`);
 });

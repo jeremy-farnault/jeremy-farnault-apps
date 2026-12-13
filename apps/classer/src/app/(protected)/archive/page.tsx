@@ -1,7 +1,7 @@
 import { ArchivedClassersGrid } from "@/components/archived-classers-grid";
 import { getArchivedClassers } from "@/lib/queries";
-import { getPublicImageUrl } from "@/lib/s3-url";
 import { requireUserId } from "@jf/auth";
+import { publicUrl } from "@jf/storage";
 
 export default async function ArchivePage() {
   const userId = await requireUserId("classer");
@@ -11,7 +11,7 @@ export default async function ArchivePage() {
     name: c.name,
     description: c.description,
     imageKey: c.imageKey,
-    imageUrl: c.imageKey ? getPublicImageUrl(c.imageKey) : null,
+    imageUrl: c.imageKey ? publicUrl(c.imageKey) : null,
     itemCount: c.itemCount,
     updatedAt: c.updatedAt,
   }));
