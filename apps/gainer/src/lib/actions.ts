@@ -2,6 +2,7 @@
 
 import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
+import { getTimeZone } from "@jf/auth/settings";
 import { db, gainerExercises, gainerSessionExercises, gainerSessions, gainerSets } from "@jf/db";
 import { and, count, eq, isNull, max, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -44,7 +45,10 @@ async function assertOpenSessionExercise(sessionExerciseId: string, userId: stri
 
 export const startSession = action(async function startSession(): Promise<void> {
   const userId = await requireAppAccess("gainer");
-  const name = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
+  const name = new Date().toLocaleDateString("en-GB", {
+    dateStyle: "long",
+    timeZone: await getTimeZone(),
+  });
   await db.insert(gainerSessions).values({ userId, name });
   revalidatePath("/", "layout");
 });
