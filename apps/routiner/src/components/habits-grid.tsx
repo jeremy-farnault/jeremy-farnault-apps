@@ -2,6 +2,7 @@
 
 import { archiveHabitAction, deleteHabitAction, searchHabitsAction } from "@/lib/actions";
 import type { Habit, HabitLog, SortOption } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, FloatingCTA, Grid } from "@jf/ui";
 import { ClipboardIcon, RepeatIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -81,7 +82,7 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
 
   async function handleArchive(id: string) {
     removeHabit(id);
-    await archiveHabitAction(id);
+    await unwrap(archiveHabitAction(id));
   }
 
   function handleDeleteRequest(id: string) {
@@ -94,7 +95,7 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
     const id = deleteTargetId;
     removeHabit(id);
     try {
-      await deleteHabitAction(id);
+      await unwrap(deleteHabitAction(id));
     } finally {
       setDeleteTargetId(null);
       setIsDeleting(false);
@@ -108,7 +109,7 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
       return;
     }
     setIsSearching(true);
-    const results = await searchHabitsAction(query);
+    const results = await unwrap(searchHabitsAction(query));
     setSearchResults(results);
   }
 
