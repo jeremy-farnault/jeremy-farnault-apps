@@ -73,6 +73,8 @@ const MONTH_STYLES = {
   name: { month: "short" },
   /** "December" */
   longName: { month: "long" },
+  /** "D" */
+  narrow: { month: "narrow" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 export type MonthStyle = keyof typeof MONTH_STYLES;
