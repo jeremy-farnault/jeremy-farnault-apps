@@ -3,10 +3,12 @@
 import { archiveClasserAction, fetchClassersAction, searchClassersAction } from "@/lib/actions";
 import type { ClasserResult } from "@/lib/actions";
 import type { ClasserCursor } from "@/lib/queries";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { FloatingCTA, Grid, SearchInput, Select, SelectItem } from "@jf/ui";
 import { ListNumbersIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Breadcrumb } from "./breadcrumb";
 import type { ClasserCardData } from "./classer-card";
 import { ClasserCard } from "./classer-card";
@@ -96,7 +98,7 @@ export function ClassersGrid({ initialClassers, initialNextCursor, sort }: Props
       ([entry]) => {
         if (entry?.isIntersecting) {
           setLoading(true);
-          fetchClassersAction(nextCursor)
+          unwrap(fetchClassersAction(nextCursor))
             .then(({ classers: newClassers, nextCursor: newCursor }) => {
               setClassers((prev) => [...prev, ...newClassers]);
               setNextCursor(newCursor);
@@ -119,8 +121,10 @@ export function ClassersGrid({ initialClassers, initialNextCursor, sort }: Props
     }
     setSearchLoading(true);
     try {
-      const results = await searchClassersAction(query);
+      const results = await unwrap(searchClassersAction(query));
       setSearchResults(results);
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setSearchLoading(false);
     }
@@ -172,8 +176,12 @@ export function ClassersGrid({ initialClassers, initialNextCursor, sort }: Props
                     setModalOpen(true);
                   }}
                   onArchive={async () => {
-                    await archiveClasserAction(classer.id);
-                    handleClasserArchived(classer.id);
+                    try {
+                      await unwrap(archiveClasserAction(classer.id));
+                      handleClasserArchived(classer.id);
+                    } catch (err) {
+                      toast.error(errorMessage(err));
+                    }
                   }}
                 />
               ))}

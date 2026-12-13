@@ -1,9 +1,11 @@
 "use client";
 
 import { deleteClasserAction, restoreClasserAction } from "@/lib/actions";
+import { errorMessage, unwrap } from "@jf/auth/action";
 import { ActionModal, Grid } from "@jf/ui";
 import { ArchiveIcon } from "@phosphor-icons/react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { ArchivedClasserCard } from "./archived-classer-card";
 import { Breadcrumb } from "./breadcrumb";
 import type { ClasserCardData } from "./classer-card";
@@ -22,8 +24,12 @@ export function ArchivedClassersGrid({ classers: initialClassers }: Props) {
   }
 
   async function handleRestore(id: string) {
-    remove(id);
-    await restoreClasserAction(id);
+    try {
+      await unwrap(restoreClasserAction(id));
+      remove(id);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
   }
 
   async function handleDeleteConfirm() {
@@ -32,7 +38,9 @@ export function ArchivedClassersGrid({ classers: initialClassers }: Props) {
     const id = deleteTargetId;
     remove(id);
     try {
-      await deleteClasserAction(id);
+      await unwrap(deleteClasserAction(id));
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setDeleteTargetId(null);
       setIsDeleting(false);
