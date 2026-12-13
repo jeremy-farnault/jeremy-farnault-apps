@@ -1,11 +1,9 @@
 import { PlacerClient } from "@/components/placer-client";
 import { getCategories, getSpots } from "@/lib/queries";
-import { auth } from "@jf/auth";
-import { headers } from "next/headers";
+import { requireUserId } from "@jf/auth";
 
 export default async function PlacerPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const userId = session?.user.id ?? "";
+  const userId = await requireUserId("placer");
 
   const [categories, spots] = await Promise.all([getCategories(userId), getSpots(userId)]);
 
