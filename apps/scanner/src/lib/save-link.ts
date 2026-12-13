@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db, scannerItems, scannerLinks, scannerPriceChecks, withTransaction } from "@jf/db";
+import { scannerItems, scannerLinks, scannerPriceChecks, withTransaction } from "@jf/db";
 import { eq } from "drizzle-orm";
 
 import {
