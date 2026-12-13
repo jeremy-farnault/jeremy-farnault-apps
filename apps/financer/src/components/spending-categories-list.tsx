@@ -3,6 +3,7 @@
 import { deleteSpendingCategory, updateSpendingCategory } from "@/lib/actions";
 import { FALLBACK_COLOR, SPENDING_CATEGORY_COLORS } from "@/lib/constants";
 import type { SpendingCategoryRow } from "@/lib/queries";
+import { unwrap } from "@jf/auth/action";
 import { ActionModal, TextInput } from "@jf/ui";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -32,7 +33,7 @@ export function SpendingCategoriesList({ categories }: SpendingCategoriesListPro
     if (!editingCategory || !name.trim()) return;
     startTransition(async () => {
       try {
-        await updateSpendingCategory(editingCategory.id, { name });
+        await unwrap(updateSpendingCategory(editingCategory.id, { name }));
         toast.success("Category updated");
         handleEditClose();
       } catch (err) {
@@ -45,7 +46,7 @@ export function SpendingCategoriesList({ categories }: SpendingCategoriesListPro
     if (!deletingCategory) return;
     startTransition(async () => {
       try {
-        await deleteSpendingCategory(deletingCategory.id);
+        await unwrap(deleteSpendingCategory(deletingCategory.id));
         toast.success("Category deleted");
         setDeletingCategory(null);
       } catch (err) {

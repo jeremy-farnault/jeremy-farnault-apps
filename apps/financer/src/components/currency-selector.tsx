@@ -2,6 +2,7 @@
 
 import { setHomeCurrency } from "@/lib/actions";
 import { CURRENCIES, CURRENCY_FLAGS } from "@/lib/constants";
+import { unwrap } from "@jf/auth/action";
 import { cn } from "@jf/ui";
 import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
@@ -11,7 +12,7 @@ export function CurrencySelector({ homeCurrency }: { homeCurrency: string }) {
 
   async function select(currency: string) {
     setOpen(false);
-    await setHomeCurrency(currency);
+    await unwrap(setHomeCurrency(currency));
   }
 
   return (

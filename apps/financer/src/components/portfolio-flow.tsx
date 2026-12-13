@@ -1,6 +1,7 @@
 "use client";
 
 import { clearFlow, setFlow } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import { TextInput } from "@jf/ui";
 import { CheckIcon, XIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -42,7 +43,7 @@ export function FlowField({
     }
     startTransition(async () => {
       try {
-        await setFlow(sourceId, month, value);
+        await unwrap(setFlow(sourceId, month, value));
         toast.success(`${name}'s net flow saved`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -53,7 +54,7 @@ export function FlowField({
   function clear() {
     startTransition(async () => {
       try {
-        await clearFlow(sourceId, month);
+        await unwrap(clearFlow(sourceId, month));
         toast.success(`${name}'s net flow cleared`);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
