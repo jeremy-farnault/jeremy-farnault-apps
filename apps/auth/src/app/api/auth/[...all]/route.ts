@@ -1,11 +1,8 @@
 import { auth } from "@jf/auth";
+import { isTrustedOrigin } from "@jf/auth/origins";
 
-function getAllowedOrigins(): string[] {
-  return (process.env.TRUSTED_ORIGINS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+// The apps call this route from their own subdomains (session reads, sign-out), so a trusted
+// origin gets CORS headers with credentials. The same origins Better Auth trusts.
 
 function withCors(response: Response, origin: string): Response {
   const headers = new Headers(response.headers);
@@ -19,37 +16,25 @@ function withCors(response: Response, origin: string): Response {
   });
 }
 
-export async function GET(request: Request) {
+async function handle(request: Request): Promise<Response> {
   const origin = request.headers.get("origin");
   const response = await auth.handler(request);
-  if (origin && getAllowedOrigins().includes(origin)) {
-    return withCors(response, origin);
-  }
-  return response;
+  return isTrustedOrigin(origin) ? withCors(response, origin) : response;
 }
 
-export async function POST(request: Request) {
-  const origin = request.headers.get("origin");
-  const response = await auth.handler(request);
-  if (origin && getAllowedOrigins().includes(origin)) {
-    return withCors(response, origin);
-  }
-  return response;
-}
+export { handle as GET, handle as POST };
 
 export async function OPTIONS(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && getAllowedOrigins().includes(origin)) {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": origin,
-        "Access-Control-Allow-Credentials": "true",
-        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization",
-        Vary: "Origin",
-      },
-    });
-  }
-  return new Response(null, { status: 403 });
+  if (!isTrustedOrigin(origin)) return new Response(null, { status: 403 });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      Vary: "Origin",
+    },
+  });
 }
