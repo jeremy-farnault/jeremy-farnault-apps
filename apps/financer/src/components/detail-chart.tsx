@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@jf/ui";
+import { ChartTooltipBox, ChartTooltipDot, cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount, formatCompact } from "@jf/ui/numbers";
 import { useState } from "react";
@@ -36,14 +36,7 @@ function DetailTooltip({
   if (!items.length) return null;
 
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ color: "var(--text-inverse)", margin: "0 0 4px 0" }}>
         {formatMonth(label ?? "", "compact")}
       </p>
@@ -52,22 +45,13 @@ function DetailTooltip({
           key={item.dataKey}
           style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-inverse)" }}
         >
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: "50%",
-              backgroundColor: item.color,
-              flexShrink: 0,
-              display: "inline-block",
-            }}
-          />
+          <ChartTooltipDot color={item.color} />
           <span>
             {item.name}: {formatAmount(item.value ?? 0)}
           </span>
         </div>
       ))}
-    </div>
+    </ChartTooltipBox>
   );
 }
 

@@ -15,7 +15,7 @@ import {
   type PortfolioPictureName,
 } from "@/lib/portfolio";
 import { unwrap } from "@jf/auth/action";
-import { Button, TextInput, cn } from "@jf/ui";
+import { Button, TextInput, chartTooltipStyles, cn } from "@jf/ui";
 import { formatAmount, formatShare } from "@jf/ui/numbers";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useId, useState, useTransition } from "react";
@@ -145,14 +145,6 @@ function AllocationChart({
   buckets: AllocationBucket[];
   homeCurrency: string;
 }) {
-  const tooltipStyle = {
-    fontSize: 11,
-    borderRadius: 12,
-    backgroundColor: "var(--text-secondary)",
-    border: "none",
-  };
-  const tooltipTextStyle = { color: "var(--text-inverse)" };
-
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-sm font-medium text-(--text)">{dimension.title}</h2>
@@ -178,9 +170,7 @@ function AllocationChart({
                 `${homeCurrency} ${formatAmount(Number(value), 0)}`,
                 dimension.label(String(name)),
               ]}
-              contentStyle={tooltipStyle}
-              labelStyle={tooltipTextStyle}
-              itemStyle={tooltipTextStyle}
+              {...chartTooltipStyles}
               isAnimationActive={false}
             />
           </PieChart>

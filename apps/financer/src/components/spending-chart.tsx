@@ -2,6 +2,7 @@
 
 import { FALLBACK_COLOR } from "@/lib/constants";
 import type { SpendingRow } from "@/lib/queries";
+import { chartTooltipStyles } from "@jf/ui";
 import { formatAmount } from "@jf/ui/numbers";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
@@ -13,14 +14,6 @@ export function SpendingChart({
   categoryColors: Record<string, string>;
 }) {
   if (data.length === 0) return null;
-
-  const tooltipStyle = {
-    fontSize: 11,
-    borderRadius: 12,
-    backgroundColor: "var(--text-secondary)",
-    border: "none",
-  };
-  const tooltipTextStyle = { color: "var(--text-inverse)" };
 
   return (
     <div>
@@ -44,9 +37,7 @@ export function SpendingChart({
               formatAmount(Number(value)),
               `${name} · ${(item.payload as SpendingRow | undefined)?.currency ?? ""}`,
             ]}
-            contentStyle={tooltipStyle}
-            labelStyle={tooltipTextStyle}
-            itemStyle={tooltipTextStyle}
+            {...chartTooltipStyles}
             isAnimationActive={false}
           />
         </PieChart>

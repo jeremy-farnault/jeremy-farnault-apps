@@ -3,7 +3,7 @@
 import { setFiAssumptions } from "@/lib/actions";
 import type { FiProgress } from "@/lib/insights";
 import { unwrap } from "@jf/auth/action";
-import { Button, TextInput } from "@jf/ui";
+import { Button, ChartTooltipBox, TextInput } from "@jf/ui";
 import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import { useId, useState, useTransition } from "react";
 import {
@@ -45,20 +45,12 @@ function PathTooltip({
   const point = payload?.[0];
   if (!active || !point) return null;
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: 0 }}>
         In {point.payload?.year} {point.payload?.year === 1 ? "year" : "years"}:{" "}
         {formatMoney(point.value ?? 0, currency)}
       </p>
-    </div>
+    </ChartTooltipBox>
   );
 }
 

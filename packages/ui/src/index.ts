@@ -10,6 +10,7 @@ export * from "./components/app-shell";
 export * from "./components/app-switcher";
 export * from "./components/button";
 export * from "./components/card";
+export * from "./components/chart-tooltip";
 export * from "./components/changelog";
 export * from "./components/changelog-modal";
 export * from "./components/divider";

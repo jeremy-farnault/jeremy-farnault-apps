@@ -2,6 +2,7 @@
 
 import { type HabitType, minutesToTime, prepareChartData } from "@/lib/chart-data";
 import type { HabitLog } from "@/lib/queries";
+import { chartTooltipStyles } from "@jf/ui";
 import {
   Bar,
   BarChart,
@@ -53,15 +54,6 @@ export function HabitChart({ logs, type, color, from, to }: HabitChartProps) {
 
   const commonMargin = { top: 4, right: 8, left: -28, bottom: 0 };
 
-  const tooltipStyle = {
-    fontSize: 11,
-    zIndex: 50,
-    borderRadius: 12,
-    // grey-700 in light, so the tooltip looks the same; a light chip in dark.
-    backgroundColor: "var(--text-secondary)",
-  };
-  const tooltipTextStyle = { color: "var(--text-inverse)" };
-
   if (type === "boolean") {
     const rangeDays = (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000;
     const barSize = rangeDays > 180 ? 2 : rangeDays > 60 ? 4 : 8;
@@ -86,9 +78,7 @@ export function HabitChart({ logs, type, color, from, to }: HabitChartProps) {
             <Tooltip
               formatter={(value) => [value === 1 ? "Done" : "Not done", ""]}
               labelFormatter={(label) => formatXTick(label as string)}
-              contentStyle={tooltipStyle}
-              labelStyle={tooltipTextStyle}
-              itemStyle={tooltipTextStyle}
+              {...chartTooltipStyles}
               isAnimationActive={false}
             />
             <Bar dataKey="value" fill="currentColor" radius={[3, 3, 0, 0]} barSize={barSize} />
@@ -118,9 +108,7 @@ export function HabitChart({ logs, type, color, from, to }: HabitChartProps) {
           <Tooltip
             formatter={(value) => [formatValue(value), type === "time" ? "Time" : "Value"]}
             labelFormatter={(label) => formatXTick(label as string)}
-            contentStyle={tooltipStyle}
-            labelStyle={tooltipTextStyle}
-            itemStyle={tooltipTextStyle}
+            {...chartTooltipStyles}
             isAnimationActive={false}
           />
           <Line

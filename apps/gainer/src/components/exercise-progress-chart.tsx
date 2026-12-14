@@ -1,6 +1,7 @@
 "use client";
 
 import { formatDuration, formatPace } from "@/lib/format";
+import { chartTooltipStyles } from "@jf/ui";
 import {
   CartesianGrid,
   Line,
@@ -61,15 +62,7 @@ export function ExerciseProgressChart({ data, chartType, valueLabel }: ExerciseP
         <Tooltip
           formatter={(v) => [formatValue(v as number), valueLabel]}
           labelFormatter={(label) => formatDate(label as string)}
-          contentStyle={{
-            fontSize: 11,
-            borderRadius: 12,
-            // grey-700 in light, so the tooltip looks the same; a light chip in dark.
-            backgroundColor: "var(--text-secondary)",
-            border: "none",
-          }}
-          labelStyle={{ color: "var(--text-inverse)" }}
-          itemStyle={{ color: "var(--text-inverse)" }}
+          {...chartTooltipStyles}
           isAnimationActive={false}
         />
         <Line
