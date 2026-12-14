@@ -1,43 +1,58 @@
+import { sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { boolean, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
 // ─── Folders ─────────────────────────────────────────────────────────────────
 
-export const folders = pgTable("folders", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  parentFolderId: uuid("parent_folder_id").references((): AnyPgColumn => folders.id, {
-    onDelete: "cascade",
-  }),
-  name: text("name").notNull(),
-  color: text("color"),
-  archivedAt: timestamp("archived_at"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const folders = pgTable(
+  "folders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    parentFolderId: uuid("parent_folder_id").references((): AnyPgColumn => folders.id, {
+      onDelete: "cascade",
+    }),
+    name: text("name").notNull(),
+    color: text("color"),
+    archivedAt: timestamp("archived_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("folders_user_id_idx").on(table.userId),
+    index("folders_parent_folder_id_idx").on(table.parentFolderId),
+  ]
+);
 
 // ─── Notes ───────────────────────────────────────────────────────────────────
 
-export const notes = pgTable("notes", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  parentFolderId: uuid("parent_folder_id").references(() => folders.id, {
-    onDelete: "cascade",
-  }),
-  title: text("title"),
-  body: text("body"),
-  backgroundColor: text("background_color"),
-  archivedAt: timestamp("archived_at"),
-  pinned: boolean("pinned").notNull().default(false),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    parentFolderId: uuid("parent_folder_id").references(() => folders.id, {
+      onDelete: "cascade",
+    }),
+    title: text("title"),
+    body: text("body"),
+    backgroundColor: text("background_color"),
+    archivedAt: timestamp("archived_at"),
+    pinned: boolean("pinned").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("notes_user_id_idx").on(table.userId),
+    index("notes_parent_folder_id_idx").on(table.parentFolderId),
+  ]
+);
 
 // ─── Reminders ───────────────────────────────────────────────────────────────
 
@@ -49,33 +64,45 @@ export const repeatRuleEnum = pgEnum("repeat_rule", [
   "YEARLY",
 ]);
 
-export const reminders = pgTable("reminders", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  noteId: uuid("note_id")
-    .notNull()
-    .references(() => notes.id, { onDelete: "cascade" }),
-  blockId: text("block_id").notNull(),
-  title: text("title").notNull(),
-  scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
-  repeatRule: repeatRuleEnum("repeat_rule").notNull().default("NONE"),
-  firedAt: timestamp("fired_at", { withTimezone: true }),
-  isDone: boolean("is_done").notNull().default(false),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    noteId: uuid("note_id")
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    blockId: text("block_id").notNull(),
+    title: text("title").notNull(),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    repeatRule: repeatRuleEnum("repeat_rule").notNull().default("NONE"),
+    firedAt: timestamp("fired_at", { withTimezone: true }),
+    isDone: boolean("is_done").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("reminders_user_id_idx").on(table.userId),
+    index("reminders_note_id_idx").on(table.noteId),
+    index("reminders_due_idx").on(table.scheduledAt).where(sql`${table.isDone} = false`),
+  ]
+);
 
 // ─── Push Subscriptions ───────────────────────────────────────────────────────
 
-export const pushSubscriptions = pgTable("push_subscriptions", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  endpoint: text("endpoint").notNull().unique(),
-  p256dh: text("p256dh").notNull(),
-  auth: text("auth").notNull(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("push_subscriptions_user_id_idx").on(table.userId)]
+);

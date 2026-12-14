@@ -37,5 +37,8 @@ export const placerSpots = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("placer_spots_user_id_idx").on(table.userId)]
+  (table) => [
+    index("placer_spots_user_id_idx").on(table.userId),
+    index("placer_spots_category_id_idx").on(table.categoryId),
+  ]
 );

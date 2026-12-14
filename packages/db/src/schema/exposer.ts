@@ -43,19 +43,23 @@ export const exposerItems = pgTable(
   ]
 );
 
-export const exposerPhotos = pgTable("exposer_photos", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  itemId: uuid("item_id")
-    .notNull()
-    .references(() => exposerItems.id, { onDelete: "cascade" }),
-  storageKey: text("storage_key").notNull(),
-  // Display order within the item (read as `position ASC`).
-  position: integer("position").notNull(),
-  // Intrinsic dimensions, used to reserve layout space and prevent reflow.
-  width: integer("width").notNull(),
-  height: integer("height").notNull(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+export const exposerPhotos = pgTable(
+  "exposer_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => exposerItems.id, { onDelete: "cascade" }),
+    storageKey: text("storage_key").notNull(),
+    // Display order within the item (read as `position ASC`).
+    position: integer("position").notNull(),
+    // Intrinsic dimensions, used to reserve layout space and prevent reflow.
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("exposer_photos_item_id_position_idx").on(table.itemId, table.position)]
+);
 
 export const exposerTags = pgTable(
   "exposer_tags",
@@ -82,5 +86,8 @@ export const exposerItemTags = pgTable(
       .notNull()
       .references(() => exposerTags.id, { onDelete: "cascade" }),
   },
-  (table) => [primaryKey({ columns: [table.itemId, table.tagId] })]
+  (table) => [
+    primaryKey({ columns: [table.itemId, table.tagId] }),
+    index("exposer_item_tags_tag_id_idx").on(table.tagId),
+  ]
 );
