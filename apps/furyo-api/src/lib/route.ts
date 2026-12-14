@@ -8,7 +8,8 @@ type Handler = (request: NextRequest, userId: string) => Promise<Response>;
 /**
  * CORS for the origins `allowed` accepts, then the session: the user id comes from the
  * session cookie, never the body. A disallowed origin gets a 403 and no CORS headers; a
- * missing session gets a 401 that carries them, so the caller can read it as "not logged in".
+ * missing session gets a 401 that carries them, so the caller can read it as "not logged in",
+ * and so does a 500 from a handler that throws.
  */
 export function withSession(allowed: OriginPolicy, handler: Handler) {
   return async (request: NextRequest): Promise<Response> => {
@@ -22,7 +23,14 @@ export function withSession(allowed: OriginPolicy, handler: Handler) {
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: cors });
     }
-    const response = await handler(request, session.user.id);
+    let response: Response;
+    try {
+      response = await handler(request, session.user.id);
+    } catch (error) {
+      // Still with CORS headers: without them the browser reports a CORS error, not a 500.
+      console.error("[furyo-api]", error);
+      response = NextResponse.json({ error: "Server error" }, { status: 500 });
+    }
     for (const [key, value] of Object.entries(cors)) response.headers.set(key, value);
     return response;
   };
