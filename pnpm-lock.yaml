@@ -76,7 +76,7 @@ importers:
         version: 4.0.1
       serwist:
         specifier: ^9.0.0
-        version: 9.5.7(browserslist@4.28.1)(typescript@5.9.3)
+        version: 9.5.7(browserslist@4.28.2)(typescript@5.9.3)
     devDependencies:
       '@jf/config':
         specifier: workspace:*
@@ -1310,6 +1310,12 @@ importers:
       '@jf/ui':
         specifier: workspace:*
         version: link:../ui
+      '@serwist/next':
+        specifier: ^9.0.0
+        version: 9.5.7(next@15.5.14(@opentelemetry/api@1.9.1)(@playwright/test@1.59.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
+      serwist:
+        specifier: ^9.0.0
+        version: 9.5.7(browserslist@4.28.1)(typescript@5.9.3)
     devDependencies:
       '@jf/config':
         specifier: workspace:*
