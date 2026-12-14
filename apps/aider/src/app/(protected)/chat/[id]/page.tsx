@@ -3,12 +3,16 @@ import { getConversationWithMessages } from "@/lib/queries";
 import { getSession } from "@jf/auth";
 import { redirect } from "next/navigation";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default async function ConversationPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  // Anything but a UUID would fail in the database: a new chat instead.
+  if (!UUID.test(id)) redirect("/");
   const session = await getSession();
   if (!session) redirect("/");
 
