@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const placerEntries: ChangelogEntry[] = [
   {
+    id: "placer-search-on-enter",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Searching for a place no longer hangs",
+    description:
+      "Typing coordinates in the search bar could freeze the page; now it goes straight to them. Saved spots still filter as you type, and addresses are looked up when you press Enter, as OpenStreetMap asks. The map credits OpenStreetMap.",
+    apps: ["placer"],
+  },
+  {
     id: "placer-launch",
     date: "2026-06-15",
     kind: "new",

@@ -1,17 +1,10 @@
 "use client";
 
-import { type NominatimAddress, formatAddress } from "@/lib/format-address";
+import { usePlaceSearch } from "@/hooks/use-place-search";
+import { formatAddress } from "@/lib/format-address";
 import type { CategoryRow, SpotRow } from "@/lib/queries";
 import { Select, SelectItem, TextInput, Tooltip } from "@jf/ui";
-import { useEffect, useState } from "react";
-
-type NominatimResult = {
-  place_id: number;
-  display_name: string;
-  lat: string;
-  lon: string;
-  address?: NominatimAddress;
-};
+import { useState } from "react";
 
 type SearchResult =
   | { kind: "spot"; spot: SpotRow }
@@ -46,8 +39,7 @@ export function MapSearchBar({
   onPinLocation,
 }: MapSearchBarProps) {
   const [query, setQuery] = useState("");
-  const [nominatimResults, setNominatimResults] = useState<NominatimResult[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const places = usePlaceSearch();
   const [showResults, setShowResults] = useState(false);
 
   const coordMatch = parseCoordinates(query);
@@ -58,27 +50,11 @@ export function MapSearchBar({
       ? spots.filter((s) => s.name.toLowerCase().includes(trimmed.toLowerCase())).slice(0, 5)
       : [];
 
-  useEffect(() => {
-    if (coordMatch || trimmed.length < 2) {
-      setNominatimResults([]);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setIsLoading(true);
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=json&limit=5&addressdetails=1`
-        );
-        const data: NominatimResult[] = await res.json();
-        setNominatimResults(data);
-      } catch {
-        setNominatimResults([]);
-      } finally {
-        setIsLoading(false);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [trimmed, coordMatch]);
+  // Places show only for the query they answer: typing on hides them until the next Enter.
+  const nominatimResults = places.searched === trimmed ? places.results : [];
+  const isLoading = places.loading;
+  // Enter searches places (OpenStreetMap allows no search-as-you-type); spots filter live.
+  const canSearchPlaces = !coordMatch && trimmed.length >= 2 && places.searched !== trimmed;
 
   const results: SearchResult[] = [
     ...(coordMatch ? [{ kind: "coordinates" as const, ...coordMatch }] : []),
@@ -93,7 +69,7 @@ export function MapSearchBar({
       : []),
   ];
 
-  const showDropdown = showResults && (results.length > 0 || isLoading);
+  const showDropdown = showResults && (results.length > 0 || isLoading || canSearchPlaces);
 
   function handleSelect(result: SearchResult) {
     if (result.kind === "spot") {
@@ -103,6 +79,7 @@ export function MapSearchBar({
       onPinLocation?.({ lat: result.lat, lng: result.lng });
     }
     setQuery("");
+    places.clear();
     setShowResults(false);
   }
 
@@ -123,13 +100,22 @@ export function MapSearchBar({
             setQuery(v);
             setShowResults(true);
           }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || !canSearchPlaces) return;
+            e.preventDefault();
+            setShowResults(true);
+            places.search(trimmed);
+          }}
           placeholder="Search spots, addresses, coordinates…"
         />
 
         {showDropdown && (
           <div className="absolute left-0 right-0 top-full mt-1 overflow-hidden rounded-xl border border-(--border) bg-(--card) shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]">
-            {isLoading && !coordMatch && results.length === 0 && (
-              <p className="px-3 py-2 text-xs text-(--text-muted)">Searching…</p>
+            {isLoading && !coordMatch && (
+              <p className="px-3 py-2 text-xs text-(--text-muted)">Searching places…</p>
+            )}
+            {!isLoading && canSearchPlaces && (
+              <p className="px-3 py-2 text-xs text-(--text-subtle)">Press Enter to search places</p>
             )}
 
             {coordMatch && (

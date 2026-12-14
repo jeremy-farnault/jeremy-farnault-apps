@@ -308,11 +308,14 @@ export function PlacerMap({
             minZoom={3}
             doubleClickZoom={false}
             style={{ height: "100%", width: "100%" }}
-            attributionControl={false}
             zoomControl={false}
             className="greyscale-map"
           >
-            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <TileLayer
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              // OpenStreetMap's tile policy requires this credit on the map.
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            />
             <MapRefCapture mapRef={mapRef} />
             <MapDoubleClick onDoubleClick={onMapDoubleClick} />
             <MapMotion onMotionStart={handleMotionStart} onMotionEnd={handleMotionEnd} />

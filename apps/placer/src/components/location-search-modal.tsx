@@ -1,16 +1,9 @@
 "use client";
 
-import { type NominatimAddress, formatAddress } from "@/lib/format-address";
+import { type NominatimResult, usePlaceSearch } from "@/hooks/use-place-search";
+import { formatAddress } from "@/lib/format-address";
 import { ActionModal, TextInput, Tooltip } from "@jf/ui";
 import { useEffect, useState } from "react";
-
-type NominatimResult = {
-  place_id: number;
-  display_name: string;
-  lat: string;
-  lon: string;
-  address?: NominatimAddress;
-};
 
 export type SelectedLocation = {
   lat: number;
@@ -26,37 +19,14 @@ interface LocationSearchModalProps {
 
 export function LocationSearchModal({ isOpen, onClose, onSelect }: LocationSearchModalProps) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<NominatimResult[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const { results, loading: isLoading, searched, search, clear } = usePlaceSearch();
 
   useEffect(() => {
     if (!isOpen) {
       setQuery("");
-      setResults([]);
+      clear();
     }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setIsLoading(true);
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5&addressdetails=1`
-        );
-        const data: NominatimResult[] = await res.json();
-        setResults(data);
-      } catch {
-        setResults([]);
-      } finally {
-        setIsLoading(false);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [query]);
+  }, [isOpen, clear]);
 
   function handleSelect(result: NominatimResult) {
     onSelect({
@@ -66,7 +36,9 @@ export function LocationSearchModal({ isOpen, onClose, onSelect }: LocationSearc
     });
   }
 
-  const showNoResults = !isLoading && query.trim().length > 0 && results.length === 0;
+  // Results show for the query they answer; Enter searches (no search-as-you-type on OSM).
+  const current = searched !== null && searched === query.trim();
+  const showNoResults = !isLoading && current && results.length === 0;
 
   return (
     <ActionModal
@@ -79,12 +51,17 @@ export function LocationSearchModal({ isOpen, onClose, onSelect }: LocationSearc
           <TextInput
             value={query}
             onChange={setQuery}
-            placeholder="Search for an address…"
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              search(query);
+            }}
+            placeholder="Search for an address, then press Enter"
             autoFocus
           />
           {isLoading && <p className="text-xs text-(--text-muted)">Searching…</p>}
           {showNoResults && <p className="text-xs text-(--text-muted)">No results found.</p>}
-          {results.length > 0 && (
+          {current && results.length > 0 && (
             <ul className="flex flex-col gap-0.5">
               {results.map((r) => {
                 const short = r.address ? formatAddress(r.address) : r.display_name;
