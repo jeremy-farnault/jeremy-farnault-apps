@@ -1,5 +1,5 @@
 import { RemindersBell } from "@/components/reminders-bell";
-import { UserMenuConnected } from "@/components/user-menu-connected";
+import { UserMenuConnected } from "@jf/app-shell/user-menu";
 import { getViewerRole } from "@jf/auth";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
 import { AppShell, ThemeSync, TooltipProvider, ViewerRoleProvider } from "@jf/ui";

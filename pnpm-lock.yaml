@@ -32,6 +32,9 @@ importers:
 
   apps/aider:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -185,6 +188,9 @@ importers:
 
   apps/classer:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -258,6 +264,9 @@ importers:
 
   apps/doser:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -404,6 +413,9 @@ importers:
 
   apps/financer:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -526,6 +538,9 @@ importers:
 
   apps/gainer:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -651,6 +666,9 @@ importers:
 
   apps/journaler:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -724,6 +742,9 @@ importers:
 
   apps/noter:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -809,6 +830,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.2.4)
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -879,6 +903,9 @@ importers:
 
   apps/placer:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -961,6 +988,9 @@ importers:
 
   apps/routiner:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -1028,6 +1058,9 @@ importers:
 
   apps/scanner:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -1104,6 +1137,9 @@ importers:
 
   apps/tracer:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -1180,6 +1216,9 @@ importers:
 
   apps/unifier:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -1247,6 +1286,43 @@ importers:
       tailwindcss:
         specifier: ^4.0.0
         version: 4.2.2
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.15)(@vitest/ui@3.2.4)(jiti@2.6.1)(jsdom@26.1.0)(lightningcss@1.32.0)(tsx@4.21.0)(yaml@2.8.3)
+
+  packages/app-shell:
+    dependencies:
+      '@jf/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@jf/ui':
+        specifier: workspace:*
+        version: link:../ui
+    devDependencies:
+      '@jf/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.19.15
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.2.3(@types/react@19.2.14)
+      next:
+        specifier: ^15.2.0
+        version: 15.5.14(@opentelemetry/api@1.9.1)(@playwright/test@1.59.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      react:
+        specifier: ^19.0.0
+        version: 19.2.4
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.2.4(react@19.2.4)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3

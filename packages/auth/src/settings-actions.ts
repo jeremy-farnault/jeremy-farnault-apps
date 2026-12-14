@@ -2,6 +2,7 @@
 
 import { SUPPORTED_CURRENCIES, type SupportedCurrency, db, userSettings } from "@jf/db";
 import { THEME_COOKIE, type Theme, isTheme } from "@jf/ui/theme";
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { auth } from "./auth";
 import { getUserSettings, isSupportedCurrency, themeCookieOptions } from "./settings";
@@ -60,8 +61,9 @@ export async function getHomeCurrencySetting(): Promise<{
 }
 
 /**
- * Saves the signed-in user's home currency, used by every app that converts amounts. The
- * value arrives from the client, so it is checked before anything is written.
+ * Saves the signed-in user's home currency, used by every app that converts amounts, and
+ * re-renders the open app so its amounts follow. The value arrives from the client, so it is
+ * checked before anything is written.
  */
 export async function setHomeCurrency(currency: string): Promise<void> {
   if (!isSupportedCurrency(currency)) throw new Error("Invalid currency");
@@ -76,4 +78,5 @@ export async function setHomeCurrency(currency: string): Promise<void> {
       target: userSettings.userId,
       set: { homeCurrency: currency, updatedAt: new Date() },
     });
+  revalidatePath("/", "layout");
 }

@@ -13,6 +13,7 @@
     "clean": "rimraf .next dist"
   },
   "dependencies": {
+    "@jf/app-shell": "workspace:*",
     "@jf/auth": "workspace:*",
     "@jf/changelog": "workspace:*",
     "@jf/db": "workspace:*",
