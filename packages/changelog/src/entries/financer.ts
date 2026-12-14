@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-log-all-or-nothing",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Logging income or assets saves every row, or none",
+    description:
+      "A failed save could keep some rows of a month and lose others, and trying again added the kept ones twice. Now the whole month saves at once or not at all. Each row shows its source's currency instead of a currency picker that was ignored.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-one-home-currency",
     date: "2026-12-14",
     kind: "fixed",

@@ -1,6 +1,6 @@
 "use client";
 
-import { addAssetEntry, createAssetSource } from "@/lib/actions";
+import { addAssetEntries, createAssetSource } from "@/lib/actions";
 import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/lib/asset-kinds";
 import { CURRENCIES } from "@/lib/constants";
 import type { AssetSourceRow } from "@/lib/queries";
@@ -13,13 +13,13 @@ import { toast } from "sonner";
 
 interface AssetsCtaProps {
   viewedMonth: string;
-  homeCurrency: string;
   sources: AssetSourceRow[];
 }
 
-type AssetLogRow = { sourceId: string; currency: string; value: string };
+// An entry is always in its source's currency, so a row has none of its own.
+type AssetLogRow = { sourceId: string; value: string };
 
-export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps) {
+export function AssetsCta({ viewedMonth, sources }: AssetsCtaProps) {
   // Add source modal state
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [name, setName] = useState("");
@@ -30,9 +30,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
 
   // Bulk log modal state
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [rows, setRows] = useState<AssetLogRow[]>([
-    { sourceId: "", currency: homeCurrency, value: "" },
-  ]);
+  const [rows, setRows] = useState<AssetLogRow[]>([{ sourceId: "", value: "" }]);
   const [rowErrors, setRowErrors] = useState<(string | undefined)[]>([undefined]);
   const [isBulkPending, startBulkTransition] = useTransition();
 
@@ -65,12 +63,12 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
 
   function handleBulkClose() {
     setBulkOpen(false);
-    setRows([{ sourceId: "", currency: homeCurrency, value: "" }]);
+    setRows([{ sourceId: "", value: "" }]);
     setRowErrors([undefined]);
   }
 
   function addRow() {
-    setRows((prev) => [...prev, { sourceId: "", currency: homeCurrency, value: "" }]);
+    setRows((prev) => [...prev, { sourceId: "", value: "" }]);
     setRowErrors((prev) => [...prev, undefined]);
   }
 
@@ -80,12 +78,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
   }
 
   function updateSource(idx: number, sourceId: string) {
-    const source = sources.find((s) => s.id === sourceId);
-    setRows((prev) =>
-      prev.map((r, i) =>
-        i === idx ? { ...r, sourceId, currency: source?.currency ?? r.currency } : r
-      )
-    );
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, sourceId } : r)));
     setRowErrors((prev) => prev.map((e, i) => (i === idx ? undefined : e)));
   }
 
@@ -123,9 +116,7 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
     const validRows = nonBlank.map(({ row }) => row);
     startBulkTransition(async () => {
       try {
-        await Promise.all(
-          validRows.map((r) => unwrap(addAssetEntry(r.sourceId, viewedMonth, r.value)))
-        );
+        await unwrap(addAssetEntries(viewedMonth, validRows));
         toast.success("Entries saved");
         handleBulkClose();
       } catch (err) {
@@ -243,19 +234,9 @@ export function AssetsCta({ viewedMonth, homeCurrency, sources }: AssetsCtaProps
                         ))}
                       </Select>
                     </div>
-                    <div className="w-24 shrink-0">
-                      <Select
-                        value={row.currency}
-                        onValueChange={(v) => updateRow(idx, "currency", v)}
-                        placeholder="Currency"
-                      >
-                        {CURRENCIES.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </Select>
-                    </div>
+                    <span className="w-10 shrink-0 text-center text-xs text-(--text-muted)">
+                      {sources.find((s) => s.id === row.sourceId)?.currency}
+                    </span>
                     <div className="w-24 shrink-0">
                       <TextInput
                         value={row.value}

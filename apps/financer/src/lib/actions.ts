@@ -196,7 +196,9 @@ export const createAssetSource = action(async function createAssetSource(data: {
   investable: boolean;
 }): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
-  if (!data.currency.trim()) throw new ActionError("Currency is required");
+  if (!isSupportedCurrency(data.currency.trim().toUpperCase())) {
+    throw new ActionError("Choose a supported currency");
+  }
   if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
   const userId = await requireAppAccess("financer");
   await db.insert(financerAssetSources).values({
@@ -215,7 +217,9 @@ export const updateAssetSource = action(async function updateAssetSource(
   data: { name: string; currency: string; kind: AssetKind; locked: boolean; investable: boolean }
 ): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
-  if (!data.currency.trim()) throw new ActionError("Currency is required");
+  if (!isSupportedCurrency(data.currency.trim().toUpperCase())) {
+    throw new ActionError("Choose a supported currency");
+  }
   if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
   const userId = await requireAppAccess("financer");
   await withTransaction(async (tx) => {
@@ -292,29 +296,50 @@ export const deleteAssetSource = action(async function deleteAssetSource(
 const VALUE_FROM_HOLDINGS = "This account's value comes from its holdings, on the Portfolio tab";
 
 /**
- * The kind of one of the user's asset sources, which must take typed amounts. Throws when the
- * source isn't theirs, or is an account with holdings (its holdings write its value).
+ * Saves asset entries for `month`, all or none, like `insertIncomeEntries`. Each source must
+ * be the user's and take typed amounts: an account with holdings is valued from them. The
+ * user types positive amounts; the sign comes from the source's kind, here only.
  */
-async function getLoggableSourceKind(userId: string, sourceId: string): Promise<AssetKind> {
-  const [source] = await db
-    .select({ kind: financerAssetSources.kind })
+async function insertAssetEntries(userId: string, month: string, rows: LogRow[]): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
+  if (rows.length === 0) return;
+  const ids = [...new Set(rows.map((r) => r.sourceId))];
+  const sources = await db
+    .select({ id: financerAssetSources.id, kind: financerAssetSources.kind })
     .from(financerAssetSources)
-    .where(and(eq(financerAssetSources.id, sourceId), eq(financerAssetSources.userId, userId)));
-  if (!source) throw new ActionError("Source not found");
-  const kind = toAssetKind(source.kind);
-  if (kind === "holdings") throw new ActionError(VALUE_FROM_HOLDINGS);
-  return kind;
+    .where(and(eq(financerAssetSources.userId, userId), inArray(financerAssetSources.id, ids)));
+  const kinds = new Map(sources.map((s) => [s.id, toAssetKind(s.kind)]));
+  const values = rows.map((row, i) => {
+    const kind = kinds.get(row.sourceId);
+    if (!kind) throw new ActionError("Source not found");
+    if (kind === "holdings") throw new ActionError(VALUE_FROM_HOLDINGS);
+    try {
+      return { userId, sourceId: row.sourceId, value: storedAssetValue(kind, row.value), month };
+    } catch (err) {
+      if (err instanceof ActionError) throw new ActionError(`${err.message}${rowLabel(rows, i)}`);
+      throw err;
+    }
+  });
+  await db.insert(financerAssetEntries).values(values);
 }
 
-// The user types a positive amount; the sign is applied here only, from the source's kind.
 export const addAssetEntry = action(async function addAssetEntry(
   sourceId: string,
   month: string,
   value: string
 ): Promise<void> {
   const userId = await requireAppAccess("financer");
-  const stored = storedAssetValue(await getLoggableSourceKind(userId, sourceId), value);
-  await db.insert(financerAssetEntries).values({ userId, sourceId, value: stored, month });
+  await insertAssetEntries(userId, month, [{ sourceId, value }]);
+  revalidatePath("/", "layout");
+});
+
+/** The Log assets modal's save: one month, several sources, all or none. */
+export const addAssetEntries = action(async function addAssetEntries(
+  month: string,
+  rows: LogRow[]
+): Promise<void> {
+  const userId = await requireAppAccess("financer");
+  await insertAssetEntries(userId, month, rows);
   revalidatePath("/", "layout");
 });
 
@@ -882,7 +907,9 @@ export const createIncomeSource = action(async function createIncomeSource(data:
   currency: string;
 }): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
-  if (!data.currency.trim()) throw new ActionError("Currency is required");
+  if (!isSupportedCurrency(data.currency.trim().toUpperCase())) {
+    throw new ActionError("Choose a supported currency");
+  }
   const userId = await requireAppAccess("financer");
   await db.insert(financerIncomeSources).values({
     userId,
@@ -897,7 +924,9 @@ export const updateIncomeSource = action(async function updateIncomeSource(
   data: { name: string; currency: string }
 ): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
-  if (!data.currency.trim()) throw new ActionError("Currency is required");
+  if (!isSupportedCurrency(data.currency.trim().toUpperCase())) {
+    throw new ActionError("Choose a supported currency");
+  }
   const userId = await requireAppAccess("financer");
   await db
     .update(financerIncomeSources)
@@ -932,24 +961,58 @@ export const deleteIncomeSource = action(async function deleteIncomeSource(
   revalidatePath("/", "layout");
 });
 
+/** One row of a Log modal: an amount for a source, in the source's own currency. */
+export type LogRow = { sourceId: string; value: string };
+
+/** " (row 3)" when a save has several rows, so an error says which one. */
+function rowLabel(rows: readonly unknown[], i: number): string {
+  return rows.length > 1 ? ` (row ${i + 1})` : "";
+}
+
+/**
+ * Saves income entries for `month`, all or none: every row is checked first, then they go in
+ * as one insert. So a failed save stores nothing, and retrying it can't duplicate rows.
+ */
+async function insertIncomeEntries(userId: string, month: string, rows: LogRow[]): Promise<void> {
+  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
+  if (rows.length === 0) return;
+  rows.forEach((row, i) => {
+    const value = row.value.trim();
+    if (!value || Number.isNaN(Number(value))) {
+      throw new ActionError(`Value must be a valid number${rowLabel(rows, i)}`);
+    }
+  });
+  // The source ids come from the browser: every entry must go to one of the user's sources.
+  const ids = [...new Set(rows.map((r) => r.sourceId))];
+  const sources = await db
+    .select({ id: financerIncomeSources.id })
+    .from(financerIncomeSources)
+    .where(and(eq(financerIncomeSources.userId, userId), inArray(financerIncomeSources.id, ids)));
+  if (sources.length !== ids.length) throw new ActionError("Income source not found");
+  await db
+    .insert(financerIncomeEntries)
+    .values(
+      rows.map((row) => ({ userId, sourceId: row.sourceId, value: row.value.trim(), month }))
+    );
+}
+
 export const addIncomeEntry = action(async function addIncomeEntry(
   sourceId: string,
   month: string,
   value: string
 ): Promise<void> {
-  const numericValue = Number(value);
-  if (!value.trim() || Number.isNaN(numericValue))
-    throw new ActionError("Value must be a valid number");
-  if (!MONTH_PATTERN.test(month)) throw new ActionError("Invalid month");
   const userId = await requireAppAccess("financer");
-  // The source id comes from the browser: the entry must go to one of the user's sources.
-  const [source] = await db
-    .select({ id: financerIncomeSources.id })
-    .from(financerIncomeSources)
-    .where(and(eq(financerIncomeSources.id, sourceId), eq(financerIncomeSources.userId, userId)))
-    .limit(1);
-  if (!source) throw new ActionError("Income source not found");
-  await db.insert(financerIncomeEntries).values({ userId, sourceId, value, month });
+  await insertIncomeEntries(userId, month, [{ sourceId, value }]);
+  revalidatePath("/", "layout");
+});
+
+/** The Log income modal's save: one month, several sources, all or none. */
+export const addIncomeEntries = action(async function addIncomeEntries(
+  month: string,
+  rows: LogRow[]
+): Promise<void> {
+  const userId = await requireAppAccess("financer");
+  await insertIncomeEntries(userId, month, rows);
   revalidatePath("/", "layout");
 });
 

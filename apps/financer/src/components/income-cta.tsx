@@ -1,6 +1,6 @@
 "use client";
 
-import { addIncomeEntry, createIncomeSource } from "@/lib/actions";
+import { addIncomeEntries, createIncomeSource } from "@/lib/actions";
 import { CURRENCIES } from "@/lib/constants";
 import type { IncomeSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
@@ -12,13 +12,13 @@ import { toast } from "sonner";
 
 interface IncomeCtaProps {
   viewedMonth: string;
-  homeCurrency: string;
   sources: IncomeSourceRow[];
 }
 
-type IncomeLogRow = { sourceId: string; currency: string; value: string };
+// An entry is always in its source's currency, so a row has none of its own.
+type IncomeLogRow = { sourceId: string; value: string };
 
-export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps) {
+export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
   // Add source modal state
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [name, setName] = useState("");
@@ -27,9 +27,7 @@ export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps
 
   // Bulk log modal state
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [rows, setRows] = useState<IncomeLogRow[]>([
-    { sourceId: "", currency: homeCurrency, value: "" },
-  ]);
+  const [rows, setRows] = useState<IncomeLogRow[]>([{ sourceId: "", value: "" }]);
   const [rowErrors, setRowErrors] = useState<(string | undefined)[]>([undefined]);
   const [isBulkPending, startBulkTransition] = useTransition();
 
@@ -60,12 +58,12 @@ export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps
 
   function handleBulkClose() {
     setBulkOpen(false);
-    setRows([{ sourceId: "", currency: homeCurrency, value: "" }]);
+    setRows([{ sourceId: "", value: "" }]);
     setRowErrors([undefined]);
   }
 
   function addRow() {
-    setRows((prev) => [...prev, { sourceId: "", currency: homeCurrency, value: "" }]);
+    setRows((prev) => [...prev, { sourceId: "", value: "" }]);
     setRowErrors((prev) => [...prev, undefined]);
   }
 
@@ -75,12 +73,7 @@ export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps
   }
 
   function updateSource(idx: number, sourceId: string) {
-    const source = sources.find((s) => s.id === sourceId);
-    setRows((prev) =>
-      prev.map((r, i) =>
-        i === idx ? { ...r, sourceId, currency: source?.currency ?? r.currency } : r
-      )
-    );
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, sourceId } : r)));
     setRowErrors((prev) => prev.map((e, i) => (i === idx ? undefined : e)));
   }
 
@@ -118,9 +111,7 @@ export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps
     const validRows = nonBlank.map(({ row }) => row);
     startBulkTransition(async () => {
       try {
-        await Promise.all(
-          validRows.map((r) => unwrap(addIncomeEntry(r.sourceId, viewedMonth, r.value)))
-        );
+        await unwrap(addIncomeEntries(viewedMonth, validRows));
         toast.success("Entries saved");
         handleBulkClose();
       } catch (err) {
@@ -206,19 +197,9 @@ export function IncomeCta({ viewedMonth, homeCurrency, sources }: IncomeCtaProps
                         ))}
                       </Select>
                     </div>
-                    <div className="w-24 shrink-0">
-                      <Select
-                        value={row.currency}
-                        onValueChange={(v) => updateRow(idx, "currency", v)}
-                        placeholder="Currency"
-                      >
-                        {CURRENCIES.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </Select>
-                    </div>
+                    <span className="w-10 shrink-0 text-center text-xs text-(--text-muted)">
+                      {sources.find((s) => s.id === row.sourceId)?.currency}
+                    </span>
                     <div className="w-24 shrink-0">
                       <TextInput
                         value={row.value}
