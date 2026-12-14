@@ -39,6 +39,7 @@ function loggedInAs(userId: string | null) {
   );
 }
 
+// A save from a newer game than the vendored logic: stored on its version alone.
 const ken = { version: 12, name: "Ken", stats: { belly: 80 } };
 
 beforeEach(async () => {
@@ -132,16 +133,16 @@ describe("PUT /api/save", () => {
 
   it("returns a conflict for a first save when one already exists", async () => {
     await PUT(request("PUT", { state: ken, expectedVersion: 0 }));
-    expect((await PUT(request("PUT", { state: { other: true }, expectedVersion: 0 }))).status).toBe(
-      409
-    );
+    expect(
+      (await PUT(request("PUT", { state: { ...ken, name: "Other" }, expectedVersion: 0 }))).status
+    ).toBe(409);
   });
 
   it("lets only one of two saves from the same version win", async () => {
     await PUT(request("PUT", { state: ken, expectedVersion: 0 }));
     const [a, b] = await Promise.all([
-      PUT(request("PUT", { state: { tab: "a" }, expectedVersion: 1 })),
-      PUT(request("PUT", { state: { tab: "b" }, expectedVersion: 1 })),
+      PUT(request("PUT", { state: { ...ken, tab: "a" }, expectedVersion: 1 })),
+      PUT(request("PUT", { state: { ...ken, tab: "b" }, expectedVersion: 1 })),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     const { saved } = await (await GET(request("GET"))).json();
@@ -161,6 +162,8 @@ describe("PUT /api/save", () => {
     ["no version", { state: ken }],
     ["a negative version", { state: ken, expectedVersion: -1 }],
     ["a fractional version", { state: ken, expectedVersion: 1.5 }],
+    ["a state with no version", { state: { name: "Ken" }, expectedVersion: 0 }],
+    ["a current-version state the logic can't read", { state: { version: 9 }, expectedVersion: 0 }],
   ])("returns 400 for %s", async (_name, body) => {
     expect((await PUT(request("PUT", body))).status).toBe(400);
   });

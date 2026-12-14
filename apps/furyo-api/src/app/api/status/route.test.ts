@@ -105,6 +105,13 @@ describe("GET /api/status", () => {
     expect(await (await GET(request())).json()).toEqual({ status: "unknown" });
   });
 
+  it("is unknown, not a 500, for a stored save the logic can't catch up", async () => {
+    await saveState(db, "user-1", { version: 9, name: "Broken" }, 0);
+    const res = await GET(request());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "unknown" });
+  });
+
   it("only reads the session user's furyo", async () => {
     await saveState(db, "user-2", ken(100), 0);
     expect(await (await GET(request())).json()).toEqual({ status: "none" });

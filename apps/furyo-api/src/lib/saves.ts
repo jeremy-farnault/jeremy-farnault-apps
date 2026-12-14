@@ -1,4 +1,5 @@
 import { type Db, furyoSaves } from "@jf/db";
+import { STATE_VERSION, badgeStatus } from "@jf/furyo-logic";
 import { and, eq, sql } from "drizzle-orm";
 
 export interface Saved {
@@ -47,4 +48,20 @@ export async function saveState(
 /** Deletes the user's furyo (the game's dev reset). */
 export async function clearSave(db: Db, userId: string): Promise<void> {
   await db.delete(furyoSaves).where(eq(furyoSaves.userId, userId));
+}
+
+/**
+ * Whether a state the game sent can be stored: a furyo the vendored logic catches up without
+ * error. A save from a newer game than the vendored copy can't be checked, so only its
+ * version is: the status route reads it as unknown until the copy is refreshed.
+ */
+export function isReadableSave(state: unknown, now: number): boolean {
+  const version = (state as { version?: unknown }).version;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return false;
+  if (version > STATE_VERSION) return true;
+  try {
+    return badgeStatus(state, now).status === "furyo";
+  } catch {
+    return false;
+  }
 }

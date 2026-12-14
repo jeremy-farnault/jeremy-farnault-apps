@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { isAllowedOrigin } from "@/lib/cors";
 import { preflight, withSession } from "@/lib/route";
-import { clearSave, loadSave, saveState } from "@/lib/saves";
+import { clearSave, isReadableSave, loadSave, saveState } from "@/lib/saves";
 
 /** A furyo's state is a few KB; anything far bigger isn't one. */
 const MAX_BODY_BYTES = 256 * 1024;
@@ -25,6 +25,9 @@ export const PUT = withSession(isAllowedOrigin, async (request, userId) => {
   const body = parseSaveBody(text);
   if (!body)
     return NextResponse.json({ error: "Expected { state, expectedVersion }" }, { status: 400 });
+  if (!isReadableSave(body.state, Date.now())) {
+    return NextResponse.json({ error: "Not a furyo save" }, { status: 400 });
+  }
   const result = await saveState(db, userId, body.state, body.expectedVersion);
   if (!result.ok) return NextResponse.json({ error: "conflict" }, { status: 409 });
   return NextResponse.json({ version: result.version });
