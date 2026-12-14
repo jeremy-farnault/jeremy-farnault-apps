@@ -48,9 +48,9 @@ export function AssetsChart({
             })}
           </Pie>
           <Tooltip
-            formatter={(value: number, name: string, props: { payload?: AssetRow }) => [
-              formatAmount(value),
-              `${name} · ${props.payload?.currency ?? ""}`,
+            formatter={(value, name, item) => [
+              formatAmount(Number(value)),
+              `${name} · ${(item.payload as AssetRow | undefined)?.currency ?? ""}`,
             ]}
             contentStyle={tooltipStyle}
             labelStyle={tooltipTextStyle}

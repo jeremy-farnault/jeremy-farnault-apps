@@ -40,9 +40,9 @@ export function SpendingChart({
             ))}
           </Pie>
           <Tooltip
-            formatter={(value: number, name: string, props: { payload?: SpendingRow }) => [
-              formatAmount(value),
-              `${name} · ${props.payload?.currency ?? ""}`,
+            formatter={(value, name, item) => [
+              formatAmount(Number(value)),
+              `${name} · ${(item.payload as SpendingRow | undefined)?.currency ?? ""}`,
             ]}
             contentStyle={tooltipStyle}
             labelStyle={tooltipTextStyle}
