@@ -174,9 +174,9 @@ function AllocationChart({
               ))}
             </Pie>
             <Tooltip
-              formatter={(value: number, name: string) => [
-                `${homeCurrency} ${formatAmount(value, 0)}`,
-                dimension.label(name),
+              formatter={(value, name) => [
+                `${homeCurrency} ${formatAmount(Number(value), 0)}`,
+                dimension.label(String(name)),
               ]}
               contentStyle={tooltipStyle}
               labelStyle={tooltipTextStyle}

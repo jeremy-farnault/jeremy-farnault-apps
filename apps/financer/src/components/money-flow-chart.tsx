@@ -2,7 +2,14 @@
 
 import type { MoneyFlow } from "@/lib/insights";
 import { formatMoney } from "@jf/ui/numbers";
-import { Layer, Rectangle, ResponsiveContainer, Sankey, Tooltip } from "recharts";
+import {
+  Layer,
+  Rectangle,
+  ResponsiveContainer,
+  Sankey,
+  type SankeyNodeProps,
+  Tooltip,
+} from "recharts";
 
 type ReadyFlow = Extract<MoneyFlow, { status: "ready" }>;
 
@@ -38,13 +45,20 @@ function sides(
   return { into, out };
 }
 
+/** What each node carries: Recharts types it loosely, so the chart reads it as this. */
+interface FlowNodePayload {
+  name: string;
+  value: number;
+  color: string;
+  column: "in" | "pool" | "out";
+}
+
 interface NodeProps {
   x: number;
   y: number;
   width: number;
   height: number;
-  index: number;
-  payload: { name: string; value: number; color: string; column: "in" | "pool" | "out" };
+  payload: FlowNodePayload;
 }
 
 function FlowNode({ x, y, width, height, payload, currency }: NodeProps & { currency: string }) {
@@ -193,7 +207,16 @@ export function MoneyFlowChart({
             nodeWidth={10}
             nodePadding={14}
             margin={{ top: 8, right: 170, bottom: 8, left: 170 }}
-            node={(props: NodeProps) => <FlowNode {...props} currency={currency} />}
+            node={(props: SankeyNodeProps) => (
+              <FlowNode
+                x={props.x}
+                y={props.y}
+                width={props.width}
+                height={props.height}
+                payload={props.payload as unknown as FlowNodePayload}
+                currency={currency}
+              />
+            )}
             link={{ stroke: "var(--text-subtle)", strokeOpacity: 0.25 }}
             sort={false}
           >

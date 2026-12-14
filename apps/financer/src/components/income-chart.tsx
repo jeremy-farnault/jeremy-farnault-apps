@@ -48,9 +48,9 @@ export function IncomeChart({
             })}
           </Pie>
           <Tooltip
-            formatter={(value: number, name: string, props: { payload?: IncomeRow }) => [
-              formatAmount(value),
-              `${name} · ${props.payload?.currency ?? ""}`,
+            formatter={(value, name, item) => [
+              formatAmount(Number(value)),
+              `${name} · ${(item.payload as IncomeRow | undefined)?.currency ?? ""}`,
             ]}
             contentStyle={tooltipStyle}
             labelStyle={tooltipTextStyle}
