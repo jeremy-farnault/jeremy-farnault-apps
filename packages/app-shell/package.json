@@ -23,6 +23,14 @@
       "types": "./src/next-config.d.cts",
       "require": "./src/next-config.cjs",
       "default": "./src/next-config.cjs"
+    },
+    "./error-page": {
+      "types": "./src/error-page.tsx",
+      "import": "./src/error-page.tsx"
+    },
+    "./not-found": {
+      "types": "./src/not-found.tsx",
+      "import": "./src/not-found.tsx"
     }
   },
   "scripts": {
