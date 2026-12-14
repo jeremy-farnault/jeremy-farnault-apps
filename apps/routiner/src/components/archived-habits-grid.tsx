@@ -23,6 +23,13 @@ export function ArchivedHabitsGrid({ habits: initialHabits, logs, sort }: Props)
   const searchParams = useSearchParams();
 
   const [localHabits, setLocalHabits] = useState<Habit[]>(initialHabits);
+  // Follow the server: after an edit is revalidated, new props replace the local copy (which
+  // only holds optimistic changes until then).
+  const [syncedHabits, setSyncedHabits] = useState(initialHabits);
+  if (initialHabits !== syncedHabits) {
+    setSyncedHabits(initialHabits);
+    setLocalHabits(initialHabits);
+  }
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
