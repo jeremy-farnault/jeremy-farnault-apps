@@ -1,5 +1,6 @@
 "use client";
 
+import { type HabitType, minutesToTime, prepareChartData } from "@/lib/chart-data";
 import type { HabitLog } from "@/lib/queries";
 import {
   Bar,
@@ -12,8 +13,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
-type HabitType = "boolean" | "numeric" | "time";
 
 interface HabitChartProps {
   logs: HabitLog[];
@@ -31,39 +30,10 @@ function formatXTick(dateStr: string): string {
   });
 }
 
-function eachDay(from: string, to: string): string[] {
-  const days: string[] = [];
-  const cur = new Date(`${from}T00:00:00Z`);
-  const end = new Date(`${to}T00:00:00Z`);
-  while (cur <= end) {
-    days.push(cur.toISOString().slice(0, 10));
-    cur.setUTCDate(cur.getUTCDate() + 1);
-  }
-  return days;
-}
-
-function prepareData(
-  logs: HabitLog[],
-  type: HabitType,
-  from: string,
-  to: string
-): { date: string; value: number }[] {
-  const map = new Map(
-    logs
-      .filter((l) => l.date >= from && l.date <= to)
-      .map((l) => [
-        l.date,
-        type === "boolean" ? (l.value === "true" ? 1 : 0) : Number.parseFloat(l.value) || 0,
-      ])
-  );
-  return eachDay(from, to).map((date) => ({
-    date,
-    value: map.get(date) ?? 0,
-  }));
-}
-
 export function HabitChart({ logs, type, color, from, to }: HabitChartProps) {
-  const data = prepareData(logs, type, from, to);
+  const data = prepareChartData(logs, type, from, to);
+  // A time habit plots a time of day (minutes after midnight), labelled as a clock time.
+  const formatValue = (v: unknown) => (type === "time" ? minutesToTime(Number(v)) : String(v));
 
   if (data.length === 0) {
     return (
@@ -140,14 +110,13 @@ export function HabitChart({ logs, type, color, from, to }: HabitChartProps) {
             {...commonAxisProps}
           />
           <YAxis
-            tickFormatter={(v) => (type === "time" ? `${v}m` : String(v))}
+            tickFormatter={formatValue}
+            // Times sit within half an hour of the earliest and latest, not from midnight.
+            {...(type === "time" ? { domain: ["dataMin - 30", "dataMax + 30"] } : {})}
             {...commonAxisProps}
           />
           <Tooltip
-            formatter={(value) => [
-              type === "time" ? `${value}m` : value,
-              type === "time" ? "Duration" : "Value",
-            ]}
+            formatter={(value) => [formatValue(value), type === "time" ? "Time" : "Value"]}
             labelFormatter={(label) => formatXTick(label as string)}
             contentStyle={tooltipStyle}
             labelStyle={tooltipTextStyle}

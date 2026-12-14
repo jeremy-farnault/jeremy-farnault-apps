@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const routinerEntries: ChangelogEntry[] = [
   {
+    id: "routiner-time-charts-and-fresh-grid",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Time habits chart as clock times",
+    description:
+      'A habit logged as a time now plots as one (07:30, not "7m"), and missed days leave a gap instead of dropping to zero. A renamed or recoloured habit updates at once, and the archive\'s "Date Archived" sort really sorts by when you archived.',
+    apps: ["routiner"],
+  },
+  {
     id: "routiner-heatmap-fixes",
     date: "2026-10-10",
     kind: "fixed",

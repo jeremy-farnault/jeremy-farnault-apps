@@ -48,7 +48,8 @@ export async function getArchivedHabits(
       ? asc(routinerHabits.name)
       : sort === "lastLogged"
         ? sql`${lastLoggedSubq.lastLogged} desc nulls last`
-        : desc(routinerHabits.createdAt);
+        : // The archive's default sort ("createdAt" in the URL) is "Date Archived".
+          desc(routinerHabits.archivedAt);
 
   const rows = await db
     .select({ habit: routinerHabits })

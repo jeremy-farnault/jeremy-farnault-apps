@@ -39,6 +39,13 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
   const searchParams = useSearchParams();
 
   const [localHabits, setLocalHabits] = useState<Habit[]>(initialHabits);
+  // Follow the server: after an edit is revalidated, new props replace the local copy (which
+  // only holds optimistic changes until then).
+  const [syncedHabits, setSyncedHabits] = useState(initialHabits);
+  if (initialHabits !== syncedHabits) {
+    setSyncedHabits(initialHabits);
+    setLocalHabits(initialHabits);
+  }
   const [searchResults, setSearchResults] = useState<Habit[] | null>(null);
   const [isSearching, setIsSearching] = useState(false);
 
