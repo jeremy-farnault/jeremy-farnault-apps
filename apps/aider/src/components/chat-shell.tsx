@@ -20,6 +20,8 @@ interface Message {
   // Present when the assistant fetched real data via a tool for this reply, so
   // the user can tell a grounded answer from one spoken from memory.
   tool?: ToolUse;
+  // Aider's own "couldn't reach the model" note: shown, but never saved or sent back to it.
+  error?: true;
 }
 
 // Friendly labels for known tools; unknown tools fall back to their raw name.
@@ -137,21 +139,22 @@ export function ChatShell({
     if (!content || isSending) return;
 
     const userMessage: Message = { id: crypto.randomUUID(), role: "user", content };
-    const history = [...messages, userMessage];
-    setMessages(history);
+    const history = [...messages.filter((m) => !m.error), userMessage];
+    setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setIsSending(true);
 
     const assistantId = crypto.randomUUID();
     let assistantStarted = false;
     let assistantContent = "";
+    let activeConversationId = conversationId;
+    let streamEnded = false;
     // A `tool` event arrives before the first token; hold it until the assistant
     // message is created so the chip attaches to the right reply.
     let pendingTool: ToolUse | undefined;
 
     try {
       // Persist the user message, creating the conversation on the first send.
-      let activeConversationId = conversationId;
       if (!activeConversationId) {
         const newId = crypto.randomUUID();
         const title = content.slice(0, 50);
@@ -240,6 +243,7 @@ export function ChatShell({
       }
 
       if (!assistantStarted) throw new Error("Empty response");
+      streamEnded = true;
 
       // Persist the assistant reply now that streaming is complete, keeping the
       // tool metadata so the chip survives a reload.
@@ -247,10 +251,26 @@ export function ChatShell({
         appendMessage(activeConversationId, "assistant", assistantContent, undefined, pendingTool)
       );
     } catch {
-      setMessages((prev) => {
-        if (assistantStarted) return prev;
-        return [...prev, { id: assistantId, role: "assistant", content: FALLBACK_ERROR_MESSAGE }];
-      });
+      // A reply cut off mid-stream is kept as far as it got, on screen and in the history,
+      // so a reload shows what the user saw. Saving it is best effort.
+      if (assistantStarted && !streamEnded && activeConversationId) {
+        await appendMessage(
+          activeConversationId,
+          "assistant",
+          assistantContent,
+          undefined,
+          pendingTool
+        ).catch(() => {});
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: FALLBACK_ERROR_MESSAGE,
+          error: true,
+        },
+      ]);
     } finally {
       setIsSending(false);
     }

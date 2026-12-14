@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const aiderEntries: ChangelogEntry[] = [
   {
+    id: "aider-cleaner-chat-history",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Interrupted replies are kept, and errors stay out of the chat",
+    description:
+      'A reply cut off midway is saved as far as it got, and the "Aider isn\'t reachable" note is no longer read back to the model as something Aider said. A broken chat link opens a new chat instead of an error page.',
+    apps: ["aider"],
+  },
+  {
     id: "aider-cross-app-tools",
     date: "2026-08-29",
     kind: "new",
