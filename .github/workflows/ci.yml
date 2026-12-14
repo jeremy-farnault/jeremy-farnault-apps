@@ -61,6 +61,9 @@ jobs:
         env:
           TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
+      - name: Test the build filter
+        run: pnpm test:scripts
+
       # Only the packages a change touches, and the apps that depend on them: compared with the
       # PR's base, or on main with the previous head. Two at a time: each Next.js build takes
       # 1.5–2 GB, and turbo's default of ten at once ran the 16 GB runner out of memory.
