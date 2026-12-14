@@ -1,14 +1,13 @@
 import { LINES, type LineId, type OperatorId } from "@/config/lines";
 import { STATION_POIS } from "@/config/stations";
-import { fetchRoute } from "@/lib/directions";
+import { directionsToken, fetchMapboxRoute } from "@/lib/directions";
+import { parseLatLng, refuseDirections } from "@/lib/directions-access";
 import {
   type RideChain,
   computeFareYen,
   computeTransitLegs,
   nearestStation,
 } from "@/lib/transit-sim";
-import { auth } from "@jf/auth";
-import { appAccess } from "@jf/auth/access";
 import { type NextRequest, NextResponse } from "next/server";
 
 type TransitLegPoint = { latitude: number; longitude: number; label: string };
@@ -33,16 +32,6 @@ type TransitPlan = {
 };
 
 type ApiResponse = { best: TransitPlan; alternative: TransitPlan } | TransitPlan | null;
-
-function parseLatLng(s: string | null): { latitude: number; longitude: number } | null {
-  if (!s) return null;
-  const parts = s.split(",");
-  if (parts.length !== 2) return null;
-  const lat = Number.parseFloat(parts[0] ?? "");
-  const lng = Number.parseFloat(parts[1] ?? "");
-  if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
-  return { latitude: lat, longitude: lng };
-}
 
 function stationById(id: string) {
   return STATION_POIS.find((s) => s.id === id);
@@ -137,12 +126,9 @@ function buildPlan(chain: RideChain, walkIn: TransitLeg, walkOut: TransitLeg): T
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse<ApiResponse>> {
-  // Every plan calls Mapbox Directions, which is billed: approved users only.
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return NextResponse.json(null, { status: 401 });
-  if (appAccess(session, "tracer").status === "locked") {
-    return NextResponse.json(null, { status: 403 });
-  }
+  // Every plan calls Mapbox Directions, which is billed.
+  const refused = await refuseDirections(request);
+  if (refused) return refused;
 
   const { searchParams } = request.nextUrl;
   const originStr = searchParams.get("origin");
@@ -154,7 +140,7 @@ export async function GET(request: NextRequest): Promise<NextResponse<ApiRespons
     return NextResponse.json(null, { status: 400 });
   }
 
-  const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const mapboxToken = directionsToken();
   if (!mapboxToken) {
     return NextResponse.json(null, { status: 503 });
   }
@@ -174,12 +160,12 @@ export async function GET(request: NextRequest): Promise<NextResponse<ApiRespons
   }
 
   const [walkIn, walkOut] = await Promise.all([
-    fetchRoute(
+    fetchMapboxRoute(
       { longitude: origin.longitude, latitude: origin.latitude },
       { longitude: originStation.longitude, latitude: originStation.latitude },
       mapboxToken
     ),
-    fetchRoute(
+    fetchMapboxRoute(
       { longitude: destStation.longitude, latitude: destStation.latitude },
       { longitude: destination.longitude, latitude: destination.latitude },
       mapboxToken

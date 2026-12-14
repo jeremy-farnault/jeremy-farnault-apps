@@ -1,17 +1,16 @@
 "use client";
 
 import type { Npc } from "@/config/npcs";
-import { fetchRoute } from "@/lib/directions";
 import { distanceMeters } from "@/lib/geo";
 import { buildPursuitLeg, detectsPlayer, isAtPoi, isInZone, npcZone } from "@/lib/pursuit";
 import { savePursuitSnapshot } from "@/lib/pursuit-persist";
+import { fetchRoute } from "@/lib/route-client";
 import type { CharacterPosition } from "@/lib/travel";
 import { interpolateLegs, totalDurationSeconds } from "@/lib/travel";
 import { type PursuitStatus, usePursuitStore } from "@/stores/pursuit-store";
 import { committedEndpoint, useTravelStore } from "@/stores/travel-store";
 import { useEffect, useRef } from "react";
 
-const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 const ARRIVE_EPSILON_M = 5;
 const CATCH_EPSILON_M = 25; // NPC is close enough to the player to catch / confront
 
@@ -69,7 +68,7 @@ export function useNpcPursuit(visibleNpcs: Npc[], onCatch?: (npcId: string) => v
       book.set(npc.id, { fetching: true, targetKey: endpointKey(to) });
       try {
         // No route (a failed fetch included) gives a straight leg, so the NPC still moves.
-        const result = await fetchRoute(from, to, TOKEN);
+        const result = await fetchRoute(from, to);
         const leg = buildPursuitLeg(result, from, to, npc.movementSpeed);
         setPursuit(npc.id, {
           status,

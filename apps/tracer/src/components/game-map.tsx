@@ -27,11 +27,12 @@ import { useAction } from "@/hooks/use-action";
 import { useNpcPursuit } from "@/hooks/use-npc-pursuit";
 import { useTravel } from "@/hooks/use-travel";
 import { loadActionState } from "@/lib/action";
-import { fetchRoute, formatDistance, formatDuration } from "@/lib/directions";
+import { formatDistance, formatDuration } from "@/lib/directions";
 import type { RouteProfile, RouteResult } from "@/lib/directions";
 import { distanceMeters } from "@/lib/geo";
 import { log } from "@/lib/log";
 import { detectsPlayer, isAtPoi, isInZone, npcZone } from "@/lib/pursuit";
+import { fetchRoute } from "@/lib/route-client";
 import { fetchTransitRoute } from "@/lib/transit";
 import type { TransitLeg, TransitPlan } from "@/lib/transit";
 import {
@@ -358,13 +359,12 @@ export function GameMap({ characterSelected }: GameMapProps) {
     setTransitUnavailable(false);
     setRouteFailed(false);
     setLoading(true);
-    const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
     const profile: RouteProfile = activeVeh?.profile ?? "walking";
     try {
-      let result = await fetchRoute(characterPosition, poi, token, profile);
+      let result = await fetchRoute(characterPosition, poi, profile);
       // No route for the vehicle's profile → fall back to walking.
       if (!result && profile !== "walking") {
-        result = await fetchRoute(characterPosition, poi, token, "walking");
+        result = await fetchRoute(characterPosition, poi, "walking");
       }
       setRoute(result);
       setRoutePoi(result ? poi : null);

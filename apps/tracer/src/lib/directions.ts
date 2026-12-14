@@ -21,7 +21,18 @@ export type RouteResult = {
   distance: number;
 };
 
-export async function fetchRoute(
+export const ROUTE_PROFILES: readonly RouteProfile[] = ["walking", "cycling", "driving"];
+
+/**
+ * The token for Directions, which is billed: server only, never sent to the browser.
+ * Falls back to the public map token until `MAPBOX_DIRECTIONS_TOKEN` is set.
+ */
+export function directionsToken(): string | undefined {
+  return process.env.MAPBOX_DIRECTIONS_TOKEN || process.env.NEXT_PUBLIC_MAPBOX_TOKEN || undefined;
+}
+
+/** Server only: asks Mapbox Directions for a route. The browser goes through /api/route. */
+export async function fetchMapboxRoute(
   from: { longitude: number; latitude: number },
   to: { longitude: number; latitude: number },
   token: string,
