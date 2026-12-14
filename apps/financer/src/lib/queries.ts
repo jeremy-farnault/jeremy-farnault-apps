@@ -146,11 +146,13 @@ export type SpendingCategoryRow = {
 export type MonthlyTotals = {
   month: string;
   spending: number;
-  /** What's owned, by source name. */
+  /** What's owned, by source id (names can repeat over time, ids can't). */
   assets: Record<string, number>;
-  /** What's owed, by source name: negative, as stored. */
+  /** What's owed, by source id: negative, as stored. */
   debts: Record<string, number>;
+  /** By source id. */
   income: Record<string, number>;
+  /** By category name: a spending entry stores its category's name. */
   spendingByCategory: Record<string, number>;
 };
 
@@ -657,7 +659,7 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
       .select({
         month: financerAssetEntries.month,
         value: financerAssetEntries.value,
-        name: financerAssetSources.name,
+        sourceId: financerAssetEntries.sourceId,
         currency: financerAssetSources.currency,
         kind: financerAssetSources.kind,
       })
@@ -670,7 +672,7 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
       .select({
         month: financerIncomeEntries.month,
         value: financerIncomeEntries.value,
-        name: financerIncomeSources.name,
+        sourceId: financerIncomeEntries.sourceId,
         currency: financerIncomeSources.currency,
       })
       .from(financerIncomeEntries)
@@ -712,15 +714,16 @@ export async function getMonthlyTotals(userId: string, months: string[]): Promis
     const entry = result.get(row.month);
     if (entry) {
       const bucket = toAssetKind(row.kind) === "debt" ? entry.debts : entry.assets;
-      bucket[row.name] = (bucket[row.name] ?? 0) + convert(row.value, row.currency, row.month);
+      bucket[row.sourceId] =
+        (bucket[row.sourceId] ?? 0) + convert(row.value, row.currency, row.month);
     }
   }
 
   for (const row of incomeRows) {
     const entry = result.get(row.month);
     if (entry) {
-      entry.income[row.name] =
-        (entry.income[row.name] ?? 0) + convert(row.value, row.currency, row.month);
+      entry.income[row.sourceId] =
+        (entry.income[row.sourceId] ?? 0) + convert(row.value, row.currency, row.month);
     }
   }
 

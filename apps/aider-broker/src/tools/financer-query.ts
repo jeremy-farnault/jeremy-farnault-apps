@@ -38,6 +38,7 @@ export interface CurrentAssetsData {
 export async function getCurrentAssets(userId: string, month: string): Promise<CurrentAssetsData> {
   const entryRows = await db
     .select({
+      sourceId: financerAssetEntries.sourceId,
       name: financerAssetSources.name,
       currency: financerAssetSources.currency,
       kind: financerAssetSources.kind,
@@ -50,7 +51,8 @@ export async function getCurrentAssets(userId: string, month: string): Promise<C
   const grouped = new Map<string, AssetRow>();
   for (const row of entryRows) {
     const kind: AssetKind = row.kind === "debt" ? "debt" : "asset";
-    const key = `${row.name}::${row.currency}::${kind}`;
+    // By source, so two sources with the same name stay two rows.
+    const key = row.sourceId;
     const value = Number(row.value);
     const existing = grouped.get(key);
     if (existing) existing.value += value;

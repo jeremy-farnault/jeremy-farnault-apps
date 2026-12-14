@@ -195,20 +195,26 @@ export function OverviewChart({
 
   const axisTickProps = { fontSize: 10, fill: "var(--text-subtle)" };
 
-  const assetColor = (sourceName: string, i: number) =>
-    assetSources.find((s) => s.name === sourceName)?.color ??
+  // Totals are keyed by source id, so two sources can never merge; the bars show their names.
+  const assetName = (sourceId: string) =>
+    assetSources.find((s) => s.id === sourceId)?.name ?? sourceId;
+  const incomeName = (sourceId: string) =>
+    incomeSources.find((s) => s.id === sourceId)?.name ?? sourceId;
+
+  const assetColor = (sourceId: string, i: number) =>
+    assetSources.find((s) => s.id === sourceId)?.color ??
     ASSET_SOURCE_COLORS[i % ASSET_SOURCE_COLORS.length] ??
     FALLBACK_COLOR;
 
   // Debts stack below the axis (stackOffset "sign"), the last one rounded at the bottom.
   const debtBars = (keyPrefix: string) =>
-    allDebtSources.map((sourceName, i) => (
+    allDebtSources.map((sourceId, i) => (
       <Bar
-        key={`${keyPrefix}debts_${sourceName}`}
-        dataKey={`debts_${sourceName}`}
+        key={`${keyPrefix}debts_${sourceId}`}
+        dataKey={`debts_${sourceId}`}
         stackId="assets"
-        fill={assetColor(sourceName, allAssetSources.length + i)}
-        name={sourceName}
+        fill={assetColor(sourceId, allAssetSources.length + i)}
+        name={assetName(sourceId)}
         radius={i === allDebtSources.length - 1 ? [0, 0, 4, 4] : [0, 0, 0, 0]}
       />
     ));
@@ -280,13 +286,13 @@ export function OverviewChart({
               wrapperStyle={{ zIndex: 100 }}
             />
             {hasDebts && <ReferenceLine y={0} stroke="var(--border-strong)" />}
-            {allAssetSources.map((sourceName, i) => (
+            {allAssetSources.map((sourceId, i) => (
               <Bar
-                key={sourceName}
-                dataKey={`assets_${sourceName}`}
+                key={sourceId}
+                dataKey={`assets_${sourceId}`}
                 stackId="assets"
-                fill={assetColor(sourceName, i)}
-                name={sourceName}
+                fill={assetColor(sourceId, i)}
+                name={assetName(sourceId)}
                 radius={i === allAssetSources.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
               />
             ))}
@@ -315,18 +321,18 @@ export function OverviewChart({
               isAnimationActive={false}
               wrapperStyle={{ zIndex: 100 }}
             />
-            {allIncomeSources.map((sourceName, i) => {
+            {allIncomeSources.map((sourceId, i) => {
               const color =
-                incomeSources.find((s) => s.name === sourceName)?.color ??
+                incomeSources.find((s) => s.id === sourceId)?.color ??
                 INCOME_SOURCE_COLORS[i % INCOME_SOURCE_COLORS.length] ??
                 FALLBACK_COLOR;
               return (
                 <Bar
-                  key={sourceName}
-                  dataKey={`income_${sourceName}`}
+                  key={sourceId}
+                  dataKey={`income_${sourceId}`}
                   stackId="income"
                   fill={color}
-                  name={sourceName}
+                  name={incomeName(sourceId)}
                   radius={i === allIncomeSources.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
                 />
               );
@@ -364,34 +370,34 @@ export function OverviewChart({
                 radius={i === allCategories.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
               />
             ))}
-            {allIncomeSources.map((sourceName, i) => {
+            {allIncomeSources.map((sourceId, i) => {
               const color =
-                incomeSources.find((s) => s.name === sourceName)?.color ??
+                incomeSources.find((s) => s.id === sourceId)?.color ??
                 INCOME_SOURCE_COLORS[i % INCOME_SOURCE_COLORS.length] ??
                 FALLBACK_COLOR;
               return (
                 <Bar
-                  key={`all_income_${sourceName}`}
-                  dataKey={`income_${sourceName}`}
+                  key={`all_income_${sourceId}`}
+                  dataKey={`income_${sourceId}`}
                   stackId="income"
                   fill={color}
-                  name={sourceName}
+                  name={incomeName(sourceId)}
                   radius={i === allIncomeSources.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
                 />
               );
             })}
-            {allAssetSources.map((sourceName, i) => {
+            {allAssetSources.map((sourceId, i) => {
               const color =
-                assetSources.find((s) => s.name === sourceName)?.color ??
+                assetSources.find((s) => s.id === sourceId)?.color ??
                 ASSET_SOURCE_COLORS[i % ASSET_SOURCE_COLORS.length] ??
                 FALLBACK_COLOR;
               return (
                 <Bar
-                  key={`all_assets_${sourceName}`}
-                  dataKey={`assets_${sourceName}`}
+                  key={`all_assets_${sourceId}`}
+                  dataKey={`assets_${sourceId}`}
                   stackId="assets"
                   fill={color}
-                  name={sourceName}
+                  name={assetName(sourceId)}
                   radius={i === allAssetSources.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
                 />
               );

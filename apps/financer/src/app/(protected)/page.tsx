@@ -344,18 +344,21 @@ export default async function FinancerPage({
     overviewSpendingCategories as SpendingCategoryRow[]
   );
 
+  // `pick` gives each month's totals by key (a source id, or a category name); `nameFor`
+  // turns a key into the name the series shows.
   function buildDetailSeries(
     pick: (m: MonthlyTotals) => Record<string, number>,
-    colorFor: (name: string, index: number) => string
+    colorFor: (key: string, index: number) => string,
+    nameFor: (key: string) => string = (key) => key
   ): DetailSeries[] {
     const totals = monthlyTotals as MonthlyTotals[];
-    const names = Array.from(new Set(totals.flatMap((m) => Object.keys(pick(m))))).sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })
+    const keys = Array.from(new Set(totals.flatMap((m) => Object.keys(pick(m))))).sort((a, b) =>
+      nameFor(a).localeCompare(nameFor(b), undefined, { sensitivity: "base", numeric: true })
     );
-    return names.map((name, i) => ({
-      name,
-      color: colorFor(name, i),
-      values: totals.map((m) => pick(m)[name] ?? null),
+    return keys.map((key, i) => ({
+      name: nameFor(key),
+      color: colorFor(key, i),
+      values: totals.map((m) => pick(m)[key] ?? null),
     }));
   }
 
@@ -365,17 +368,19 @@ export default async function FinancerPage({
   );
   const assetDetailSeries = buildDetailSeries(
     (m) => m.assets,
-    (name, i) =>
-      overviewAssetSources.find((s) => s.name === name)?.color ??
+    (id, i) =>
+      overviewAssetSources.find((s) => s.id === id)?.color ??
       ASSET_SOURCE_COLORS[i % ASSET_SOURCE_COLORS.length] ??
-      FALLBACK_COLOR
+      FALLBACK_COLOR,
+    (id) => overviewAssetSources.find((s) => s.id === id)?.name ?? id
   );
   const incomeDetailSeries = buildDetailSeries(
     (m) => m.income,
-    (name, i) =>
-      overviewIncomeSources.find((s) => s.name === name)?.color ??
+    (id, i) =>
+      overviewIncomeSources.find((s) => s.id === id)?.color ??
       INCOME_SOURCE_COLORS[i % INCOME_SOURCE_COLORS.length] ??
-      FALLBACK_COLOR
+      FALLBACK_COLOR,
+    (id) => overviewIncomeSources.find((s) => s.id === id)?.name ?? id
   );
 
   return (

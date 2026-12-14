@@ -378,20 +378,24 @@ function buildMoneyFlow(
 ): MoneyFlow {
   const inRange = new Set(months);
   const sum = (
-    rows: { key: string; month: string; value: string | number; currency: string }[]
+    rows: { key: string; name: string; month: string; value: string | number; currency: string }[]
   ) => {
-    const totals = new Map<string, number>();
+    // Keyed by id where there is one, so two sources with the same name stay apart.
+    const totals = new Map<string, { name: string; amount: number }>();
     for (const row of rows) {
       if (!inRange.has(row.month)) continue;
-      totals.set(row.key, (totals.get(row.key) ?? 0) + convert(row.value, row.currency, row.month));
+      const total = totals.get(row.key) ?? { name: row.name, amount: 0 };
+      total.amount += convert(row.value, row.currency, row.month);
+      totals.set(row.key, total);
     }
-    return [...totals.entries()]
-      .map(([name, amount]) => ({ name, amount }))
+    return [...totals.values()]
       .filter((entry) => entry.amount > 0)
       .sort((a, b) => b.amount - a.amount);
   };
-  const sources = sum(input.income.map((row) => ({ ...row, key: row.name })));
-  const categories = sum(input.spending.map((row) => ({ ...row, key: row.category })));
+  const sources = sum(input.income.map((row) => ({ ...row, key: row.sourceId })));
+  const categories = sum(
+    input.spending.map((row) => ({ ...row, key: row.category, name: row.category }))
+  );
   if (sources.length === 0 && categories.length === 0) {
     return { status: "waiting", reason: "The money flow needs income or spending logged." };
   }

@@ -48,6 +48,7 @@ import {
   isBucket,
   isTargetProfile,
 } from "./portfolio-lists";
+import { withUniqueName } from "./unique-name";
 
 export type SpendingEntryInput = { category: string; value: string; currency: string };
 
@@ -122,10 +123,8 @@ export const createSpendingCategory = action(async function createSpendingCatego
 }): Promise<void> {
   if (!data.name.trim()) throw new ActionError("Name is required");
   const userId = await requireAppAccess("financer");
-  await db.insert(financerSpendingCategories).values({
-    userId,
-    name: data.name.trim(),
-  });
+  const name = data.name.trim();
+  await withUniqueName(name, () => db.insert(financerSpendingCategories).values({ userId, name }));
   revalidatePath("/", "layout");
 });
 
@@ -143,22 +142,24 @@ export const updateSpendingCategory = action(async function updateSpendingCatego
     );
   if (!existing) throw new ActionError("Category not found");
   const newName = data.name.trim();
-  await withTransaction(async (tx) => {
-    await tx
-      .update(financerSpendingCategories)
-      .set({ name: newName, updatedAt: new Date() })
-      .where(
-        and(eq(financerSpendingCategories.id, id), eq(financerSpendingCategories.userId, userId))
-      );
-    if (existing.name !== newName) {
+  await withUniqueName(newName, () =>
+    withTransaction(async (tx) => {
       await tx
-        .update(financerEntries)
-        .set({ category: newName, updatedAt: new Date() })
+        .update(financerSpendingCategories)
+        .set({ name: newName, updatedAt: new Date() })
         .where(
-          and(eq(financerEntries.userId, userId), eq(financerEntries.category, existing.name))
+          and(eq(financerSpendingCategories.id, id), eq(financerSpendingCategories.userId, userId))
         );
-    }
-  });
+      if (existing.name !== newName) {
+        await tx
+          .update(financerEntries)
+          .set({ category: newName, updatedAt: new Date() })
+          .where(
+            and(eq(financerEntries.userId, userId), eq(financerEntries.category, existing.name))
+          );
+      }
+    })
+  );
   revalidatePath("/", "layout");
 });
 
@@ -201,14 +202,17 @@ export const createAssetSource = action(async function createAssetSource(data: {
   }
   if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
   const userId = await requireAppAccess("financer");
-  await db.insert(financerAssetSources).values({
-    userId,
-    name: data.name.trim(),
-    currency: data.currency.trim().toUpperCase(),
-    kind: data.kind,
-    // A debt is never investable: what's owed stays out of the allocation.
-    investable: data.kind !== "debt" && data.investable,
-  });
+  const name = data.name.trim();
+  await withUniqueName(name, () =>
+    db.insert(financerAssetSources).values({
+      userId,
+      name,
+      currency: data.currency.trim().toUpperCase(),
+      kind: data.kind,
+      // A debt is never investable: what's owed stays out of the allocation.
+      investable: data.kind !== "debt" && data.investable,
+    })
+  );
   revalidatePath("/", "layout");
 });
 
@@ -222,52 +226,56 @@ export const updateAssetSource = action(async function updateAssetSource(
   }
   if (!isAssetKind(data.kind)) throw new ActionError("Unknown kind");
   const userId = await requireAppAccess("financer");
-  await withTransaction(async (tx) => {
-    const [source] = await tx
-      .select({ kind: financerAssetSources.kind })
-      .from(financerAssetSources)
-      .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)))
-      .for("update");
-    if (!source) throw new ActionError("Source not found");
-    const fromKind = toAssetKind(source.kind);
+  await withUniqueName(data.name.trim(), () =>
+    withTransaction(async (tx) => {
+      const [source] = await tx
+        .select({ kind: financerAssetSources.kind })
+        .from(financerAssetSources)
+        .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)))
+        .for("update");
+      if (!source) throw new ActionError("Source not found");
+      const fromKind = toAssetKind(source.kind);
 
-    const [holding] = await tx
-      .select({ id: financerHoldings.id })
-      .from(financerHoldings)
-      .where(and(eq(financerHoldings.accountId, id), eq(financerHoldings.userId, userId)))
-      .limit(1);
-    const refusal = kindChangeRefusal(fromKind, data.kind, !!holding);
-    if (refusal) throw new ActionError(refusal);
+      const [holding] = await tx
+        .select({ id: financerHoldings.id })
+        .from(financerHoldings)
+        .where(and(eq(financerHoldings.accountId, id), eq(financerHoldings.userId, userId)))
+        .limit(1);
+      const refusal = kindChangeRefusal(fromKind, data.kind, !!holding);
+      if (refusal) throw new ActionError(refusal);
 
-    await tx
-      .update(financerAssetSources)
-      .set({
-        name: data.name.trim(),
-        currency: data.currency.trim().toUpperCase(),
-        kind: data.kind,
-        // A debt is never locked: the flag means "a pension I can't touch".
-        locked: data.kind === "debt" ? false : data.locked,
-        investable: data.kind !== "debt" && data.investable,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
-
-    // Switching between owned and owed flips the whole history with it, so a source is
-    // never half asset, half debt. Switching to an account with holdings keeps its entries.
-    if (kindChangeFlipsSign(fromKind, data.kind)) {
       await tx
-        .update(financerAssetEntries)
-        .set({ value: sql`-${financerAssetEntries.value}`, updatedAt: new Date() })
-        .where(and(eq(financerAssetEntries.sourceId, id), eq(financerAssetEntries.userId, userId)));
-    }
+        .update(financerAssetSources)
+        .set({
+          name: data.name.trim(),
+          currency: data.currency.trim().toUpperCase(),
+          kind: data.kind,
+          // A debt is never locked: the flag means "a pension I can't touch".
+          locked: data.kind === "debt" ? false : data.locked,
+          investable: data.kind !== "debt" && data.investable,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(financerAssetSources.id, id), eq(financerAssetSources.userId, userId)));
 
-    // Only single-value assets carry tags: a debt has none, an account's holdings carry them.
-    if (data.kind !== "asset") {
-      await tx
-        .delete(financerSplits)
-        .where(and(eq(financerSplits.sourceId, id), eq(financerSplits.userId, userId)));
-    }
-  });
+      // Switching between owned and owed flips the whole history with it, so a source is
+      // never half asset, half debt. Switching to an account with holdings keeps its entries.
+      if (kindChangeFlipsSign(fromKind, data.kind)) {
+        await tx
+          .update(financerAssetEntries)
+          .set({ value: sql`-${financerAssetEntries.value}`, updatedAt: new Date() })
+          .where(
+            and(eq(financerAssetEntries.sourceId, id), eq(financerAssetEntries.userId, userId))
+          );
+      }
+
+      // Only single-value assets carry tags: a debt has none, an account's holdings carry them.
+      if (data.kind !== "asset") {
+        await tx
+          .delete(financerSplits)
+          .where(and(eq(financerSplits.sourceId, id), eq(financerSplits.userId, userId)));
+      }
+    })
+  );
   revalidatePath("/", "layout");
 });
 
@@ -911,11 +919,14 @@ export const createIncomeSource = action(async function createIncomeSource(data:
     throw new ActionError("Choose a supported currency");
   }
   const userId = await requireAppAccess("financer");
-  await db.insert(financerIncomeSources).values({
-    userId,
-    name: data.name.trim(),
-    currency: data.currency.trim().toUpperCase(),
-  });
+  const name = data.name.trim();
+  await withUniqueName(name, () =>
+    db.insert(financerIncomeSources).values({
+      userId,
+      name,
+      currency: data.currency.trim().toUpperCase(),
+    })
+  );
   revalidatePath("/", "layout");
 });
 
@@ -928,14 +939,13 @@ export const updateIncomeSource = action(async function updateIncomeSource(
     throw new ActionError("Choose a supported currency");
   }
   const userId = await requireAppAccess("financer");
-  await db
-    .update(financerIncomeSources)
-    .set({
-      name: data.name.trim(),
-      currency: data.currency.trim().toUpperCase(),
-      updatedAt: new Date(),
-    })
-    .where(and(eq(financerIncomeSources.id, id), eq(financerIncomeSources.userId, userId)));
+  const name = data.name.trim();
+  await withUniqueName(name, () =>
+    db
+      .update(financerIncomeSources)
+      .set({ name, currency: data.currency.trim().toUpperCase(), updatedAt: new Date() })
+      .where(and(eq(financerIncomeSources.id, id), eq(financerIncomeSources.userId, userId)))
+  );
   revalidatePath("/", "layout");
 });
 
