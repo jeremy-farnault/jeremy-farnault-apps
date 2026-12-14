@@ -18,6 +18,7 @@ import {
   refreshCpiIfStale,
 } from "@jf/db";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
+import { cache } from "react";
 import { type AssetKind, toAssetKind } from "./asset-kinds";
 import {
   ASSET_SOURCE_COLORS,
@@ -156,6 +157,103 @@ export type MonthlyTotals = {
   spendingByCategory: Record<string, number>;
 };
 
+// ─── Shared reads, once per request ───────────────────────────────────────────
+// React's `cache()` keeps each result for the render: the layout and the views, and the
+// Portfolio tab's several queries, share one read. Callers copy before sorting.
+
+const getAssetSourceRecords = cache(async (userId: string) =>
+  db
+    .select({
+      id: financerAssetSources.id,
+      name: financerAssetSources.name,
+      currency: financerAssetSources.currency,
+      color: financerAssetSources.color,
+      kind: financerAssetSources.kind,
+      locked: financerAssetSources.locked,
+      investable: financerAssetSources.investable,
+      createdAt: financerAssetSources.createdAt,
+    })
+    .from(financerAssetSources)
+    .where(eq(financerAssetSources.userId, userId))
+);
+
+const getHoldingRecords = cache(async (userId: string) =>
+  db
+    .select({
+      id: financerHoldings.id,
+      accountId: financerHoldings.accountId,
+      name: financerHoldings.name,
+      currency: financerHoldings.currency,
+      ticker: financerHoldings.ticker,
+      createdAt: financerHoldings.createdAt,
+    })
+    .from(financerHoldings)
+    .where(eq(financerHoldings.userId, userId))
+);
+
+const getHoldingValuesForMonth = cache(async (userId: string, month: string) =>
+  db
+    .select({
+      holdingId: financerHoldingValues.holdingId,
+      value: financerHoldingValues.value,
+      quantity: financerHoldingValues.quantity,
+    })
+    .from(financerHoldingValues)
+    .where(and(eq(financerHoldingValues.userId, userId), eq(financerHoldingValues.month, month)))
+);
+
+const getSplitRecords = cache(async (userId: string) =>
+  db
+    .select({
+      holdingId: financerSplits.holdingId,
+      sourceId: financerSplits.sourceId,
+      dimension: financerSplits.dimension,
+      bucket: financerSplits.bucket,
+      percent: financerSplits.percent,
+    })
+    .from(financerSplits)
+    .where(eq(financerSplits.userId, userId))
+);
+
+/** Financer's own settings row (FI assumptions, home bias, target profile); null until saved. */
+const getFinancerSettings = cache(async (userId: string) => {
+  const [row] = await db
+    .select({
+      fiWithdrawalRate: financerUserSettings.fiWithdrawalRate,
+      fiRealReturn: financerUserSettings.fiRealReturn,
+      homeBiasThreshold: financerUserSettings.homeBiasThreshold,
+      targetProfile: financerUserSettings.targetProfile,
+    })
+    .from(financerUserSettings)
+    .where(eq(financerUserSettings.userId, userId));
+  return row ?? null;
+});
+
+/** The rates a month converts at: its month rates, or the live rates for the current month. */
+export const getRatesForMonth = cache(async (month: string): Promise<Rates> => {
+  const rates = await getMonthExchangeRates([month]);
+  return rates[month] ?? {};
+});
+
+/** Splits of a holding or a single-value source, from the rows of `getSplitRecords`. */
+function splitsFor(
+  splits: Awaited<ReturnType<typeof getSplitRecords>>,
+  owner: "holdingId" | "sourceId",
+  id: string
+): SplitRow[] {
+  return splits.flatMap((row) =>
+    row[owner] === id && (SPLIT_DIMENSIONS as readonly string[]).includes(row.dimension)
+      ? [
+          {
+            dimension: row.dimension as SplitDimension,
+            bucket: row.bucket,
+            percent: Number(row.percent),
+          },
+        ]
+      : []
+  );
+}
+
 export async function getSpendingForMonth(userId: string, month: string): Promise<SpendingRow[]> {
   const entries = await db
     .select({
@@ -252,21 +350,9 @@ export async function getAssetEntriesForMonth(
   return rows.map((r) => ({ id: r.id, sourceId: r.sourceId, value: Number(r.value) }));
 }
 
-export async function getAssetSources(userId: string): Promise<AssetSourceRow[]> {
+export const getAssetSources = cache(async (userId: string): Promise<AssetSourceRow[]> => {
   const [sources, entrySources, holdingAccounts] = await Promise.all([
-    db
-      .select({
-        id: financerAssetSources.id,
-        name: financerAssetSources.name,
-        currency: financerAssetSources.currency,
-        color: financerAssetSources.color,
-        kind: financerAssetSources.kind,
-        locked: financerAssetSources.locked,
-        investable: financerAssetSources.investable,
-        createdAt: financerAssetSources.createdAt,
-      })
-      .from(financerAssetSources)
-      .where(eq(financerAssetSources.userId, userId)),
+    getAssetSourceRecords(userId),
     db
       .selectDistinct({ sourceId: financerAssetEntries.sourceId })
       .from(financerAssetEntries)
@@ -285,7 +371,7 @@ export async function getAssetSources(userId: string): Promise<AssetSourceRow[]>
     hasEntries: sourceIdsWithEntries.has(s.id),
     hasHoldings: accountIdsWithHoldings.has(s.id),
   }));
-}
+});
 
 /**
  * The Portfolio tab's accounts with holdings, A→Z, each with its holdings (A→Z) and their values for the month (also in the home currency), the account's value
@@ -298,38 +384,10 @@ export async function getPortfolioAccounts(
   homeCurrency: string
 ): Promise<PortfolioAccount[]> {
   const [accounts, holdings, values, earlierMonths, flows] = await Promise.all([
-    db
-      .select({
-        id: financerAssetSources.id,
-        name: financerAssetSources.name,
-        currency: financerAssetSources.currency,
-        color: financerAssetSources.color,
-        kind: financerAssetSources.kind,
-        investable: financerAssetSources.investable,
-        createdAt: financerAssetSources.createdAt,
-      })
-      .from(financerAssetSources)
-      // Every source, so an account's colour matches the one the Assets tab gives it.
-      .where(eq(financerAssetSources.userId, userId)),
-    db
-      .select({
-        id: financerHoldings.id,
-        accountId: financerHoldings.accountId,
-        name: financerHoldings.name,
-        currency: financerHoldings.currency,
-        ticker: financerHoldings.ticker,
-        createdAt: financerHoldings.createdAt,
-      })
-      .from(financerHoldings)
-      .where(eq(financerHoldings.userId, userId)),
-    db
-      .select({
-        holdingId: financerHoldingValues.holdingId,
-        value: financerHoldingValues.value,
-        quantity: financerHoldingValues.quantity,
-      })
-      .from(financerHoldingValues)
-      .where(and(eq(financerHoldingValues.userId, userId), eq(financerHoldingValues.month, month))),
+    // Every source, so an account's colour matches the one the Assets tab gives it.
+    getAssetSourceRecords(userId),
+    getHoldingRecords(userId),
+    getHoldingValuesForMonth(userId, month),
     db
       .select({ accountId: financerHoldings.accountId, month: max(financerHoldingValues.month) })
       .from(financerHoldingValues)
@@ -345,7 +403,7 @@ export async function getPortfolioAccounts(
     (a) => a.kind === "holdings"
   );
 
-  return holdingAccounts.map(({ kind: _, ...account }) => {
+  return holdingAccounts.map(({ kind: _, locked: __, ...account }) => {
     const accountHoldings: PortfolioHolding[] = holdings
       .filter((h) => h.accountId === account.id)
       .sort(byName)
@@ -379,13 +437,15 @@ export async function getPortfolioAccounts(
 }
 
 /** Each source's recorded net flow for the month, by source id. */
-async function getFlowsForMonth(userId: string, month: string): Promise<Map<string, number>> {
-  const rows = await db
-    .select({ sourceId: financerFlows.sourceId, amount: financerFlows.amount })
-    .from(financerFlows)
-    .where(and(eq(financerFlows.userId, userId), eq(financerFlows.month, month)));
-  return new Map(rows.map((r) => [r.sourceId, Number(r.amount)]));
-}
+const getFlowsForMonth = cache(
+  async (userId: string, month: string): Promise<Map<string, number>> => {
+    const rows = await db
+      .select({ sourceId: financerFlows.sourceId, amount: financerFlows.amount })
+      .from(financerFlows)
+      .where(and(eq(financerFlows.userId, userId), eq(financerFlows.month, month)));
+    return new Map(rows.map((r) => [r.sourceId, Number(r.amount)]));
+  }
+);
 
 /**
  * The month snapshot the portfolio module computes from: every asset source with its value
@@ -400,51 +460,14 @@ export async function getPortfolioSnapshot(
 ): Promise<PortfolioSnapshot> {
   const [sources, entries, holdings, values, splits, homeBiasThreshold, target, flows] =
     await Promise.all([
-      db
-        .select({
-          id: financerAssetSources.id,
-          name: financerAssetSources.name,
-          kind: financerAssetSources.kind,
-          currency: financerAssetSources.currency,
-          investable: financerAssetSources.investable,
-          createdAt: financerAssetSources.createdAt,
-        })
-        .from(financerAssetSources)
-        .where(eq(financerAssetSources.userId, userId)),
+      getAssetSourceRecords(userId),
       db
         .select({ sourceId: financerAssetEntries.sourceId, value: financerAssetEntries.value })
         .from(financerAssetEntries)
         .where(and(eq(financerAssetEntries.userId, userId), eq(financerAssetEntries.month, month))),
-      db
-        .select({
-          id: financerHoldings.id,
-          accountId: financerHoldings.accountId,
-          name: financerHoldings.name,
-          currency: financerHoldings.currency,
-          createdAt: financerHoldings.createdAt,
-        })
-        .from(financerHoldings)
-        .where(eq(financerHoldings.userId, userId)),
-      db
-        .select({
-          holdingId: financerHoldingValues.holdingId,
-          value: financerHoldingValues.value,
-          quantity: financerHoldingValues.quantity,
-        })
-        .from(financerHoldingValues)
-        .where(
-          and(eq(financerHoldingValues.userId, userId), eq(financerHoldingValues.month, month))
-        ),
-      db
-        .select({
-          holdingId: financerSplits.holdingId,
-          sourceId: financerSplits.sourceId,
-          dimension: financerSplits.dimension,
-          bucket: financerSplits.bucket,
-          percent: financerSplits.percent,
-        })
-        .from(financerSplits)
-        .where(eq(financerSplits.userId, userId)),
+      getHoldingRecords(userId),
+      getHoldingValuesForMonth(userId, month),
+      getSplitRecords(userId),
       getHomeBiasThreshold(userId),
       getTarget(userId),
       getFlowsForMonth(userId, month),
@@ -455,18 +478,6 @@ export async function getPortfolioSnapshot(
     sourceValues.set(entry.sourceId, (sourceValues.get(entry.sourceId) ?? 0) + Number(entry.value));
   }
   const valueByHolding = new Map(values.map((v) => [v.holdingId, v]));
-  const splitsOf = (owner: "holdingId" | "sourceId", id: string): SplitRow[] =>
-    splits.flatMap((row) =>
-      row[owner] === id && (SPLIT_DIMENSIONS as readonly string[]).includes(row.dimension)
-        ? [
-            {
-              dimension: row.dimension as SplitDimension,
-              bucket: row.bucket,
-              percent: Number(row.percent),
-            },
-          ]
-        : []
-    );
   return {
     month,
     homeCurrency,
@@ -474,20 +485,26 @@ export async function getPortfolioSnapshot(
     homeBiasThreshold,
     target,
     // A→Z, so the checklist and the Assets list read in the same order as everywhere else.
-    sources: sources.sort(byName).map(({ createdAt: _, ...s }) => ({
-      ...s,
-      kind: toAssetKind(s.kind),
-      value: sourceValues.get(s.id) ?? null,
-      flow: flows.get(s.id) ?? null,
-      splits: splitsOf("sourceId", s.id),
+    sources: [...sources].sort(byName).map(({ id, name, kind, currency, investable }) => ({
+      id,
+      name,
+      kind: toAssetKind(kind),
+      currency,
+      investable,
+      value: sourceValues.get(id) ?? null,
+      flow: flows.get(id) ?? null,
+      splits: splitsFor(splits, "sourceId", id),
     })),
-    holdings: holdings.sort(byName).map(({ createdAt: _, ...h }) => {
-      const v = valueByHolding.get(h.id);
+    holdings: [...holdings].sort(byName).map(({ id, accountId, name, currency }) => {
+      const v = valueByHolding.get(id);
       return {
-        ...h,
+        id,
+        accountId,
+        name,
+        currency,
         value: v ? Number(v.value) : null,
         quantity: v?.quantity != null ? Number(v.quantity) : null,
-        splits: splitsOf("holdingId", h.id),
+        splits: splitsFor(splits, "holdingId", id),
       };
     }),
   };
@@ -539,7 +556,7 @@ export async function getIncomeEntriesForMonth(
   return rows.map((r) => ({ id: r.id, sourceId: r.sourceId, value: Number(r.value) }));
 }
 
-export async function getIncomeSources(userId: string): Promise<IncomeSourceRow[]> {
+export const getIncomeSources = cache(async (userId: string): Promise<IncomeSourceRow[]> => {
   const [sources, entrySources] = await Promise.all([
     db
       .select({
@@ -562,62 +579,58 @@ export async function getIncomeSources(userId: string): Promise<IncomeSourceRow[
     ...s,
     hasEntries: sourceIdsWithEntries.has(s.id),
   }));
-}
+});
 
-export async function getSpendingCategories(userId: string): Promise<SpendingCategoryRow[]> {
-  const categories = await db
-    .select({
-      id: financerSpendingCategories.id,
-      name: financerSpendingCategories.name,
-      color: financerSpendingCategories.color,
-      createdAt: financerSpendingCategories.createdAt,
-    })
-    .from(financerSpendingCategories)
-    .where(eq(financerSpendingCategories.userId, userId));
+export const getSpendingCategories = cache(
+  async (userId: string): Promise<SpendingCategoryRow[]> => {
+    const categories = await db
+      .select({
+        id: financerSpendingCategories.id,
+        name: financerSpendingCategories.name,
+        color: financerSpendingCategories.color,
+        createdAt: financerSpendingCategories.createdAt,
+      })
+      .from(financerSpendingCategories)
+      .where(eq(financerSpendingCategories.userId, userId));
 
-  if (categories.length === 0) return [];
+    if (categories.length === 0) return [];
 
-  const names = categories.map((c) => c.name);
-  const entriesUsing = await db
-    .selectDistinct({ category: financerEntries.category })
-    .from(financerEntries)
-    .where(and(eq(financerEntries.userId, userId), inArray(financerEntries.category, names)));
+    const names = categories.map((c) => c.name);
+    const entriesUsing = await db
+      .selectDistinct({ category: financerEntries.category })
+      .from(financerEntries)
+      .where(and(eq(financerEntries.userId, userId), inArray(financerEntries.category, names)));
 
-  const usedNames = new Set(entriesUsing.map((r) => r.category));
+    const usedNames = new Set(entriesUsing.map((r) => r.category));
 
-  return colouredByName(categories, SPENDING_CATEGORY_COLORS, FALLBACK_COLOR).map((c) => ({
-    ...c,
-    hasEntries: usedNames.has(c.name),
-  }));
-}
+    return colouredByName(categories, SPENDING_CATEGORY_COLORS, FALLBACK_COLOR).map((c) => ({
+      ...c,
+      hasEntries: usedNames.has(c.name),
+    }));
+  }
+);
 
 /** The user's home currency: the fleet-wide setting the user menu also changes. */
-export async function getHomeCurrency(userId: string): Promise<string> {
-  return (await getUserSettings(userId)).homeCurrency;
-}
+export const getHomeCurrency = cache(
+  async (userId: string): Promise<string> => (await getUserSettings(userId)).homeCurrency
+);
 
 /** The home-bias threshold, as a fraction; the default until the user sets one. */
 async function getHomeBiasThreshold(userId: string): Promise<number> {
-  const [row] = await db
-    .select({ threshold: financerUserSettings.homeBiasThreshold })
-    .from(financerUserSettings)
-    .where(eq(financerUserSettings.userId, userId));
-  return row ? Number(row.threshold) : HOME_BIAS_DEFAULT;
+  const settings = await getFinancerSettings(userId);
+  return settings ? Number(settings.homeBiasThreshold) : HOME_BIAS_DEFAULT;
 }
 
 /** The Portfolio target: its percents and the profile it started from; null until one is picked. */
 async function getTarget(userId: string): Promise<Target | null> {
-  const [[settings], rows] = await Promise.all([
-    db
-      .select({ profile: financerUserSettings.targetProfile })
-      .from(financerUserSettings)
-      .where(eq(financerUserSettings.userId, userId)),
+  const [settings, rows] = await Promise.all([
+    getFinancerSettings(userId),
     db
       .select({ assetClass: financerTargets.assetClass, percent: financerTargets.percent })
       .from(financerTargets)
       .where(eq(financerTargets.userId, userId)),
   ]);
-  const profile = settings?.profile;
+  const profile = settings?.targetProfile;
   if (!profile || !isTargetProfile(profile)) return null;
   const percents: Target["percents"] = {};
   for (const row of rows) {
@@ -630,15 +643,9 @@ async function getTarget(userId: string): Promise<Target | null> {
 async function getFiAssumptions(
   userId: string
 ): Promise<{ withdrawalRate: number; realReturn: number }> {
-  const [row] = await db
-    .select({
-      withdrawalRate: financerUserSettings.fiWithdrawalRate,
-      realReturn: financerUserSettings.fiRealReturn,
-    })
-    .from(financerUserSettings)
-    .where(eq(financerUserSettings.userId, userId));
+  const row = await getFinancerSettings(userId);
   return row
-    ? { withdrawalRate: Number(row.withdrawalRate), realReturn: Number(row.realReturn) }
+    ? { withdrawalRate: Number(row.fiWithdrawalRate), realReturn: Number(row.fiRealReturn) }
     : { withdrawalRate: FI_DEFAULTS.withdrawalRate, realReturn: FI_DEFAULTS.realReturn };
 }
 
@@ -735,11 +742,8 @@ export async function getHoldingHistory(
   userId: string,
   homeCurrency: string
 ): Promise<Record<string, HoldingPoint[]>> {
-  const [holdings, holdingValues] = await Promise.all([
-    db
-      .select({ id: financerHoldings.id, currency: financerHoldings.currency })
-      .from(financerHoldings)
-      .where(eq(financerHoldings.userId, userId)),
+  const [holdingRecords, holdingValues] = await Promise.all([
+    getHoldingRecords(userId),
     db
       .select({
         holdingId: financerHoldingValues.holdingId,
@@ -750,6 +754,7 @@ export async function getHoldingHistory(
       .where(eq(financerHoldingValues.userId, userId)),
   ]);
   const monthRates = await getMonthExchangeRates([...new Set(holdingValues.map((v) => v.month))]);
+  const holdings = holdingRecords.map(({ id, currency }) => ({ id, currency }));
   return holdingSeries({ holdings, holdingValues, monthRates, homeCurrency });
 }
 
@@ -765,18 +770,7 @@ export async function getPerformanceInput(
 ): Promise<PerformanceInput> {
   const [sources, values, flows, homeCurrency, holdings, holdingValues, splits] = await Promise.all(
     [
-      db
-        .select({
-          id: financerAssetSources.id,
-          name: financerAssetSources.name,
-          kind: financerAssetSources.kind,
-          investable: financerAssetSources.investable,
-          currency: financerAssetSources.currency,
-          color: financerAssetSources.color,
-          createdAt: financerAssetSources.createdAt,
-        })
-        .from(financerAssetSources)
-        .where(eq(financerAssetSources.userId, userId)),
+      getAssetSourceRecords(userId),
       db
         .select({
           sourceId: financerAssetEntries.sourceId,
@@ -794,14 +788,7 @@ export async function getPerformanceInput(
         .from(financerFlows)
         .where(eq(financerFlows.userId, userId)),
       getHomeCurrency(userId),
-      db
-        .select({
-          id: financerHoldings.id,
-          accountId: financerHoldings.accountId,
-          currency: financerHoldings.currency,
-        })
-        .from(financerHoldings)
-        .where(eq(financerHoldings.userId, userId)),
+      getHoldingRecords(userId),
       db
         .select({
           holdingId: financerHoldingValues.holdingId,
@@ -810,42 +797,28 @@ export async function getPerformanceInput(
         })
         .from(financerHoldingValues)
         .where(eq(financerHoldingValues.userId, userId)),
-      db
-        .select({
-          holdingId: financerSplits.holdingId,
-          sourceId: financerSplits.sourceId,
-          dimension: financerSplits.dimension,
-          bucket: financerSplits.bucket,
-          percent: financerSplits.percent,
-        })
-        .from(financerSplits)
-        .where(eq(financerSplits.userId, userId)),
+      getSplitRecords(userId),
     ]
   );
-  const splitsOf = (owner: "holdingId" | "sourceId", id: string): SplitRow[] =>
-    splits.flatMap((row) =>
-      row[owner] === id && (SPLIT_DIMENSIONS as readonly string[]).includes(row.dimension)
-        ? [
-            {
-              dimension: row.dimension as SplitDimension,
-              bucket: row.bucket,
-              percent: Number(row.percent),
-            },
-          ]
-        : []
-    );
   const months = [
     ...new Set([...values, ...flows].map((row) => row.month).concat(currentMonth, month)),
   ];
   const monthRates = await getMonthExchangeRates(months);
 
   return {
-    sources: colouredByName(sources, ASSET_SOURCE_COLORS, FALLBACK_COLOR).map((s) => ({
-      ...s,
-      kind: toAssetKind(s.kind),
-      splits: splitsOf("sourceId", s.id),
+    sources: colouredByName(sources, ASSET_SOURCE_COLORS, FALLBACK_COLOR).map(
+      ({ locked: _, ...s }) => ({
+        ...s,
+        kind: toAssetKind(s.kind),
+        splits: splitsFor(splits, "sourceId", s.id),
+      })
+    ),
+    holdings: holdings.map(({ id, accountId, currency }) => ({
+      id,
+      accountId,
+      currency,
+      splits: splitsFor(splits, "holdingId", id),
     })),
-    holdings: holdings.map((h) => ({ ...h, splits: splitsOf("holdingId", h.id) })),
     holdingValues,
     values,
     flows,

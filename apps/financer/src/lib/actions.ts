@@ -482,34 +482,43 @@ async function writeAccountValues(
   months: string[],
   monthRates: Record<string, Record<string, number>>
 ): Promise<void> {
-  for (const month of new Set(months)) {
-    const values = await tx
-      .select({ value: financerHoldingValues.value, currency: financerHoldings.currency })
-      .from(financerHoldingValues)
-      .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
-      .where(
-        and(
-          eq(financerHoldings.accountId, account.id),
-          eq(financerHoldingValues.userId, userId),
-          eq(financerHoldingValues.month, month)
-        )
-      );
-    await tx
-      .delete(financerAssetEntries)
-      .where(
-        and(
-          eq(financerAssetEntries.sourceId, account.id),
-          eq(financerAssetEntries.userId, userId),
-          eq(financerAssetEntries.month, month)
-        )
-      );
-    const total = accountValue(values, account.currency, monthRates[month] ?? {});
-    if (total !== null) {
-      await tx
-        .insert(financerAssetEntries)
-        .values({ userId, sourceId: account.id, month, value: total.toFixed(2) });
-    }
-  }
+  const touched = [...new Set(months)];
+  if (touched.length === 0) return;
+  // Three queries whatever the number of months: read every month's holding values, clear the
+  // account's entries for those months, write back one total per month that has values.
+  const values = await tx
+    .select({
+      month: financerHoldingValues.month,
+      value: financerHoldingValues.value,
+      currency: financerHoldings.currency,
+    })
+    .from(financerHoldingValues)
+    .innerJoin(financerHoldings, eq(financerHoldingValues.holdingId, financerHoldings.id))
+    .where(
+      and(
+        eq(financerHoldings.accountId, account.id),
+        eq(financerHoldingValues.userId, userId),
+        inArray(financerHoldingValues.month, touched)
+      )
+    );
+  await tx
+    .delete(financerAssetEntries)
+    .where(
+      and(
+        eq(financerAssetEntries.sourceId, account.id),
+        eq(financerAssetEntries.userId, userId),
+        inArray(financerAssetEntries.month, touched)
+      )
+    );
+  const entries = touched.flatMap((month) => {
+    const total = accountValue(
+      values.filter((v) => v.month === month),
+      account.currency,
+      monthRates[month] ?? {}
+    );
+    return total === null ? [] : [{ userId, sourceId: account.id, month, value: total.toFixed(2) }];
+  });
+  if (entries.length > 0) await tx.insert(financerAssetEntries).values(entries);
 }
 
 /** Adds a holding to an account with holdings: a name and a currency, optionally a ticker. */
