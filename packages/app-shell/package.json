@@ -18,6 +18,11 @@
     "./root": {
       "types": "./src/root.tsx",
       "import": "./src/root.tsx"
+    },
+    "./next-config": {
+      "types": "./src/next-config.d.cts",
+      "require": "./src/next-config.cjs",
+      "default": "./src/next-config.cjs"
     }
   },
   "scripts": {
@@ -28,7 +33,9 @@
   },
   "dependencies": {
     "@jf/auth": "workspace:*",
-    "@jf/ui": "workspace:*"
+    "@jf/ui": "workspace:*",
+    "@serwist/next": "^9.0.0",
+    "serwist": "^9.0.0"
   },
   "peerDependencies": {
     "next": ">=15.0.0",

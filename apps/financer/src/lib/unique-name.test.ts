@@ -7,7 +7,9 @@ const violation = Object.assign(new Error("duplicate key"), { code: "23505" });
 describe("isUniqueViolation", () => {
   it("finds the code on the error or a wrapped cause", () => {
     expect(isUniqueViolation(violation)).toBe(true);
-    expect(isUniqueViolation(new Error("query failed", { cause: violation }))).toBe(true);
+    expect(isUniqueViolation(Object.assign(new Error("query failed"), { cause: violation }))).toBe(
+      true
+    );
   });
 
   it("ignores other errors", () => {
@@ -24,7 +26,7 @@ describe("withUniqueName", () => {
 
   it("names the clash", async () => {
     const write = withUniqueName("Salary", async () => {
-      throw new Error("query failed", { cause: violation });
+      throw Object.assign(new Error("query failed"), { cause: violation });
     });
     await expect(write).rejects.toBeInstanceOf(ActionError);
     await expect(write).rejects.toThrow("“Salary” already exists");
