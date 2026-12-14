@@ -50,6 +50,14 @@ function totalOnDays(types: PillType[]): number {
   return types.reduce((sum, type) => sum + type.days, 0);
 }
 
+/**
+ * The types that take part in the rotation: a type with no days (a row saved before the actions
+ * validated input) is skipped, so a bad row can't break the maths.
+ */
+function rotation(pattern: CyclePattern): PillType[] {
+  return pattern.types.filter((type) => Number.isInteger(type.days) && type.days > 0);
+}
+
 /** Which type covers a given 0-based offset into the "on" rotation (0 <= onDayIndex < total on days). */
 function typeAtOnDayIndex(types: PillType[], onDayIndex: number): PillType {
   let remaining = onDayIndex;
@@ -62,12 +70,15 @@ function typeAtOnDayIndex(types: PillType[], onDayIndex: number): PillType {
 
 /** Pure computation of the active pill type for a date, or null on an off day — no overrides. */
 export function computeActiveType(pattern: CyclePattern, date: string): PillType | null {
-  const onLength = totalOnDays(pattern.types);
-  const cycleLength = onLength + pattern.daysOff;
+  const types = rotation(pattern);
+  const onLength = totalOnDays(types);
+  if (onLength === 0) return null;
+  const cycleLength = onLength + Math.max(0, Math.trunc(pattern.daysOff) || 0);
   const offset = toEpochDay(date) - toEpochDay(pattern.cycleStartDate);
+  if (!Number.isFinite(offset)) return null;
   const cycleDay = ((offset % cycleLength) + cycleLength) % cycleLength;
   if (cycleDay >= onLength) return null;
-  return typeAtOnDayIndex(pattern.types, cycleDay);
+  return typeAtOnDayIndex(types, cycleDay);
 }
 
 /**
@@ -75,11 +86,14 @@ export function computeActiveType(pattern: CyclePattern, date: string): PillType
  * a deterministic type when a normally-off day is manually overridden on — the type sequence keeps
  * rotating independently of how many off days separate cycles.
  */
-export function computeWrappedType(pattern: CyclePattern, date: string): PillType {
-  const onLength = totalOnDays(pattern.types);
+export function computeWrappedType(pattern: CyclePattern, date: string): PillType | null {
+  const types = rotation(pattern);
+  const onLength = totalOnDays(types);
+  if (onLength === 0) return null;
   const offset = toEpochDay(date) - toEpochDay(pattern.cycleStartDate);
+  if (!Number.isFinite(offset)) return null;
   const wrappedDay = ((offset % onLength) + onLength) % onLength;
-  return typeAtOnDayIndex(pattern.types, wrappedDay);
+  return typeAtOnDayIndex(types, wrappedDay);
 }
 
 /** Resolves the final on/off + active-type state for a day, letting a manual override win. */
