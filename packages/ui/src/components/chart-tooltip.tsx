@@ -12,7 +12,11 @@ const BOX: CSSProperties = {
   color: "var(--text-inverse)",
 };
 
-export const chartTooltipStyles = {
+export const chartTooltipStyles: {
+  contentStyle: CSSProperties;
+  labelStyle: CSSProperties;
+  itemStyle: CSSProperties;
+} = {
   contentStyle: { ...BOX, border: "none" },
   labelStyle: { color: "var(--text-inverse)" },
   itemStyle: { color: "var(--text-inverse)" },
