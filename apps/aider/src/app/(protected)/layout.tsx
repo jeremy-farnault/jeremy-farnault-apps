@@ -1,7 +1,7 @@
 import { SidebarProvider } from "@/components/sidebar-provider";
 import { SidebarShell } from "@/components/sidebar-shell";
-import { UserMenuConnected } from "@/components/user-menu-connected";
 import { listConversations } from "@/lib/queries";
+import { UserMenuConnected } from "@jf/app-shell/user-menu";
 import { getAppAccess } from "@jf/auth";
 import { requestAccess } from "@jf/auth/access-actions";
 import { syncThemeCookie } from "@jf/auth/settings-actions";

@@ -1,4 +1,4 @@
-import { UserMenuConnected } from "@/components/user-menu-connected";
+import { UserMenuConnected } from "@jf/app-shell/user-menu";
 import { getAppAccess } from "@jf/auth";
 import { requestAccess } from "@jf/auth/access-actions";
 import { syncThemeCookie } from "@jf/auth/settings-actions";

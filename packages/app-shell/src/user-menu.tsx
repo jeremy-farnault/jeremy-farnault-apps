@@ -4,6 +4,7 @@ import { signOut, useSession } from "@jf/auth/client";
 import { getHomeCurrencySetting, setHomeCurrency, setTheme } from "@jf/auth/settings-actions";
 import { UserMenu } from "@jf/ui";
 
+/** The header's user menu, wired to the session and the shared settings. */
 export function UserMenuConnected() {
   const { data: session } = useSession();
 
