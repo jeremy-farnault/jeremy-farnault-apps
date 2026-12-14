@@ -14,14 +14,18 @@ import { user } from "./auth";
 
 // ─── Organiser ────────────────────────────────────────────────────────────────
 
-export const organiserBoards = pgTable("organiser_boards", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const organiserBoards = pgTable(
+  "organiser_boards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("organiser_boards_user_id_idx").on(table.userId)]
+);
 
 export const organiserColumns = pgTable(
   "organiser_columns",
@@ -45,7 +49,10 @@ export const organiserColumns = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("organiser_columns_board_id_position_idx").on(table.boardId, table.position)]
+  (table) => [
+    index("organiser_columns_board_id_position_idx").on(table.boardId, table.position),
+    index("organiser_columns_user_id_idx").on(table.userId),
+  ]
 );
 
 export const organiserCards = pgTable(
@@ -76,7 +83,11 @@ export const organiserCards = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("organiser_cards_column_id_position_idx").on(table.columnId, table.position)]
+  (table) => [
+    index("organiser_cards_column_id_position_idx").on(table.columnId, table.position),
+    index("organiser_cards_board_id_idx").on(table.boardId),
+    index("organiser_cards_user_id_idx").on(table.userId),
+  ]
 );
 
 export const organiserTags = pgTable(
@@ -104,5 +115,8 @@ export const organiserCardTags = pgTable(
       .notNull()
       .references(() => organiserTags.id, { onDelete: "cascade" }),
   },
-  (table) => [primaryKey({ columns: [table.cardId, table.tagId] })]
+  (table) => [
+    primaryKey({ columns: [table.cardId, table.tagId] }),
+    index("organiser_card_tags_tag_id_idx").on(table.tagId),
+  ]
 );

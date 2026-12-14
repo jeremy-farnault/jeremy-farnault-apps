@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { check, date, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  date,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
@@ -31,5 +41,6 @@ export const journalerEntries = pgTable(
   },
   (table) => [
     check("journaler_entries_rating_check", sql`${table.rating} >= 1 AND ${table.rating} <= 10`),
+    index("journaler_entries_user_id_date_idx").on(table.userId, table.date),
   ]
 );

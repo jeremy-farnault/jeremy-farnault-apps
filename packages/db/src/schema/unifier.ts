@@ -39,7 +39,10 @@ export const unifierSlots = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("unifier_slots_arc_id_position_idx").on(table.arcId, table.position)]
+  (table) => [
+    index("unifier_slots_arc_id_position_idx").on(table.arcId, table.position),
+    index("unifier_slots_user_id_idx").on(table.userId),
+  ]
 );
 
 export const unifierPersons = pgTable(
@@ -67,7 +70,10 @@ export const unifierPersons = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("unifier_persons_arc_id_idx").on(table.arcId)]
+  (table) => [
+    index("unifier_persons_arc_id_idx").on(table.arcId),
+    index("unifier_persons_user_id_name_idx").on(table.userId, table.name),
+  ]
 );
 
 /** One person's value for one of their arc's slots. */
@@ -86,7 +92,11 @@ export const unifierSlotValues = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     value: text("value"),
   },
-  (table) => [unique().on(table.personId, table.slotId)]
+  (table) => [
+    unique().on(table.personId, table.slotId),
+    index("unifier_slot_values_slot_id_idx").on(table.slotId),
+    index("unifier_slot_values_user_id_idx").on(table.userId),
+  ]
 );
 
 /** A logged contact with a person; touches reset drift. */
@@ -107,5 +117,10 @@ export const unifierTouches = pgTable(
   },
   (table) => [
     index("unifier_touches_person_id_occurred_at_idx").on(table.personId, table.occurredAt.desc()),
+    index("unifier_touches_user_id_person_id_occurred_at_idx").on(
+      table.userId,
+      table.personId,
+      table.occurredAt
+    ),
   ]
 );

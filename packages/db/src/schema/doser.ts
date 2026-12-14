@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  index,
   integer,
   pgTable,
   text,
@@ -13,17 +14,21 @@ import { user } from "./auth";
 
 // ─── Doser ────────────────────────────────────────────────────────────────────
 
-export const doserMedicines = pgTable("doser_medicines", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  daysOff: integer("days_off").notNull(),
-  cycleStartDate: date("cycle_start_date").notNull(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const doserMedicines = pgTable(
+  "doser_medicines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    daysOff: integer("days_off").notNull(),
+    cycleStartDate: date("cycle_start_date").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("doser_medicines_user_id_idx").on(table.userId)]
+);
 
 export const doserPillTypes = pgTable(
   "doser_pill_types",
@@ -71,13 +76,17 @@ export const doserDoseLogs = pgTable(
   (table) => [unique().on(table.medicineId, table.date)]
 );
 
-export const doserSymptoms = pgTable("doser_symptoms", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  isCustom: boolean("is_custom").notNull().default(false),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+export const doserSymptoms = pgTable(
+  "doser_symptoms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    isCustom: boolean("is_custom").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("doser_symptoms_user_id_idx").on(table.userId)]
+);
 
 export const doserSymptomLogs = pgTable(
   "doser_symptom_logs",
@@ -106,5 +115,8 @@ export const doserSymptomLogEntries = pgTable(
       .references(() => doserSymptoms.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (table) => [unique().on(table.symptomLogId, table.symptomId)]
+  (table) => [
+    unique().on(table.symptomLogId, table.symptomId),
+    index("doser_symptom_log_entries_symptom_id_idx").on(table.symptomId),
+  ]
 );
