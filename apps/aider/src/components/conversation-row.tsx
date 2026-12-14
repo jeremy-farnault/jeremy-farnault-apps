@@ -4,7 +4,7 @@ import { useSidebar } from "@/components/sidebar-provider";
 import { deleteConversation, updateConversationTitle } from "@/lib/actions";
 import type { ConversationListItem } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, TextInput, cn } from "@jf/ui";
+import { ConfirmDialog, TextInput, cn } from "@jf/ui";
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import Link from "next/link";
@@ -19,7 +19,6 @@ export function ConversationRow({ conversation }: { conversation: ConversationLi
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(conversation.title);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const isActive = conversation.id === activeId;
 
@@ -39,17 +38,11 @@ export function ConversationRow({ conversation }: { conversation: ConversationLi
   }
 
   async function handleDelete() {
-    setBusy(true);
-    try {
-      await unwrap(deleteConversation(conversation.id));
-      removeFromList(conversation.id);
-      if (isActive) {
-        setActiveId(undefined);
-        router.push("/");
-      }
-      setConfirmOpen(false);
-    } finally {
-      setBusy(false);
+    await unwrap(deleteConversation(conversation.id));
+    removeFromList(conversation.id);
+    if (isActive) {
+      setActiveId(undefined);
+      router.push("/");
     }
   }
 
@@ -138,14 +131,12 @@ export function ConversationRow({ conversation }: { conversation: ConversationLi
         </Popover.Portal>
       </Popover.Root>
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        size="small"
         title="Delete conversation?"
         paragraph="This permanently deletes the conversation and all its messages. This can't be undone."
-        secondaryButton={{ label: "Cancel", onClick: () => setConfirmOpen(false) }}
-        primaryButton={{ label: "Delete", loading: busy, onClick: () => void handleDelete() }}
+        onConfirm={handleDelete}
       />
     </div>
   );

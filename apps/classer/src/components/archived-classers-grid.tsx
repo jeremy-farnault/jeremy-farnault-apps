@@ -2,7 +2,7 @@
 
 import { deleteClasserAction, restoreClasserAction } from "@/lib/actions";
 import { errorMessage, unwrap } from "@jf/auth/action";
-import { ActionModal, Grid } from "@jf/ui";
+import { ConfirmDialog, Grid } from "@jf/ui";
 import { ArchiveIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,7 +17,6 @@ type Props = {
 export function ArchivedClassersGrid({ classers: initialClassers }: Props) {
   const [localClassers, setLocalClassers] = useState<ClasserCardData[]>(initialClassers);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   function remove(id: string) {
     setLocalClassers((prev) => prev.filter((c) => c.id !== id));
@@ -34,17 +33,9 @@ export function ArchivedClassersGrid({ classers: initialClassers }: Props) {
 
   async function handleDeleteConfirm() {
     if (!deleteTargetId) return;
-    setIsDeleting(true);
     const id = deleteTargetId;
+    await unwrap(deleteClasserAction(id));
     remove(id);
-    try {
-      await unwrap(deleteClasserAction(id));
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setDeleteTargetId(null);
-      setIsDeleting(false);
-    }
   }
 
   return (
@@ -69,14 +60,12 @@ export function ArchivedClassersGrid({ classers: initialClassers }: Props) {
         </Grid>
       )}
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={deleteTargetId !== null}
         onClose={() => setDeleteTargetId(null)}
-        size="small"
         title="Delete classer"
         paragraph="This will permanently delete the classer and all its items. This cannot be undone."
-        primaryButton={{ label: "Delete", loading: isDeleting, onClick: handleDeleteConfirm }}
-        secondaryButton={{ label: "Cancel", onClick: () => setDeleteTargetId(null) }}
+        onConfirm={handleDeleteConfirm}
       />
     </div>
   );

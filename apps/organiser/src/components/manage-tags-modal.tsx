@@ -1,7 +1,7 @@
 "use client";
 
 import type { TagRow } from "@/lib/queries";
-import { ActionModal, Button, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
+import { ActionModal, Button, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -178,22 +178,12 @@ function ManageTagRow({
         </div>
       )}
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        size="small"
         title={`Delete “${tag.name}”?`}
         paragraph="It will be removed from every card. The cards themselves are kept."
-        primaryButton={{
-          label: "Delete",
-          onClick: () => {
-            setConfirmDelete(false);
-            void onDelete(tag.id).catch((err) =>
-              toast.error(err instanceof Error ? err.message : "Something went wrong")
-            );
-          },
-        }}
-        secondaryButton={{ label: "Cancel", onClick: () => setConfirmDelete(false) }}
+        onConfirm={() => onDelete(tag.id)}
       />
     </li>
   );

@@ -5,6 +5,7 @@ import {
   ActionModal,
   COLOR_PALETTE,
   ColorPicker,
+  ConfirmDialog,
   DatePicker,
   Select,
   SelectItem,
@@ -66,7 +67,6 @@ export function CardDetailModal({
   const [tagIds, setTagIds] = useState<string[]>(initialTagIds);
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const editor = useRichTextEditor({
     content: card.body,
@@ -103,15 +103,8 @@ export function CardDetailModal({
   }
 
   async function handleDelete() {
-    setDeleting(true);
-    try {
-      await onDelete();
-      onClose();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setDeleting(false);
-    }
+    await onDelete();
+    onClose();
   }
 
   return (
@@ -213,18 +206,13 @@ export function CardDetailModal({
         secondaryButton={{ label: "Cancel", onClick: onClose }}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
-        size="small"
         title="Delete this card?"
         paragraph="This card will be permanently removed."
-        primaryButton={{
-          label: "Delete card",
-          loading: deleting,
-          onClick: () => void handleDelete(),
-        }}
-        secondaryButton={{ label: "Cancel", onClick: () => setConfirmingDelete(false) }}
+        confirmLabel="Delete card"
+        onConfirm={handleDelete}
       />
     </>
   );

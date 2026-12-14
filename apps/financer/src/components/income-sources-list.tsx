@@ -11,7 +11,7 @@ import {
 import { FALLBACK_COLOR, INCOME_SOURCE_COLORS } from "@/lib/constants";
 import type { IncomeEntryRow, IncomeSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
+import { ActionModal, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -70,17 +70,10 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     });
   }
 
-  function handleDeleteConfirm() {
+  async function handleDeleteConfirm() {
     if (!deletingSource) return;
-    startTransition(async () => {
-      try {
-        await unwrap(deleteIncomeSource(deletingSource.id));
-        toast.success("Source deleted");
-        setDeletingSource(null);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Something went wrong");
-      }
-    });
+    await unwrap(deleteIncomeSource(deletingSource.id));
+    toast.success("Source deleted");
   }
 
   function openLog(source: IncomeSourceRow) {
@@ -139,17 +132,10 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
     });
   }
 
-  function handleDeleteEntryConfirm() {
+  async function handleDeleteEntryConfirm() {
     if (!deletingEntryId) return;
-    startTransition(async () => {
-      try {
-        await unwrap(deleteIncomeEntry(deletingEntryId));
-        toast.success("Entry deleted");
-        setDeletingEntryId(null);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Something went wrong");
-      }
-    });
+    await unwrap(deleteIncomeEntry(deletingEntryId));
+    toast.success("Entry deleted");
   }
 
   function handleColorChange(sourceId: string, color: string) {
@@ -289,10 +275,9 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
         closeOnEscapeKeyDown={!isPending}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={!!deletingSource}
         onClose={() => setDeletingSource(null)}
-        size="small"
         title="Delete source?"
         content={
           <div className="flex flex-col gap-2">
@@ -307,10 +292,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
             )}
           </div>
         }
-        primaryButton={{ label: "Delete", loading: isPending, onClick: handleDeleteConfirm }}
-        secondaryButton={{ label: "Cancel", onClick: () => setDeletingSource(null) }}
-        closeOnBackdropClick={!isPending}
-        closeOnEscapeKeyDown={!isPending}
+        onConfirm={handleDeleteConfirm}
       />
 
       <ActionModal
@@ -337,20 +319,16 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
         closeOnEscapeKeyDown={!isPending}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={!!deletingEntryId}
         onClose={() => setDeletingEntryId(null)}
-        size="small"
         title="Delete entry?"
         content={
           <p className="text-sm text-(--text-secondary)">
             Are you sure you want to delete this entry?
           </p>
         }
-        primaryButton={{ label: "Delete", loading: isPending, onClick: handleDeleteEntryConfirm }}
-        secondaryButton={{ label: "Cancel", onClick: () => setDeletingEntryId(null) }}
-        closeOnBackdropClick={!isPending}
-        closeOnEscapeKeyDown={!isPending}
+        onConfirm={handleDeleteEntryConfirm}
       />
 
       <ActionModal

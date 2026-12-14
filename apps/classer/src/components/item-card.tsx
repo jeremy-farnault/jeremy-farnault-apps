@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionModal } from "@jf/ui";
+import { ConfirmDialog } from "@jf/ui";
 import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from "@phosphor-icons/react";
 import Image from "next/image";
 import { useState } from "react";
@@ -109,23 +109,12 @@ export function ItemCard({ item, totalCount, onUp, onDown, onEdit, onDelete }: P
         </div>
       </li>
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        size="small"
         title="Delete item"
         paragraph={`Permanently delete "${item.name}"? This cannot be undone.`}
-        primaryButton={{
-          label: "Delete",
-          onClick: () => {
-            setDeleteOpen(false);
-            onDelete();
-          },
-        }}
-        secondaryButton={{
-          label: "Cancel",
-          onClick: () => setDeleteOpen(false),
-        }}
+        onConfirm={async () => onDelete()}
       />
     </>
   );

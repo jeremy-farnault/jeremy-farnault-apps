@@ -4,7 +4,7 @@ import { deleteSpendingCategory, updateSpendingCategory } from "@/lib/actions";
 import { FALLBACK_COLOR, SPENDING_CATEGORY_COLORS } from "@/lib/constants";
 import type { SpendingCategoryRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, TextInput } from "@jf/ui";
+import { ActionModal, ConfirmDialog, TextInput } from "@jf/ui";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -42,17 +42,10 @@ export function SpendingCategoriesList({ categories }: SpendingCategoriesListPro
     });
   }
 
-  function handleDeleteConfirm() {
+  async function handleDeleteConfirm() {
     if (!deletingCategory) return;
-    startTransition(async () => {
-      try {
-        await unwrap(deleteSpendingCategory(deletingCategory.id));
-        toast.success("Category deleted");
-        setDeletingCategory(null);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Something went wrong");
-      }
-    });
+    await unwrap(deleteSpendingCategory(deletingCategory.id));
+    toast.success("Category deleted");
   }
 
   if (categories.length === 0) {
@@ -120,10 +113,9 @@ export function SpendingCategoriesList({ categories }: SpendingCategoriesListPro
         closeOnEscapeKeyDown={!isPending}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={!!deletingCategory}
         onClose={() => setDeletingCategory(null)}
-        size="small"
         title="Delete category?"
         content={
           <div className="flex flex-col gap-2">
@@ -138,10 +130,8 @@ export function SpendingCategoriesList({ categories }: SpendingCategoriesListPro
             )}
           </div>
         }
-        primaryButton={{ label: "Delete", loading: isPending, onClick: handleDeleteConfirm }}
-        secondaryButton={{ label: "Cancel", onClick: () => setDeletingCategory(null) }}
-        closeOnBackdropClick={!isPending}
-        closeOnEscapeKeyDown={!isPending}
+        disabled={deletingCategory?.hasEntries}
+        onConfirm={handleDeleteConfirm}
       />
     </>
   );

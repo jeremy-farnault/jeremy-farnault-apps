@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionModal, Tooltip } from "@jf/ui";
+import { ConfirmDialog, Tooltip } from "@jf/ui";
 import { ArchiveIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { ClasserCardData } from "./classer-card";
@@ -56,23 +56,14 @@ export function ClasserActionsMenu({ classer, menuVisible, onEdit, onArchive }: 
         </div>
       )}
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={archiveOpen}
         onClose={() => setArchiveOpen(false)}
-        size="small"
         title="Archive classer"
         paragraph={`Archive "${classer.name}"? It will be hidden from your list and can be restored later.`}
-        primaryButton={{
-          label: "Archive",
-          onClick: () => {
-            setArchiveOpen(false);
-            onArchive();
-          },
-        }}
-        secondaryButton={{
-          label: "Cancel",
-          onClick: () => setArchiveOpen(false),
-        }}
+        confirmLabel="Archive"
+        destructive={false}
+        onConfirm={async () => onArchive()}
       />
     </>
   );

@@ -31,7 +31,7 @@ import {
   summarizeItem,
 } from "@/lib/summary";
 import { useOnline } from "@/lib/use-online";
-import { ActionModal, Button, FloatingCTA, TextInput, cn } from "@jf/ui";
+import { ActionModal, Button, ConfirmDialog, FloatingCTA, TextInput, cn } from "@jf/ui";
 import {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
@@ -282,7 +282,7 @@ export function ItemDetailClient({ item, rates, homeCurrency, userStores, discov
           }}
         />
       ) : (
-        <ActionModal
+        <ConfirmDialog
           isOpen={removing !== null}
           onClose={() => setRemoving(null)}
           title="Remove this link?"
@@ -291,22 +291,13 @@ export function ItemDetailClient({ item, rates, homeCurrency, userStores, discov
               ? `${storeLabel(removing.store, removing.url)}${removing.region ? ` · ${removing.region}` : ""} and its price history will be deleted.`
               : ""
           }
-          size="small"
-          primaryButton={{
-            label: "Remove",
-            onClick: () => {
-              if (!removing) return;
-              void removeLinkAction({ linkId: removing.id }).then(
-                (result) => {
-                  if (!result.ok) toast.error("Couldn't remove that link.");
-                  setRemoving(null);
-                  router.refresh();
-                },
-                () => toast.error("Something went wrong. Try again.")
-              );
-            },
+          confirmLabel="Remove"
+          onConfirm={async () => {
+            if (!removing) return;
+            const result = await removeLinkAction({ linkId: removing.id });
+            if (!result.ok) throw new Error("Couldn't remove that link.");
+            router.refresh();
           }}
-          secondaryButton={{ label: "Cancel", onClick: () => setRemoving(null) }}
         />
       )}
     </main>
@@ -522,9 +513,8 @@ function DeleteItemModal({
   reason: "all" | "last-link";
   onConfirm: () => Promise<void>;
 }) {
-  const [busy, setBusy] = useState(false);
   return (
-    <ActionModal
+    <ConfirmDialog
       isOpen={isOpen}
       onClose={onClose}
       title={`Delete ${name}?`}
@@ -533,19 +523,7 @@ function DeleteItemModal({
           ? "This is the item's only link, so removing it deletes the item and its price history."
           : "Its links and their price history will be deleted too."
       }
-      size="small"
-      primaryButton={{
-        label: "Delete",
-        loading: busy,
-        onClick: () => {
-          setBusy(true);
-          void onConfirm().catch(() => {
-            setBusy(false);
-            toast.error("Couldn't delete it. Try again.");
-          });
-        },
-      }}
-      secondaryButton={{ label: "Cancel", onClick: onClose }}
+      onConfirm={onConfirm}
     />
   );
 }

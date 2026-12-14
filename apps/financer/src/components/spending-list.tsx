@@ -4,7 +4,7 @@ import { deleteSpendingEntry, updateSpendingEntry } from "@/lib/actions";
 import { CURRENCIES, SPENDING_CATEGORIES } from "@/lib/constants";
 import type { SpendingCategoryRow, SpendingEntryRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
+import { ActionModal, ConfirmDialog, Select, SelectItem, TextInput } from "@jf/ui";
 import { formatAmount } from "@jf/ui/numbers";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -74,17 +74,10 @@ export function SpendingList({
     });
   }
 
-  function handleDeleteConfirm() {
+  async function handleDeleteConfirm() {
     if (!deletingEntryId) return;
-    startTransition(async () => {
-      try {
-        await unwrap(deleteSpendingEntry(deletingEntryId));
-        toast.success("Entry deleted");
-        setDeletingEntryId(null);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Something went wrong");
-      }
-    });
+    await unwrap(deleteSpendingEntry(deletingEntryId));
+    toast.success("Entry deleted");
   }
 
   const showFooter = Object.keys(rates).length > 0;
@@ -202,20 +195,16 @@ export function SpendingList({
         closeOnEscapeKeyDown={!isPending}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={!!deletingEntryId}
         onClose={() => setDeletingEntryId(null)}
-        size="small"
         title="Delete entry?"
         content={
           <p className="text-sm text-(--text-secondary)">
             Are you sure you want to delete this entry?
           </p>
         }
-        primaryButton={{ label: "Delete", loading: isPending, onClick: handleDeleteConfirm }}
-        secondaryButton={{ label: "Cancel", onClick: () => setDeletingEntryId(null) }}
-        closeOnBackdropClick={!isPending}
-        closeOnEscapeKeyDown={!isPending}
+        onConfirm={handleDeleteConfirm}
       />
     </>
   );
