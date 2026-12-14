@@ -1,6 +1,6 @@
 import { isStale, nextScheduledAt } from "@/lib/reminder-schedule";
 import { db, notes, pushSubscriptions, reminders } from "@jf/db";
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import webpush from "web-push";
 
@@ -30,7 +30,17 @@ export async function GET(request: Request) {
     })
     .from(reminders)
     .innerJoin(notes, eq(reminders.noteId, notes.id))
-    .where(and(lte(reminders.scheduledAt, now), eq(reminders.isDone, false)));
+    .where(
+      and(
+        lte(reminders.scheduledAt, now),
+        eq(reminders.isDone, false),
+        // A reminder follows its note and its block: none while the note is archived, none
+        // once the block is gone from the body. They are left as they are, so an undo or a
+        // restore brings them back (a reminder long past due then moves on without a push).
+        isNull(notes.archivedAt),
+        sql`strpos(${notes.body}, ${reminders.blockId}) > 0`
+      )
+    );
 
   const userIds = [...new Set(dueReminders.map((r) => r.userId))];
   const allSubscriptions = userIds.length

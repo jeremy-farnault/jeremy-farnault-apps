@@ -1,10 +1,18 @@
 import { db, folders, notes } from "@jf/db";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
+import { toPrefixTsQuery } from "./search-text";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type Folder = typeof folders.$inferSelect;
-export type Note = typeof notes.$inferSelect;
+// The search columns stay in the database: pages never need them.
+const {
+  searchText: _searchText,
+  searchVector: _searchVector,
+  ...noteColumns
+} = getTableColumns(notes);
+
+export type Note = Omit<typeof notes.$inferSelect, "searchText" | "searchVector">;
 
 export type { SortOption, GridItem } from "./grid-utils";
 export { getDescendantIds, computeFolderEffectiveDates } from "./folder-utils";
@@ -53,7 +61,7 @@ export async function getFolderContents(
     );
 
   const noteRows = await db
-    .select()
+    .select(noteColumns)
     .from(notes)
     .where(
       and(
@@ -94,7 +102,7 @@ export async function getArchivedFolders(userId: string): Promise<Folder[]> {
 
 export async function getArchivedNotes(userId: string): Promise<Note[]> {
   return db
-    .select()
+    .select(noteColumns)
     .from(notes)
     .where(and(eq(notes.userId, userId), isNotNull(notes.archivedAt)))
     .orderBy(desc(notes.archivedAt));
@@ -102,7 +110,7 @@ export async function getArchivedNotes(userId: string): Promise<Note[]> {
 
 export async function getNoteById(userId: string, noteId: string): Promise<Note | null> {
   const [note] = await db
-    .select()
+    .select(noteColumns)
     .from(notes)
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)))
     .limit(1);
@@ -110,26 +118,20 @@ export async function getNoteById(userId: string, noteId: string): Promise<Note 
   return note ?? null;
 }
 
-function toPrefixTsQuery(raw: string): string {
-  return raw
-    .trim()
-    .replace(/[^a-zA-Z0-9\s]/g, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => `${w}:*`)
-    .join(" & ");
-}
-
 export async function searchNotes(userId: string, query: string): Promise<Note[]> {
   const prefixQuery = toPrefixTsQuery(query);
   if (!prefixQuery) return [];
-  const tsQuery = sql`to_tsquery('english', ${prefixQuery})`;
+  const tsQuery = sql`to_tsquery('simple', ${prefixQuery})`;
   return db
-    .select()
+    .select(noteColumns)
     .from(notes)
     .where(
-      and(eq(notes.userId, userId), isNull(notes.archivedAt), sql`search_vector @@ ${tsQuery}`)
+      and(
+        eq(notes.userId, userId),
+        isNull(notes.archivedAt),
+        sql`${notes.searchVector} @@ ${tsQuery}`
+      )
     )
-    .orderBy(desc(sql`ts_rank(search_vector, ${tsQuery})`))
+    .orderBy(desc(sql`ts_rank(${notes.searchVector}, ${tsQuery})`))
     .limit(50);
 }

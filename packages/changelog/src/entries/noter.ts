@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-search-accents-and-quiet-reminders",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Search finds accented words, and deleted reminders stay quiet",
+    description:
+      "Search now matches words with accents or in any script, and looks only at what you wrote. A reminder no longer notifies you once its block is deleted or its note archived.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-reminders-push-again",
     date: "2026-12-12",
     kind: "fixed",
