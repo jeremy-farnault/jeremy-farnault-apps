@@ -4,7 +4,7 @@ import { searchNotesAction } from "@/lib/actions";
 import { type SortOption, splitItems } from "@/lib/grid-utils";
 import type { Folder, Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { Divider, Grid, SearchInput, Select, SelectItem } from "@jf/ui";
+import { Divider, FloatingActions, Grid, SearchInput, Select, SelectItem } from "@jf/ui";
 import { ArchiveIcon, FolderPlusIcon, NotePencilIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -173,27 +173,18 @@ export function ItemsGrid({
         )}
 
         {/* Floating CTAs */}
-        <div
-          className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 gap-3"
-          style={{ animation: "cta-slide-up 0.3s cubic-bezier(0.34,1.56,0.64,1) both" }}
-        >
-          <button
-            type="button"
-            onClick={() => setFolderModalOpen(true)}
-            aria-label="New folder"
-            className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
-          >
-            <FolderPlusIcon size={22} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setPanel({ mode: "new" })}
-            aria-label="New note"
-            className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
-          >
-            <NotePencilIcon size={22} />
-          </button>
-        </div>
+        <FloatingActions
+          secondary={{
+            icon: <FolderPlusIcon size={22} />,
+            label: "New folder",
+            onClick: () => setFolderModalOpen(true),
+          }}
+          primary={{
+            icon: <NotePencilIcon size={22} />,
+            label: "New note",
+            onClick: () => setPanel({ mode: "new" }),
+          }}
+        />
 
         {panel && (
           <NotePanel

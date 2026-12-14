@@ -5,7 +5,7 @@ import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/l
 import { CURRENCIES } from "@/lib/constants";
 import type { AssetSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, Select, SelectItem, Switch, TextInput } from "@jf/ui";
+import { ActionModal, FloatingActions, Select, SelectItem, Switch, TextInput } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { MinusIcon, PlusCircleIcon, PlusIcon, VaultIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -130,27 +130,14 @@ export function AssetsCta({ viewedMonth, sources }: AssetsCtaProps) {
 
   return (
     <>
-      <div
-        className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 gap-3"
-        style={{ animation: "cta-slide-up 0.3s cubic-bezier(0.34,1.56,0.64,1) both" }}
-      >
-        <button
-          type="button"
-          onClick={() => setAddSourceOpen(true)}
-          aria-label="Add asset source"
-          className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
-        >
-          <PlusCircleIcon size={22} />
-        </button>
-        <button
-          type="button"
-          onClick={handleBulkOpen}
-          aria-label="Log assets"
-          className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
-        >
-          <VaultIcon size={22} />
-        </button>
-      </div>
+      <FloatingActions
+        secondary={{
+          icon: <PlusCircleIcon size={22} />,
+          label: "Add asset source",
+          onClick: () => setAddSourceOpen(true),
+        }}
+        primary={{ icon: <VaultIcon size={22} />, label: "Log assets", onClick: handleBulkOpen }}
+      />
 
       <ActionModal
         isOpen={addSourceOpen}

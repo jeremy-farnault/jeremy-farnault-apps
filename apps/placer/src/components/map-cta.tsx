@@ -4,6 +4,7 @@ import { CategoryModal } from "@/components/category-modal";
 import { LocationSearchModal, type SelectedLocation } from "@/components/location-search-modal";
 import { SpotFormModal } from "@/components/spot-form-modal";
 import type { CategoryRow } from "@/lib/queries";
+import { FloatingActions } from "@jf/ui";
 import { MapPinIcon, PlusCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -34,27 +35,19 @@ export function MapCta({ categories, onLocationSelected, onSpotFormClosed }: Map
 
   return (
     <>
-      <div
-        className="absolute bottom-8 left-1/2 z-[3000] flex -translate-x-1/2 gap-3"
-        style={{ animation: "cta-slide-up 0.3s cubic-bezier(0.34,1.56,0.64,1) both" }}
-      >
-        <button
-          type="button"
-          onClick={() => setCategoryModalOpen(true)}
-          aria-label="Add category"
-          className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
-        >
-          <PlusCircleIcon size={22} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setLocationSearchOpen(true)}
-          aria-label="Add spot"
-          className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
-        >
-          <MapPinIcon size={22} />
-        </button>
-      </div>
+      <FloatingActions
+        className="absolute z-[3000]"
+        secondary={{
+          icon: <PlusCircleIcon size={22} />,
+          label: "Add category",
+          onClick: () => setCategoryModalOpen(true),
+        }}
+        primary={{
+          icon: <MapPinIcon size={22} />,
+          label: "Add spot",
+          onClick: () => setLocationSearchOpen(true),
+        }}
+      />
 
       <CategoryModal
         isOpen={categoryModalOpen}
