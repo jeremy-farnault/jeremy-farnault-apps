@@ -6,6 +6,7 @@ import { getTimeZone } from "@jf/auth/settings";
 import { db, gainerExercises, gainerSessionExercises, gainerSessions, gainerSets } from "@jf/db";
 import { and, count, eq, isNull, max, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { type SetData, setDataProblem } from "./set-input";
 
 /**
  * Throws unless `sessionId` is one of the user's workouts and still open: the id comes from
@@ -124,13 +125,10 @@ export const addExerciseToSession = action(async function addExerciseToSession(
 
 export const logSet = action(async function logSet(
   sessionExerciseId: string,
-  data: {
-    weight?: string;
-    reps?: number;
-    durationSeconds?: number;
-    distanceMeters?: number;
-  }
+  data: SetData
 ): Promise<void> {
+  const problem = setDataProblem(data);
+  if (problem) throw new ActionError(problem);
   const userId = await requireAppAccess("gainer");
   await assertOpenSessionExercise(sessionExerciseId, userId);
 

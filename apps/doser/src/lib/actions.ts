@@ -10,26 +10,24 @@ import {
   doserPillTypes,
   doserSymptomLogEntries,
   doserSymptomLogs,
+  doserSymptoms,
   withTransaction,
 } from "@jf/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { type MedicineInput, isIsoDate, parseMedicineInput } from "./medicine-input";
 import { type Medicine, getMedicineForUser, resolveMedicineDay } from "./queries";
 
-type PillTypeInput = {
-  name: string | null;
-  color: string;
-  days: number;
-};
+function assertDate(date: string): void {
+  if (!isIsoDate(date)) throw new ActionError("Invalid date");
+}
 
 // ─── Mutation actions ─────────────────────────────────────────────────────────
 
-export const createMedicineAction = action(async function createMedicineAction(input: {
-  name: string;
-  cycleStartDate: string;
-  daysOff: number;
-  types: PillTypeInput[];
-}): Promise<Medicine> {
+export const createMedicineAction = action(async function createMedicineAction(
+  raw: MedicineInput
+): Promise<Medicine> {
+  const input = parseMedicineInput(raw);
   const userId = await requireAppAccess("doser");
 
   const medicine = await withTransaction(async (tx) => {
@@ -61,13 +59,10 @@ export const createMedicineAction = action(async function createMedicineAction(i
   return medicine;
 });
 
-export const updateMedicineAction = action(async function updateMedicineAction(input: {
-  id: string;
-  name: string;
-  cycleStartDate: string;
-  daysOff: number;
-  types: PillTypeInput[];
-}): Promise<void> {
+export const updateMedicineAction = action(async function updateMedicineAction(
+  raw: MedicineInput & { id: string }
+): Promise<void> {
+  const input = { ...parseMedicineInput(raw), id: raw.id };
   const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.id, userId);
   if (!medicine) throw new ActionError("Medicine not found");
@@ -108,6 +103,7 @@ export const setDoseTakenAction = action(async function setDoseTakenAction(input
   date: string;
   taken: boolean;
 }): Promise<void> {
+  assertDate(input.date);
   const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.medicineId, userId);
   if (!medicine) throw new ActionError("Medicine not found");
@@ -131,6 +127,7 @@ export const setDayOverrideAction = action(async function setDayOverrideAction(i
   date: string;
   isOn: boolean;
 }): Promise<void> {
+  assertDate(input.date);
   const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.medicineId, userId);
   if (!medicine) throw new ActionError("Medicine not found");
@@ -150,6 +147,7 @@ export const clearDayOverrideAction = action(async function clearDayOverrideActi
   medicineId: string;
   date: string;
 }): Promise<void> {
+  assertDate(input.date);
   const userId = await requireAppAccess("doser");
   const medicine = await getMedicineForUser(input.medicineId, userId);
   if (!medicine) throw new ActionError("Medicine not found");
@@ -176,10 +174,25 @@ export const setSymptomLogAction = action(async function setSymptomLogAction(inp
   symptomIds: string[];
   note: string | null;
 }): Promise<void> {
+  assertDate(input.date);
   const userId = await requireAppAccess("doser");
   const trimmedNote = input.note?.trim() || null;
+  const symptomIds = [...new Set(input.symptomIds)];
+  if (symptomIds.length > 0) {
+    // Built-in symptoms (no owner) or the user's own: never another user's.
+    const known = await db
+      .select({ id: doserSymptoms.id })
+      .from(doserSymptoms)
+      .where(
+        and(
+          inArray(doserSymptoms.id, symptomIds),
+          or(isNull(doserSymptoms.userId), eq(doserSymptoms.userId, userId))
+        )
+      );
+    if (known.length !== symptomIds.length) throw new ActionError("Unknown symptom");
+  }
 
-  if (input.symptomIds.length === 0 && !trimmedNote) {
+  if (symptomIds.length === 0 && !trimmedNote) {
     await db
       .delete(doserSymptomLogs)
       .where(and(eq(doserSymptomLogs.userId, userId), eq(doserSymptomLogs.date, input.date)));
@@ -198,10 +211,10 @@ export const setSymptomLogAction = action(async function setSymptomLogAction(inp
   if (!log) throw new ActionError("Failed to save symptom log");
 
   await db.delete(doserSymptomLogEntries).where(eq(doserSymptomLogEntries.symptomLogId, log.id));
-  if (input.symptomIds.length > 0) {
+  if (symptomIds.length > 0) {
     await db
       .insert(doserSymptomLogEntries)
-      .values(input.symptomIds.map((symptomId) => ({ symptomLogId: log.id, symptomId })));
+      .values(symptomIds.map((symptomId) => ({ symptomLogId: log.id, symptomId })));
   }
   revalidatePath("/", "layout");
 });

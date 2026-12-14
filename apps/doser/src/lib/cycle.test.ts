@@ -283,3 +283,29 @@ describe("getGridColumnCount", () => {
     expect(getGridColumnCount(2024, 6)).toBe(5); // June: Saturday start, 30 days.
   });
 });
+
+describe("a pattern saved without valid days", () => {
+  const type = { id: "z", name: null, color: "x", days: 0 };
+  const broken = { cycleStartDate: "2024-01-01", types: [type], daysOff: 3 };
+
+  it("has no active type instead of throwing", () => {
+    expect(computeActiveType(broken, "2024-01-05")).toBeNull();
+    expect(computeWrappedType(broken, "2024-01-05")).toBeNull();
+  });
+
+  it("skips the empty type and rotates the others", () => {
+    const real = { id: "r", name: null, color: "y", days: 2 };
+    const mixed = { cycleStartDate: "2024-01-01", types: [type, real], daysOff: 1 };
+    expect(computeActiveType(mixed, "2024-01-02")).toEqual(real);
+    expect(computeActiveType(mixed, "2024-01-03")).toBeNull();
+  });
+
+  it("has no active type for a malformed start date", () => {
+    expect(
+      computeActiveType(
+        { ...broken, types: [{ ...type, days: 2 }], cycleStartDate: "bad" },
+        "2024-01-05"
+      )
+    ).toBeNull();
+  });
+});

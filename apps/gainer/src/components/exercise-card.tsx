@@ -3,6 +3,7 @@
 import { logSet } from "@/lib/actions";
 import { formatDistance, formatDuration } from "@/lib/format";
 import type { ExerciseType, LastSessionSummary, SessionExerciseWithSets } from "@/lib/queries";
+import { formatWeight, parseDecimal } from "@/lib/set-input";
 import { unwrap } from "@jf/auth/action";
 import { Button, TextInput } from "@jf/ui";
 import { useState, useTransition } from "react";
@@ -75,9 +76,10 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
 
   function handleLog() {
     if (exerciseType === "standard") {
-      const weightNum = Number.parseFloat(weight);
+      // A comma decimal ("82,5") is as good as a dot.
+      const weightNum = parseDecimal(weight);
       const repsNum = Number.parseInt(reps, 10);
-      if (!weight || Number.isNaN(weightNum) || weightNum <= 0) {
+      if (weightNum === null) {
         toast.error("Enter a valid weight");
         return;
       }
@@ -87,7 +89,7 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
       }
       startTransition(async () => {
         try {
-          await unwrap(logSet(data.id, { weight, reps: repsNum }));
+          await unwrap(logSet(data.id, { weight: formatWeight(weightNum), reps: repsNum }));
           setWeight("");
           setReps("");
         } catch {
@@ -127,10 +129,10 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
       });
     } else {
       // cardio
-      const km = Number.parseFloat(distanceKm);
+      const km = parseDecimal(distanceKm);
       const min = Number.parseInt(minutes || "0", 10);
       const sec = Number.parseInt(seconds || "0", 10);
-      if (!distanceKm || Number.isNaN(km) || km <= 0) {
+      if (km === null) {
         toast.error("Enter a valid distance");
         return;
       }

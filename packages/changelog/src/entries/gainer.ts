@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const gainerEntries: ChangelogEntry[] = [
   {
+    id: "gainer-comma-decimals",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Weights and distances with a comma",
+    description:
+      '"82,5" kg now saves like "82.5", and a cardio distance typed with a comma keeps its decimals instead of being cut to whole kilometres.',
+    apps: ["gainer"],
+  },
+  {
     id: "gainer-last-set-hint",
     date: "2026-11-09",
     kind: "fixed",
