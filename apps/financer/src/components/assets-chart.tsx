@@ -37,14 +37,14 @@ export function AssetsChart({
           >
             {data.map((entry) => {
               const sourceIndex = Math.max(
-                sources?.findIndex((s) => s.name === entry.name) ?? 0,
+                sources?.findIndex((s) => s.id === entry.sourceId) ?? 0,
                 0
               );
               const color =
                 sources?.[sourceIndex]?.color ??
                 ASSET_SOURCE_COLORS[sourceIndex % ASSET_SOURCE_COLORS.length] ??
                 FALLBACK_COLOR;
-              return <Cell key={entry.name} fill={color} />;
+              return <Cell key={entry.sourceId} fill={color} />;
             })}
           </Pie>
           <Tooltip
@@ -61,13 +61,13 @@ export function AssetsChart({
       </ResponsiveContainer>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 px-2 mt-2">
         {data.map((entry) => {
-          const sourceIndex = Math.max(sources?.findIndex((s) => s.name === entry.name) ?? 0, 0);
+          const sourceIndex = Math.max(sources?.findIndex((s) => s.id === entry.sourceId) ?? 0, 0);
           const color =
             sources?.[sourceIndex]?.color ??
             ASSET_SOURCE_COLORS[sourceIndex % ASSET_SOURCE_COLORS.length] ??
             FALLBACK_COLOR;
           return (
-            <div key={entry.name} className="flex items-center gap-1.5">
+            <div key={entry.sourceId} className="flex items-center gap-1.5">
               <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
               <span className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
                 {entry.name}
