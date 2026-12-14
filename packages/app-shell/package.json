@@ -31,6 +31,10 @@
     "./not-found": {
       "types": "./src/not-found.tsx",
       "import": "./src/not-found.tsx"
+    },
+    "./changelog": {
+      "types": "./src/changelog.tsx",
+      "import": "./src/changelog.tsx"
     }
   },
   "scripts": {
@@ -41,6 +45,7 @@
   },
   "dependencies": {
     "@jf/auth": "workspace:*",
+    "@jf/changelog": "workspace:*",
     "@jf/ui": "workspace:*",
     "@serwist/next": "^9.0.0",
     "serwist": "^9.0.0"
