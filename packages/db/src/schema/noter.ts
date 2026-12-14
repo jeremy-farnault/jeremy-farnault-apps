@@ -1,6 +1,15 @@
 import { sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { boolean, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  customType,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
@@ -28,6 +37,10 @@ export const folders = pgTable(
   ]
 );
 
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
+
 // ─── Notes ───────────────────────────────────────────────────────────────────
 
 export const notes = pgTable(
@@ -42,6 +55,12 @@ export const notes = pgTable(
     }),
     title: text("title"),
     body: text("body"),
+    // Title and body as plain text, accents stripped and lower-cased: written by the app
+    // (`noteSearchText`), indexed by `search_vector`.
+    searchText: text("search_text"),
+    searchVector: tsvector("search_vector").generatedAlwaysAs(
+      sql`to_tsvector('simple', coalesce(search_text, ''))`
+    ),
     backgroundColor: text("background_color"),
     archivedAt: timestamp("archived_at"),
     pinned: boolean("pinned").notNull().default(false),
@@ -51,6 +70,7 @@ export const notes = pgTable(
   (table) => [
     index("notes_user_id_idx").on(table.userId),
     index("notes_parent_folder_id_idx").on(table.parentFolderId),
+    index("notes_search_vector_idx").using("gin", table.searchVector),
   ]
 );
 

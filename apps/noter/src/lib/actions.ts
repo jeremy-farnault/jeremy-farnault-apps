@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { getDescendantIds } from "./folder-utils";
 import { assertOwnFolder } from "./ownership";
 import { type Note, getAllFolders, searchNotes } from "./queries";
+import { noteSearchText } from "./search-text";
 
 // ─── Folder actions ───────────────────────────────────────────────────────────
 
@@ -143,6 +144,7 @@ export const createNote = action(async function createNote(
       parentFolderId,
       title: title || null,
       body: body || null,
+      searchText: noteSearchText(title, body),
       backgroundColor: color,
     })
     .returning({ id: notes.id });
@@ -163,6 +165,7 @@ export const updateNote = action(async function updateNote(
     .set({
       title: title || null,
       body: body || null,
+      searchText: noteSearchText(title, body),
       backgroundColor: color,
       updatedAt: new Date(),
     })
