@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-friendly-error-pages",
+    date: "2026-12-14",
+    kind: "improved",
+    title: "Clearer pages when something breaks",
+    description:
+      'A page that fails to load now says so inside the app, with a button to try again, and a link to nowhere shows a proper "Nothing here" page instead of the bare default.',
+    apps: "all",
+  },
+  {
     id: "all-photos-stay-yours",
     date: "2026-12-13",
     kind: "fixed",

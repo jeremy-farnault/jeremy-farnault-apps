@@ -1,3 +1,3 @@
 "use client";
 
-export { RouteError as default } from "@/components/route-error";
+export { AppError as default } from "@jf/app-shell/error-page";
