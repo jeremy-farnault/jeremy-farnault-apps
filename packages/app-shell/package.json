@@ -6,6 +6,10 @@
     "./user-menu": {
       "types": "./src/user-menu.tsx",
       "import": "./src/user-menu.tsx"
+    },
+    "./protected-layout": {
+      "types": "./src/protected-layout.tsx",
+      "import": "./src/protected-layout.tsx"
     }
   },
   "scripts": {
