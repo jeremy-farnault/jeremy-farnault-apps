@@ -41,7 +41,7 @@ export function MoveNoteModal({ note, allFolders, onClose }: Props) {
       title={`Move "${note.title ?? "Untitled"}" to…`}
       content={
         <div>
-          {error && <p className="text-sm text-red-500 mb-2">{error}</p>}
+          {error && <p className="text-sm text-(--error) mb-2">{error}</p>}
           <FolderTree
             folders={allFolders}
             currentParentFolderId={note.parentFolderId}

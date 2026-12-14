@@ -89,7 +89,7 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && !submitting && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[9000] flex items-center justify-center bg-[rgba(34,34,38,0.30)] backdrop-blur-[13px] animate-[overlay-in_0.3s_ease-in-out] p-4">
-          <Dialog.Content className="relative flex w-full max-w-[400px] flex-col rounded-[22px] bg-(--card) p-8 shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none animate-[modal-in_0.3s_ease-in-out] max-h-[90vh] overflow-y-auto">
+          <Dialog.Content className="relative flex w-full max-w-[400px] flex-col rounded-[22px] bg-(--card) p-8 shadow-(--shadow-modal) outline-none animate-[modal-in_0.3s_ease-in-out] max-h-[90vh] overflow-y-auto">
             <button
               type="button"
               onClick={onClose}
@@ -118,7 +118,7 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
                   disabled={submitting}
                   autoFocus
                 />
-                {nameError && <p className="text-xs text-red-500">{nameError}</p>}
+                {nameError && <p className="text-xs text-(--error)">{nameError}</p>}
               </div>
 
               <div className="flex flex-col gap-1">

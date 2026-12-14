@@ -301,7 +301,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
               <span className="font-medium">{deletingSource?.name}</span>?
             </p>
             {deletingSource?.hasEntries && (
-              <p className="text-sm text-red-500">
+              <p className="text-sm text-(--error)">
                 This will also delete all logged amounts for this source.
               </p>
             )}
@@ -328,7 +328,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
               }}
               placeholder="Amount"
             />
-            {editEntryValueError && <p className="text-xs text-red-500">{editEntryValueError}</p>}
+            {editEntryValueError && <p className="text-xs text-(--error)">{editEntryValueError}</p>}
           </div>
         }
         primaryButton={{ label: "Save", loading: isPending, onClick: handleEditEntrySubmit }}
@@ -371,7 +371,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
               }}
               placeholder="Amount"
             />
-            {logValueError && <p className="text-xs text-red-500">{logValueError}</p>}
+            {logValueError && <p className="text-xs text-(--error)">{logValueError}</p>}
           </div>
         }
         primaryButton={{ label: "Save", loading: isPending, onClick: handleLogSubmit }}

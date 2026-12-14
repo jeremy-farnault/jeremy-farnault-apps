@@ -120,7 +120,7 @@ export function RemindersBell() {
         >
           <BellIcon size={20} />
           {hasDue && (
-            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-(--red-500)" />
           )}
         </button>
       </Popover.Trigger>
@@ -132,7 +132,7 @@ export function RemindersBell() {
           collisionPadding={16}
           className={cn(
             "z-50 w-80 min-w-[120px] rounded-[22px] bg-(--card) p-4 outline-none",
-            "shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]",
+            "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
         >
@@ -140,7 +140,7 @@ export function RemindersBell() {
 
           {loading && <p className="text-sm text-(--text-subtle)">Loading…</p>}
 
-          {!loading && error && <p className="text-sm text-red-500">Failed to load reminders</p>}
+          {!loading && error && <p className="text-sm text-(--error)">Failed to load reminders</p>}
 
           {!loading && !error && items.length === 0 && (
             <p className="text-sm text-(--text-subtle)">No reminders</p>
@@ -148,7 +148,7 @@ export function RemindersBell() {
 
           {!loading && due.length > 0 && (
             <section>
-              <p className="mb-1 text-xs font-medium text-red-500">Due</p>
+              <p className="mb-1 text-xs font-medium text-(--error)">Due</p>
               {due.map((r) => (
                 <ReminderRow key={r.id} item={r} onDone={markDone} onClose={() => setOpen(false)} />
               ))}

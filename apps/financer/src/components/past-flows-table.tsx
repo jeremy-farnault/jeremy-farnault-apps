@@ -134,7 +134,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
                             aria-label={`${row.name}, ${formatMonth(cell.month, "compact")}`}
                             disabled={isPending}
                             className={`h-8 w-20 rounded-[8px] border bg-(--surface-100) px-2 text-right text-sm text-(--text) outline-none focus:border-(--primary) ${
-                              isValid(draft) ? "border-transparent" : "border-red-500"
+                              isValid(draft) ? "border-transparent" : "border-(--error)"
                             } ${normalize(draft) !== (saved[key] ?? "") ? "font-semibold" : ""}`}
                           />
                         </td>
@@ -148,7 +148,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
         </div>
         <div className="flex items-center justify-end gap-3">
           {invalid.length > 0 && (
-            <span className="text-xs text-red-500">
+            <span className="text-xs text-(--error)">
               {invalid.length} {invalid.length === 1 ? "cell isn't" : "cells aren't"} a number
             </span>
           )}

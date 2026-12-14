@@ -193,7 +193,7 @@ export function SpendingList({
               }}
               placeholder="Amount"
             />
-            {editValueError && <p className="text-xs text-red-500">{editValueError}</p>}
+            {editValueError && <p className="text-xs text-(--error)">{editValueError}</p>}
           </div>
         }
         primaryButton={{ label: "Save", loading: isPending, onClick: handleEditSubmit }}

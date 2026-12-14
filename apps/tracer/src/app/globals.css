@@ -17,6 +17,9 @@
   --hud-ink: #ffffff;
   --hud-text: var(--grey-200);
   --hud-text-muted: var(--grey-500);
+  --hud-danger: #b91c1c;
+  --hud-danger-hover: #dc2626;
+  --hud-alert: #ef4444;
 }
 
 .tracer-popup .mapboxgl-popup-content {

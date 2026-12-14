@@ -134,7 +134,7 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
           "flex items-center gap-2 rounded-lg border border-(--border)",
           "bg-(--surface-100) px-3 py-2 text-sm",
           isDone && "opacity-50",
-          isDue && "border-red-300"
+          isDue && "border-(--error)/50"
         )}
       >
         <BellIcon size={14} className="shrink-0 text-(--text-muted)" />

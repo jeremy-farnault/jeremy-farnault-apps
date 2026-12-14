@@ -104,7 +104,7 @@ export function FlowField({
           </button>
         )}
       </div>
-      {error && <p className="pl-1 text-xs text-red-500">{error}</p>}
+      {error && <p className="pl-1 text-xs text-(--error)">{error}</p>}
     </div>
   );
 }

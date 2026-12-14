@@ -174,7 +174,7 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
           type="button"
           onClick={() => setAddCategoryOpen(true)}
           aria-label="Add spending category"
-          className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] hover:bg-(--surface-150)"
+          className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
         >
           <PlusCircleIcon size={22} />
         </button>
@@ -182,7 +182,7 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
           type="button"
           onClick={handleOpen}
           aria-label="Log spending"
-          className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
+          className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
         >
           <ReceiptIcon size={22} />
         </button>
@@ -239,7 +239,7 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
               />
               <p
                 aria-live="polite"
-                className={`min-h-4 pl-1 text-xs ${quickEntry && !quickEntry.ok ? "text-red-500" : "text-(--text-secondary)"}`}
+                className={`min-h-4 pl-1 text-xs ${quickEntry && !quickEntry.ok ? "text-(--error)" : "text-(--text-secondary)"}`}
               >
                 {quickEntry === null
                   ? ""
@@ -295,7 +295,9 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
                       <MinusIcon size={16} />
                     </button>
                   </div>
-                  {rowErrors[idx] && <p className="pl-1 text-xs text-red-500">{rowErrors[idx]}</p>}
+                  {rowErrors[idx] && (
+                    <p className="pl-1 text-xs text-(--error)">{rowErrors[idx]}</p>
+                  )}
                 </div>
               ))}
             </div>

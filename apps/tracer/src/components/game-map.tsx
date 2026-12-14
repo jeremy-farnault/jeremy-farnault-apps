@@ -938,7 +938,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
                         });
                       }
                     }}
-                    className="shrink-0 rounded-lg bg-red-700 hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold px-3 py-1 transition-colors"
+                    className="shrink-0 rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold px-3 py-1 transition-colors"
                   >
                     ¥{item.price}
                   </button>
@@ -965,7 +965,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
             </div>
             <div className="w-full h-1.5 rounded-full bg-(--hud-ink)/10">
               <div
-                className="h-full rounded-full bg-red-500 transition-all duration-1000"
+                className="h-full rounded-full bg-(--hud-alert) transition-all duration-1000"
                 style={{ width: `${t * 100}%` }}
               />
             </div>
@@ -977,7 +977,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
             <button
               type="button"
               onClick={() => stopAction()}
-              className="self-end rounded-lg bg-red-700 hover:bg-red-600 text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
+              className="self-end rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
             >
               Stop
             </button>
@@ -1032,7 +1032,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
                   <button
                     type="button"
                     onClick={handleConfirmTravel}
-                    className="shrink-0 rounded-lg bg-red-700 hover:bg-red-600 text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
+                    className="shrink-0 rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
                   >
                     Go
                   </button>
@@ -1088,7 +1088,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
                   <button
                     type="button"
                     onClick={handleConfirmTravel}
-                    className="self-end rounded-lg bg-red-700 hover:bg-red-600 text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
+                    className="self-end rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
                   >
                     Go
                   </button>

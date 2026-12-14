@@ -365,7 +365,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
             </Select>
             {editingSource &&
               kindChangeRefusal(editingSource.kind, kind, editingSource.hasHoldings) && (
-                <p className="text-xs text-red-500">
+                <p className="text-xs text-(--error)">
                   {kindChangeRefusal(editingSource.kind, kind, editingSource.hasHoldings)}
                 </p>
               )}
@@ -416,7 +416,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
               <span className="font-medium">{deletingSource?.name}</span>?
             </p>
             {deletingSource?.hasEntries && (
-              <p className="text-sm text-red-500">
+              <p className="text-sm text-(--error)">
                 This will also delete all logged amounts for this source.
               </p>
             )}
@@ -443,7 +443,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
               }}
               placeholder="Amount"
             />
-            {editEntryValueError && <p className="text-xs text-red-500">{editEntryValueError}</p>}
+            {editEntryValueError && <p className="text-xs text-(--error)">{editEntryValueError}</p>}
           </div>
         }
         primaryButton={{ label: "Save", loading: isPending, onClick: handleEditEntrySubmit }}
@@ -487,7 +487,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
               }}
               placeholder="Amount"
             />
-            {logValueError && <p className="text-xs text-red-500">{logValueError}</p>}
+            {logValueError && <p className="text-xs text-(--error)">{logValueError}</p>}
           </div>
         }
         primaryButton={{ label: "Save", loading: isPending, onClick: handleLogSubmit }}

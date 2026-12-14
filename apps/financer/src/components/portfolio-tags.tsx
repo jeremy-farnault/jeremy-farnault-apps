@@ -114,7 +114,7 @@ export function TagChips({
               chip,
               complete
                 ? "bg-(--surface-200) text-(--text-secondary)"
-                : "border border-red-500 text-red-500"
+                : "border border-(--error) text-(--error)"
             )}
           >
             {chipText(dimension, parts)}
@@ -255,7 +255,7 @@ function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () =
               onChange={(draft) => update(dimension, draft)}
             />
           ))}
-          {error && <p className="text-xs text-red-500">{error}</p>}
+          {error && <p className="text-xs text-(--error)">{error}</p>}
         </div>
       }
       primaryButton={{ label: "Save", loading: isPending, onClick: handleSubmit }}
@@ -381,7 +381,7 @@ function DimensionEditor({
               <PlusIcon size={12} />
               Add row
             </button>
-            <span className={cn("text-xs", complete ? "text-(--text-muted)" : "text-red-500")}>
+            <span className={cn("text-xs", complete ? "text-(--text-muted)" : "text-(--error)")}>
               Total {formatPercent(sum)}%
             </span>
           </div>

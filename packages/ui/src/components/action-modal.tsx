@@ -136,7 +136,7 @@ export function ActionModal({
             className={cn(
               "relative flex flex-col bg-(--card) p-8",
               fitMobileViewport ? "rounded-none sm:rounded-[22px]" : "rounded-[22px]",
-              "shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none",
+              "shadow-(--shadow-modal) outline-none",
               fitMobileViewport
                 ? "w-full max-w-none sm:max-w-[calc(100vw-2rem)]"
                 : "w-full max-w-[calc(100vw-2rem)]",

@@ -17,7 +17,7 @@ const DEADLINE_LABELS: Record<DeadlineBucket, string> = {
 
 const popoverContentClass = cn(
   "z-50 flex flex-col gap-2 rounded-[14px] bg-(--card) p-3",
-  "shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none"
+  "shadow-(--shadow-modal) outline-none"
 );
 
 export function BoardToolbar({

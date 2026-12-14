@@ -138,7 +138,7 @@ function HoldingRow({
           <CheckIcon size={16} />
         </button>
       </div>
-      {error && <p className="pl-1 text-xs text-red-500">{error}</p>}
+      {error && <p className="pl-1 text-xs text-(--error)">{error}</p>}
       <div className="flex items-center justify-between gap-2">
         <TagChips name={holding.name} splits={splits} onEdit={onTag} />
         {history.length > 0 && (
@@ -512,7 +512,7 @@ export function PortfolioAccounts({
                 className="flex-1"
               />
             </div>
-            {editError && <p className="text-xs text-red-500">{editError}</p>}
+            {editError && <p className="text-xs text-(--error)">{editError}</p>}
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
               {editing?.value !== null && (
                 <button
@@ -526,7 +526,7 @@ export function PortfolioAccounts({
               <button
                 type="button"
                 onClick={() => setEditStep("delete")}
-                className="text-xs text-red-500 hover:underline"
+                className="text-xs text-(--error) hover:underline"
               >
                 Delete holding
               </button>
@@ -566,7 +566,7 @@ export function PortfolioAccounts({
             <p className="text-sm text-(--text-secondary)">
               Are you sure you want to delete <span className="font-medium">{editing?.name}</span>?
             </p>
-            <p className="text-sm text-red-500">
+            <p className="text-sm text-(--error)">
               Its values in every month go too, and the account's value is recomputed. To mark it
               sold, remove it from a month instead.
             </p>

@@ -118,7 +118,7 @@ export function ArcSection({
               sideOffset={4}
               className={cn(
                 "z-50 flex flex-col rounded-[14px] bg-(--card) p-1",
-                "shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none"
+                "shadow-(--shadow-modal) outline-none"
               )}
             >
               <button

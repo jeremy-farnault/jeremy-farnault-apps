@@ -279,7 +279,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           align="end"
           sideOffset={8}
           className="z-50 min-w-[220px] rounded-[22px] bg-(--card) p-2
-                     shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]
+                     shadow-(--shadow-modal)
                      animate-[overlay-in_0.3s_ease-in-out] outline-none"
         >
           {renderHeader()}
