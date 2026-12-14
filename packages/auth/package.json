@@ -27,6 +27,10 @@
       "types": "./src/handle.ts",
       "import": "./src/handle.ts"
     },
+    "./middleware": {
+      "types": "./src/middleware.ts",
+      "import": "./src/middleware.ts"
+    },
     "./origins": {
       "types": "./src/origins.ts",
       "import": "./src/origins.ts"

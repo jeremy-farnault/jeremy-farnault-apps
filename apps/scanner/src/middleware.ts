@@ -1,25 +1,7 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { createAuthMiddleware } from "@jf/auth/middleware";
 
-export function middleware(request: NextRequest) {
-  const sessionCookie =
-    request.cookies.get("better-auth.session_token") ??
-    request.cookies.get("__Secure-better-auth.session_token");
+// The cron route checks its own bearer token.
+export const middleware = createAuthMiddleware({ publicPaths: ["/api/cron"] });
 
-  if (!sessionCookie) {
-    const authUrl = process.env.NEXT_PUBLIC_AUTH_URL ?? "http://localhost:3003";
-    const redirect = request.nextUrl.href;
-    return NextResponse.redirect(`${authUrl}/login?redirect=${encodeURIComponent(redirect)}`);
-  }
-
-  return NextResponse.next();
-}
-
-export const config = {
-  matcher: [
-    // The service worker, manifest and icons must load without a session: the browser
-    // fetches them on its own, and an installed app needs them to start offline. The cron
-    // route checks its own bearer token.
-    "/((?!changelog|api/auth|api/cron|_next/static|_next/image|favicon\\.ico|favicon\\.png|background\\.svg|sw\\.js|manifest\\.json|icons/).*)",
-  ],
-};
+// Next reads the matcher from this file, so it is a literal: AUTH_MATCHER in @jf/auth/middleware.
+export const config = { matcher: ["/((?!_next/static|_next/image).*)"] };
