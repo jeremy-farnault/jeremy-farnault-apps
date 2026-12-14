@@ -18,6 +18,7 @@ import {
 } from "@/lib/actions";
 import { formatDrift, lastTouchAt } from "@/lib/drift";
 import type { ArcRow, PersonRow, SlotRow, TouchRow } from "@/lib/queries";
+import { useTimeZone } from "@/lib/time-zone";
 import { unwrap } from "@jf/auth/action";
 import { TextInput, Textarea } from "@jf/ui";
 import { keyBetween } from "@jf/ui/ordering";
@@ -63,7 +64,7 @@ export function PersonDetailClient({
 
   // Drift is derived here, on every render, from the touch list in state — so logging a
   // touch moves it immediately. Nothing about staleness is stored.
-  const drift = formatDrift(lastTouchAt(touches), new Date());
+  const drift = formatDrift(lastTouchAt(touches), new Date(), useTimeZone());
   const neverTouched = touches.length === 0;
 
   async function handleSaveValue(slotId: string, value: string) {

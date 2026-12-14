@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const unifierEntries: ChangelogEntry[] = [
   {
+    id: "unifier-fresh-orbit-and-local-days",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "The orbit stays current when you go back",
+    description:
+      'Going back after logging a touch or editing someone shows the change instead of the old orbit. "Today" and touch times follow your own time zone, and moving people between arcs saves completely or not at all.',
+    apps: ["unifier"],
+  },
+  {
     id: "unifier-log-past-touch",
     date: "2026-09-20",
     kind: "improved",

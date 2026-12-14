@@ -123,10 +123,11 @@ export function pointAt(angle: number, radius: number): { x: number; y: number }
  */
 export function ringFor(
   flaggedAt: Date | null,
-  now: Date
+  now: Date,
+  timeZone?: string
 ): { gap: number; width: number; opacity: number } | null {
   if (!flaggedAt) return null;
-  const age = driftDays(flaggedAt, now);
+  const age = driftDays(flaggedAt, now, timeZone);
   const t = Math.min(Number.isFinite(age) ? age : RING_CAP_DAYS, RING_CAP_DAYS) / RING_CAP_DAYS;
   return {
     gap: RING_MIN_GAP + t * (RING_MAX_GAP - RING_MIN_GAP),
@@ -171,7 +172,9 @@ export function layoutOrbit(
   arcs: OrbitArc[],
   people: OrbitPerson[],
   lastTouchAt: Record<string, Date | undefined>,
-  now: Date
+  now: Date,
+  /** The user's zone, for counting calendar days; the runtime's own when omitted. */
+  timeZone?: string
 ): OrbitDot[] {
   const dots: OrbitDot[] = [];
 
@@ -181,7 +184,7 @@ export function layoutOrbit(
 
     members.forEach((person, i) => {
       const angle = angleInSector(i, members.length, sector);
-      const days = driftDays(lastTouchAt[person.id] ?? null, now);
+      const days = driftDays(lastTouchAt[person.id] ?? null, now, timeZone);
       const { x, y } = pointAt(angle, radiusForDrift(days));
       dots.push({
         id: person.id,
@@ -193,7 +196,7 @@ export function layoutOrbit(
         x,
         y,
         driftDays: days,
-        ring: person.important ? ringFor(person.flaggedAt, now) : null,
+        ring: person.important ? ringFor(person.flaggedAt, now, timeZone) : null,
       });
     });
   });

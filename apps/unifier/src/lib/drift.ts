@@ -6,35 +6,28 @@
  * touched is maximally drifted, so newly-added people surface rather than hide.
  */
 
+import { dayOf, daysBetween } from "@jf/ui/dates";
+
 /** Sentinel drift for a person with no touches at all. */
 export const MAX_DRIFT_DAYS = Number.POSITIVE_INFINITY;
 
-const MS_PER_DAY = 86_400_000;
-
-/** Local midnight for a date, so drift counts calendar days rather than 24h periods. */
-function startOfDay(date: Date): number {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
 /**
  * Whole calendar days between the last touch and now, or `MAX_DRIFT_DAYS` when the
- * person has never been touched. Rounds the day difference so a DST shift doesn't
- * knock the count off by one. Never negative: a touch stamped later today reads as 0.
+ * person has never been touched. Days are the user's: in `timeZone` when given (the
+ * zone the server and the browser both render in), the runtime's own otherwise. Never
+ * negative: a touch stamped later today reads as 0.
  */
-export function driftDays(lastTouchAt: Date | null, now: Date): number {
+export function driftDays(lastTouchAt: Date | null, now: Date, timeZone?: string): number {
   if (!lastTouchAt) return MAX_DRIFT_DAYS;
-  const days = Math.round((startOfDay(now) - startOfDay(lastTouchAt)) / MS_PER_DAY);
-  return Math.max(0, days);
+  return Math.max(0, daysBetween(dayOf(lastTouchAt, timeZone), dayOf(now, timeZone)));
 }
 
 /**
  * Human "time ago" label for a past date, counted in calendar days — e.g. "3 weeks ago".
  * Shared by drift and by the critical flag's age.
  */
-export function formatAgo(date: Date, now: Date): string {
-  const days = driftDays(date, now);
+export function formatAgo(date: Date, now: Date, timeZone?: string): string {
+  const days = driftDays(date, now, timeZone);
 
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
@@ -58,9 +51,9 @@ export function formatAgo(date: Date, now: Date): string {
  * Human label for a person's drift. A person who has never been touched reads as
  * maximally drifted rather than blank, so new people surface instead of hiding.
  */
-export function formatDrift(lastTouchAt: Date | null, now: Date): string {
+export function formatDrift(lastTouchAt: Date | null, now: Date, timeZone?: string): string {
   if (!lastTouchAt) return "Never in touch";
-  return formatAgo(lastTouchAt, now);
+  return formatAgo(lastTouchAt, now, timeZone);
 }
 
 /** The most recent `occurredAt` in a touch list, or null when there are none. */
@@ -72,12 +65,9 @@ export function lastTouchAt(touches: { occurredAt: Date }[]): Date | null {
   return latest;
 }
 
-/** Today as `YYYY-MM-DD` in local time — the form `DatePicker` reads and writes. */
-export function todayISODate(now: Date): string {
-  const y = String(now.getFullYear()).padStart(4, "0");
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+/** Today as `YYYY-MM-DD` — the form `DatePicker` reads and writes. See `driftDays` for the zone. */
+export function todayISODate(now: Date, timeZone?: string): string {
+  return dayOf(now, timeZone);
 }
 
 /**

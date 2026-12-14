@@ -9,6 +9,7 @@ import {
   unifierSlotValues,
   unifierSlots,
   unifierTouches,
+  withTransaction,
 } from "@jf/db";
 import {
   type UploadRequest,
@@ -20,6 +21,7 @@ import {
 } from "@jf/storage";
 import { keyAfter } from "@jf/ui/ordering";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 
 import {
   type ArcRow,
@@ -32,6 +34,14 @@ import {
 
 // Refuses signed-out users and users below Unifier's gate (it stores photos).
 const getUserId = () => requireAppAccess("unifier");
+
+type Tx = Parameters<Parameters<typeof withTransaction>[0]>[0];
+
+/**
+ * After a change: the pages update their own state optimistically, but the router keeps the
+ * server render of each page, so Back would show it stale. Every mutation drops it.
+ */
+const refresh = () => revalidatePath("/", "layout");
 
 /** The person columns every mutation returns, so the client's row never loses a field. */
 const personReturning = {
@@ -81,6 +91,7 @@ export const createArcAction = action(async function createArcAction(input: {
 
   const arc = inserted[0];
   if (!arc) throw new ActionError("Failed to create arc");
+  refresh();
   return arc;
 });
 
@@ -121,6 +132,7 @@ export const createPersonAction = action(async function createPersonAction(input
 
   const person = inserted[0];
   if (!person) throw new ActionError("Failed to create person");
+  refresh();
   return toPersonRow(person);
 });
 
@@ -138,6 +150,7 @@ export const updateArcAction = action(async function updateArcAction(input: {
     .update(unifierArcs)
     .set({ name, color: input.color, updatedAt: new Date() })
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
+  refresh();
 });
 
 /** Reorders an arc. The client computes the fractional key; only this row is written. */
@@ -150,6 +163,7 @@ export const moveArcAction = action(async function moveArcAction(input: {
     .update(unifierArcs)
     .set({ position: input.position, updatedAt: new Date() })
     .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
+  refresh();
 });
 
 /** Slot labels are compared case-insensitively on their trimmed text. */
@@ -167,12 +181,13 @@ function normaliseLabel(label: string): string {
  * the free note, not a slot).
  */
 async function rebaseSlotValues(
+  tx: Tx,
   userId: string,
   personId: string,
   targetArcId: string
 ): Promise<void> {
   // The person's current values, with the label of the slot each one hangs off.
-  const current = await db
+  const current = await tx
     .select({ valueId: unifierSlotValues.id, label: unifierSlots.label })
     .from(unifierSlotValues)
     .innerJoin(unifierSlots, eq(unifierSlotValues.slotId, unifierSlots.id))
@@ -180,7 +195,7 @@ async function rebaseSlotValues(
 
   if (current.length === 0) return;
 
-  const targetSlots = await db
+  const targetSlots = await tx
     .select({ id: unifierSlots.id, label: unifierSlots.label })
     .from(unifierSlots)
     .where(and(eq(unifierSlots.arcId, targetArcId), eq(unifierSlots.userId, userId)))
@@ -206,14 +221,14 @@ async function rebaseSlotValues(
       continue;
     }
     claimed.add(targetSlotId);
-    await db
+    await tx
       .update(unifierSlotValues)
       .set({ slotId: targetSlotId })
       .where(and(eq(unifierSlotValues.id, value.valueId), eq(unifierSlotValues.userId, userId)));
   }
 
   if (drop.length > 0) {
-    await db
+    await tx
       .delete(unifierSlotValues)
       .where(and(inArray(unifierSlotValues.id, drop), eq(unifierSlotValues.userId, userId)));
   }
@@ -269,26 +284,28 @@ export const updatePersonAction = action(async function updatePersonAction(input
     .limit(1);
   if (!arcs[0]) throw new ActionError("Arc not found");
 
-  if (current.arcId !== input.arcId) {
-    await rebaseSlotValues(userId, current.id, input.arcId);
-  }
-
-  const updated = await db
-    .update(unifierPersons)
-    .set({
-      name,
-      arcId: input.arcId,
-      color: input.color,
-      avatarKey: input.avatarKey,
-      updatedAt: new Date(),
-    })
-    .where(and(eq(unifierPersons.id, current.id), eq(unifierPersons.userId, userId)))
-    .returning(personReturning);
-
-  const row = updated[0];
-  if (!row) throw new ActionError("Failed to update person");
+  // One transaction: a failure never leaves the values re-based onto an arc the person isn't in.
+  const row = await withTransaction(async (tx) => {
+    if (current.arcId !== input.arcId) {
+      await rebaseSlotValues(tx, userId, current.id, input.arcId);
+    }
+    const updated = await tx
+      .update(unifierPersons)
+      .set({
+        name,
+        arcId: input.arcId,
+        color: input.color,
+        avatarKey: input.avatarKey,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(unifierPersons.id, current.id), eq(unifierPersons.userId, userId)))
+      .returning(personReturning);
+    if (!updated[0]) throw new ActionError("Failed to update person");
+    return updated[0];
+  });
 
   await deleteReplaced("unifier", userId, current.avatarKey, input.avatarKey);
+  refresh();
 
   return toPersonRow(row);
 });
@@ -315,6 +332,7 @@ export const deletePersonAction = action(async function deletePersonAction(input
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)));
 
   await deleteObjects("unifier", userId, [person.avatarKey]);
+  refresh();
 });
 
 /** Moves a person into another arc, re-basing their slot values onto its template. */
@@ -339,16 +357,17 @@ export const movePersonAction = action(async function movePersonAction(input: {
     .limit(1);
   if (!arcs[0]) throw new ActionError("Arc not found");
 
-  await rebaseSlotValues(userId, person.id, input.targetArcId);
-
-  const updated = await db
-    .update(unifierPersons)
-    .set({ arcId: input.targetArcId, updatedAt: new Date() })
-    .where(and(eq(unifierPersons.id, person.id), eq(unifierPersons.userId, userId)))
-    .returning(personReturning);
-
-  const row = updated[0];
-  if (!row) throw new ActionError("Failed to move person");
+  const row = await withTransaction(async (tx) => {
+    await rebaseSlotValues(tx, userId, person.id, input.targetArcId);
+    const updated = await tx
+      .update(unifierPersons)
+      .set({ arcId: input.targetArcId, updatedAt: new Date() })
+      .where(and(eq(unifierPersons.id, person.id), eq(unifierPersons.userId, userId)))
+      .returning(personReturning);
+    if (!updated[0]) throw new ActionError("Failed to move person");
+    return updated[0];
+  });
+  refresh();
   return toPersonRow(row);
 });
 
@@ -397,29 +416,35 @@ export const deleteArcAction = action(async function deleteArcAction(
       .where(and(eq(unifierArcs.id, input.targetArcId), eq(unifierArcs.userId, userId)))
       .limit(1);
     if (!target[0]) throw new ActionError("Target arc not found");
-
-    const people = await db
-      .select({ id: unifierPersons.id })
-      .from(unifierPersons)
-      .where(and(eq(unifierPersons.arcId, input.arcId), eq(unifierPersons.userId, userId)))
-      .orderBy(asc(unifierPersons.name), asc(unifierPersons.id));
-
-    for (const person of people) {
-      // A bulk re-home is still a move, so it re-bases like a single move does.
-      await rebaseSlotValues(userId, person.id, input.targetArcId);
-      const updated = await db
-        .update(unifierPersons)
-        .set({ arcId: input.targetArcId, updatedAt: new Date() })
-        .where(and(eq(unifierPersons.id, person.id), eq(unifierPersons.userId, userId)))
-        .returning(personReturning);
-      if (updated[0]) movedPersons.push(toPersonRow(updated[0]));
-    }
   }
 
-  await db
-    .delete(unifierArcs)
-    .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
+  // The moves and the delete together: a failure half-way leaves the arc and its people as
+  // they were, never some people moved and the rest deleted with the arc.
+  const targetArcId = input.mode === "move-people" ? input.targetArcId : null;
+  await withTransaction(async (tx) => {
+    if (targetArcId) {
+      const people = await tx
+        .select({ id: unifierPersons.id })
+        .from(unifierPersons)
+        .where(and(eq(unifierPersons.arcId, input.arcId), eq(unifierPersons.userId, userId)))
+        .orderBy(asc(unifierPersons.name), asc(unifierPersons.id));
+      for (const person of people) {
+        // A bulk re-home is still a move, so it re-bases like a single move does.
+        await rebaseSlotValues(tx, userId, person.id, targetArcId);
+        const updated = await tx
+          .update(unifierPersons)
+          .set({ arcId: targetArcId, updatedAt: new Date() })
+          .where(and(eq(unifierPersons.id, person.id), eq(unifierPersons.userId, userId)))
+          .returning(personReturning);
+        if (updated[0]) movedPersons.push(toPersonRow(updated[0]));
+      }
+    }
+    await tx
+      .delete(unifierArcs)
+      .where(and(eq(unifierArcs.id, input.arcId), eq(unifierArcs.userId, userId)));
+  });
   await deleteObjects("unifier", userId, droppedAvatars);
+  refresh();
 
   return { movedPersons };
 });
@@ -460,6 +485,7 @@ export const createSlotAction = action(async function createSlotAction(input: {
 
   const slot = inserted[0];
   if (!slot) throw new ActionError("Failed to create slot");
+  refresh();
   return slot;
 });
 
@@ -476,6 +502,7 @@ export const updateSlotAction = action(async function updateSlotAction(input: {
     .update(unifierSlots)
     .set({ label, updatedAt: new Date() })
     .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)));
+  refresh();
 });
 
 /** Reorders a slot within its arc. The client computes the fractional key. */
@@ -488,6 +515,7 @@ export const moveSlotAction = action(async function moveSlotAction(input: {
     .update(unifierSlots)
     .set({ position: input.position, updatedAt: new Date() })
     .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)));
+  refresh();
 });
 
 /**
@@ -501,6 +529,7 @@ export const deleteSlotAction = action(async function deleteSlotAction(input: {
   await db
     .delete(unifierSlots)
     .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)));
+  refresh();
 });
 
 /**
@@ -550,6 +579,7 @@ export const setSlotValueAction = action(async function setSlotValueAction(input
           eq(unifierSlotValues.userId, userId)
         )
       );
+    refresh();
     return;
   }
 
@@ -560,6 +590,7 @@ export const setSlotValueAction = action(async function setSlotValueAction(input
       target: [unifierSlotValues.personId, unifierSlotValues.slotId],
       set: { value },
     });
+  refresh();
 });
 
 /**
@@ -576,6 +607,7 @@ export const updatePersonNoteAction = action(async function updatePersonNoteActi
     .update(unifierPersons)
     .set({ note: note === "" ? null : note, updatedAt: new Date() })
     .where(and(eq(unifierPersons.id, input.personId), eq(unifierPersons.userId, userId)));
+  refresh();
 });
 
 /**
@@ -636,6 +668,7 @@ export const logTouchAction = action(async function logTouchAction(input: {
 
   const touch = inserted[0];
   if (!touch) throw new ActionError("Failed to log touch");
+  refresh();
   return touch;
 });
 
@@ -678,6 +711,7 @@ export const setPersonImportantAction = action(async function setPersonImportant
 
   const row = updated[0];
   if (!row) throw new ActionError("Failed to update flag");
+  refresh();
   return toPersonRow(row);
 });
 
