@@ -3,7 +3,7 @@
 import { archiveNote, deleteNote, toggleNotePin } from "@/lib/actions";
 import type { Folder, Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ConfirmDialog, Tooltip, cn } from "@jf/ui";
+import { CardActionButton, CardActions, ConfirmDialog, cn } from "@jf/ui";
 import {
   ArchiveIcon,
   FolderOpenIcon,
@@ -90,73 +90,46 @@ export function NoteActionsMenu({
   return (
     <>
       {shouldMount && (
-        <div
-          className={cn(
-            "flex flex-row items-center gap-1 transition-opacity duration-150",
-            alwaysVisible
-              ? "opacity-100"
-              : modal
-                ? "opacity-100"
-                : "opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
-          )}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <Tooltip content="Copy link">
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              aria-label="Copy link"
-              className={iconBtnClass}
-            >
-              <LinkIcon size={14} />
-            </button>
-          </Tooltip>
-          <Tooltip content="Move">
-            <button
-              type="button"
-              onClick={() => setModal("move")}
-              aria-label="Move"
-              className={iconBtnClass}
-            >
-              <FolderOpenIcon size={14} />
-            </button>
-          </Tooltip>
-          <Tooltip content={pinned ? "Unpin" : "Pin"}>
-            <button
-              type="button"
-              onClick={handleTogglePin}
-              disabled={isPending}
-              aria-label={pinned ? "Unpin" : "Pin"}
-              className={iconBtnClass}
-            >
-              {pinned ? <PushPinSlashIcon size={14} /> : <PushPinIcon size={14} />}
-            </button>
-          </Tooltip>
-          <Tooltip content="Archive">
-            <button
-              type="button"
-              onClick={() => setModal("archive")}
-              aria-label="Archive"
-              className={iconBtnClass}
-            >
-              <ArchiveIcon size={14} />
-            </button>
-          </Tooltip>
+        <CardActions pinned={alwaysVisible || !!modal} className="flex flex-row items-center gap-1">
+          <CardActionButton
+            label="Copy link"
+            tooltip="Copy link"
+            className={iconBtnClass}
+            icon={<LinkIcon size={14} />}
+            onClick={handleCopyLink}
+          />
+          <CardActionButton
+            label="Move"
+            tooltip="Move"
+            className={iconBtnClass}
+            icon={<FolderOpenIcon size={14} />}
+            onClick={() => setModal("move")}
+          />
+          <CardActionButton
+            label={pinned ? "Unpin" : "Pin"}
+            tooltip={pinned ? "Unpin" : "Pin"}
+            className={iconBtnClass}
+            disabled={isPending}
+            icon={pinned ? <PushPinSlashIcon size={14} /> : <PushPinIcon size={14} />}
+            onClick={handleTogglePin}
+          />
+          <CardActionButton
+            label="Archive"
+            tooltip="Archive"
+            className={iconBtnClass}
+            icon={<ArchiveIcon size={14} />}
+            onClick={() => setModal("archive")}
+          />
           {!hideDelete && (
-            <Tooltip content="Delete">
-              <button
-                type="button"
-                onClick={() => setModal("delete")}
-                aria-label="Delete"
-                className={iconBtnClass}
-              >
-                <TrashIcon size={14} />
-              </button>
-            </Tooltip>
+            <CardActionButton
+              label="Delete"
+              tooltip="Delete"
+              className={iconBtnClass}
+              icon={<TrashIcon size={14} />}
+              onClick={() => setModal("delete")}
+            />
           )}
-        </div>
+        </CardActions>
       )}
 
       {modal === "move" && (

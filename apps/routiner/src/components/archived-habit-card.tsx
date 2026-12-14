@@ -2,7 +2,7 @@
 
 import { HabitHeatmap } from "@/components/habit-heatmap";
 import type { Habit, HabitLog } from "@/lib/queries";
-import { Tooltip } from "@jf/ui";
+import { CardActionButton, CardActions } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, TrashIcon } from "@phosphor-icons/react";
 
 type Props = {
@@ -27,28 +27,22 @@ export function ArchivedHabitCard({ habit, logs, onUnarchive, onDelete }: Props)
       <div className="flex items-center justify-between gap-2">
         <span className="text-base font-semibold text-(--text) truncate">{habit.name}</span>
 
-        <div className="flex items-center gap-0.5 shrink-0 transition-opacity duration-150 opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100">
-          <Tooltip content="Unarchive">
-            <button
-              type="button"
-              onClick={() => onUnarchive(habit.id)}
-              aria-label="Unarchive habit"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-            >
-              <ArrowCounterClockwiseIcon size={18} />
-            </button>
-          </Tooltip>
-          <Tooltip content="Delete">
-            <button
-              type="button"
-              onClick={() => onDelete(habit.id)}
-              aria-label="Delete habit"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-            >
-              <TrashIcon size={18} />
-            </button>
-          </Tooltip>
-        </div>
+        <CardActions className="flex items-center gap-0.5 shrink-0">
+          <CardActionButton
+            label="Unarchive habit"
+            tooltip="Unarchive"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+            icon={<ArrowCounterClockwiseIcon size={18} />}
+            onClick={() => onUnarchive(habit.id)}
+          />
+          <CardActionButton
+            label="Delete habit"
+            tooltip="Delete"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+            icon={<TrashIcon size={18} />}
+            onClick={() => onDelete(habit.id)}
+          />
+        </CardActions>
       </div>
     </div>
   );

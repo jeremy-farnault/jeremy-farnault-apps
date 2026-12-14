@@ -4,7 +4,7 @@ import { archiveFolder, deleteFolder, updateFolderColor } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Folder } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, ConfirmDialog, Tooltip, cn } from "@jf/ui";
+import { ActionModal, CardActionButton, CardActions, ConfirmDialog, cn } from "@jf/ui";
 import {
   ArchiveIcon,
   FolderOpenIcon,
@@ -82,86 +82,46 @@ export function FolderActionsMenu({
   return (
     <>
       {shouldMount && (
-        <div
-          className={cn(
-            "flex flex-row items-center gap-1 transition-opacity duration-150",
-            modal
-              ? "opacity-100"
-              : "opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
-          )}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <Tooltip content="Rename">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setModal("rename");
-              }}
-              aria-label="Rename"
-              className={iconBtnClass}
-            >
-              <PencilIcon size={14} />
-            </button>
-          </Tooltip>
-          <Tooltip content="Move">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setModal("move");
-              }}
-              aria-label="Move"
-              className={iconBtnClass}
-            >
-              <FolderOpenIcon size={14} />
-            </button>
-          </Tooltip>
-          <Tooltip content="Color">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setModal("color");
-              }}
-              aria-label="Change color"
-              className={iconBtnClass}
-            >
-              <PaletteIcon size={14} />
-            </button>
-          </Tooltip>
-          <Tooltip content="Archive">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setModal("archive");
-              }}
-              disabled={isPending}
-              aria-label="Archive"
-              className={iconBtnClass}
-            >
-              <ArchiveIcon size={14} />
-            </button>
-          </Tooltip>
+        <CardActions pinned={!!modal} className="flex flex-row items-center gap-1">
+          <CardActionButton
+            label="Rename"
+            tooltip="Rename"
+            className={iconBtnClass}
+            icon={<PencilIcon size={14} />}
+            onClick={() => setModal("rename")}
+          />
+          <CardActionButton
+            label="Move"
+            tooltip="Move"
+            className={iconBtnClass}
+            icon={<FolderOpenIcon size={14} />}
+            onClick={() => setModal("move")}
+          />
+          <CardActionButton
+            label="Change color"
+            tooltip="Color"
+            className={iconBtnClass}
+            icon={<PaletteIcon size={14} />}
+            onClick={() => setModal("color")}
+          />
+          <CardActionButton
+            label="Archive"
+            tooltip="Archive"
+            className={iconBtnClass}
+            disabled={isPending}
+            icon={<ArchiveIcon size={14} />}
+            onClick={() => setModal("archive")}
+          />
           {!hideDelete && (
-            <Tooltip content="Delete">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setModal("delete");
-                }}
-                aria-label="Delete"
-                className={iconBtnClass}
-              >
-                <TrashIcon size={14} />
-              </button>
-            </Tooltip>
+            <CardActionButton
+              label="Delete"
+              tooltip="Delete"
+              className={iconBtnClass}
+              icon={<TrashIcon size={14} />}
+              onClick={() => setModal("delete")}
+            />
           )}
-        </div>
+        </CardActions>
       )}
 
       {modal === "rename" && <RenameFolderModal folder={folder} onClose={() => setModal(null)} />}
