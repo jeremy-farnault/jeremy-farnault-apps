@@ -10,6 +10,14 @@
     "./protected-layout": {
       "types": "./src/protected-layout.tsx",
       "import": "./src/protected-layout.tsx"
+    },
+    "./metadata": {
+      "types": "./src/metadata.ts",
+      "import": "./src/metadata.ts"
+    },
+    "./root": {
+      "types": "./src/root.tsx",
+      "import": "./src/root.tsx"
     }
   },
   "scripts": {
