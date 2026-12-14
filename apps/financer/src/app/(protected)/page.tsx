@@ -1,9 +1,8 @@
-import { MonthNav } from "@/components/month-nav";
 import { RangePicker } from "@/components/range-picker";
 import { INSIGHTS_RANGES, type InsightsRange } from "@/lib/insights";
 import { AREAS, AREA_SUBS, resolveNav } from "@/lib/nav";
 import { getTimeZone } from "@jf/auth/settings";
-import { ViewToggle } from "@jf/ui";
+import { MonthNav, ViewToggle } from "@jf/ui";
 import { currentMonth } from "@jf/ui/dates";
 import { redirect } from "next/navigation";
 import { AssetsTab } from "./views/assets-tab";

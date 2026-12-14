@@ -1,14 +1,18 @@
 "use client";
 
 import type { Medicine, MedicineMonthView, Symptom, SymptomLogDetail } from "@/lib/queries";
-import { FloatingCTA } from "@jf/ui";
+import { FloatingCTA, MonthNav } from "@jf/ui";
 import { PillIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { DayDetailModal } from "./day-detail-modal";
 import { DayHeaderRow } from "./day-header-row";
 import { MedicineFormModal } from "./medicine-form-modal";
 import { MedicineStrip } from "./medicine-strip";
-import { MonthNav } from "./month-nav";
+
+/** "YYYY-MM", what MonthNav reads and the page's ?month= holds. */
+function monthKey(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
 
 type Props = {
   monthViews: MedicineMonthView[];
@@ -58,10 +62,8 @@ export function MedicinesList({
       ) : (
         <>
           <MonthNav
-            year={year}
-            month={month}
-            currentYear={currentYear}
-            currentMonth={currentMonth}
+            month={monthKey(year, month)}
+            currentMonth={monthKey(currentYear, currentMonth)}
           />
           <DayHeaderRow
             days={days}

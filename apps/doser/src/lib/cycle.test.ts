@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   type CyclePattern,
   type PillType,
-  addMonths,
   computeActiveType,
   computeWrappedType,
   datesInRange,
   formatDateLabel,
-  formatMonthLabel,
   getGridColumnCount,
   getGridPosition,
   getMonthBounds,
@@ -152,28 +150,6 @@ describe("getMonthBounds", () => {
   });
 });
 
-describe("addMonths", () => {
-  it("shifts forward within the same year", () => {
-    expect(addMonths(2024, 3, 1)).toEqual({ year: 2024, month: 4 });
-  });
-
-  it("shifts backward within the same year", () => {
-    expect(addMonths(2024, 3, -1)).toEqual({ year: 2024, month: 2 });
-  });
-
-  it("rolls over into the next year from December", () => {
-    expect(addMonths(2024, 12, 1)).toEqual({ year: 2025, month: 1 });
-  });
-
-  it("rolls back into the previous year from January", () => {
-    expect(addMonths(2025, 1, -1)).toEqual({ year: 2024, month: 12 });
-  });
-
-  it("handles a zero delta as a no-op", () => {
-    expect(addMonths(2024, 6, 0)).toEqual({ year: 2024, month: 6 });
-  });
-});
-
 describe("parseMonthParam", () => {
   const fallback = { year: 2024, month: 6 };
 
@@ -192,16 +168,6 @@ describe("parseMonthParam", () => {
   it("falls back when the month component is out of range", () => {
     expect(parseMonthParam("2024-13", fallback)).toEqual(fallback);
     expect(parseMonthParam("2024-00", fallback)).toEqual(fallback);
-  });
-});
-
-describe("formatMonthLabel", () => {
-  it("formats a month and year", () => {
-    expect(formatMonthLabel(2026, 6)).toBe("June 2026");
-  });
-
-  it("formats December correctly", () => {
-    expect(formatMonthLabel(2024, 12)).toBe("December 2024");
   });
 });
 
