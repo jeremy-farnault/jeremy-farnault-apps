@@ -3,7 +3,7 @@
 import { HabitChart } from "@/components/habit-chart";
 import { HabitHeatmap } from "@/components/habit-heatmap";
 import type { Habit, HabitLog } from "@/lib/queries";
-import { Tooltip } from "@jf/ui";
+import { CardActionButton, CardActions } from "@jf/ui";
 import { today } from "@jf/ui/dates";
 import { ArchiveIcon, CheckCircleIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -66,48 +66,36 @@ export function HabitCard({
         <div className="flex items-center justify-between gap-2">
           <span className="text-base font-semibold text-(--text) truncate">{habit.name}</span>
 
-          <div className="flex items-center gap-0.5 shrink-0 transition-opacity duration-150 opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100">
-            <Tooltip content={hasLogToday ? "Edit today's log" : "Log today"}>
-              <button
-                type="button"
-                onClick={() => onLog(todayDay, todayLog)}
-                aria-label={hasLogToday ? "Edit today's log" : "Log today"}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-              >
-                <CheckCircleIcon size={18} weight={hasLogToday ? "fill" : "regular"} />
-              </button>
-            </Tooltip>
-            <Tooltip content="Edit">
-              <button
-                type="button"
-                onClick={onEdit}
-                aria-label="Edit habit"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-              >
-                <PencilSimpleIcon size={18} />
-              </button>
-            </Tooltip>
-            <Tooltip content="Archive">
-              <button
-                type="button"
-                onClick={() => onArchive(habit.id)}
-                aria-label="Archive habit"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-              >
-                <ArchiveIcon size={18} />
-              </button>
-            </Tooltip>
-            <Tooltip content="Delete">
-              <button
-                type="button"
-                onClick={() => onDelete(habit.id)}
-                aria-label="Delete habit"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-              >
-                <TrashIcon size={18} />
-              </button>
-            </Tooltip>
-          </div>
+          <CardActions className="flex items-center gap-0.5 shrink-0">
+            <CardActionButton
+              label={hasLogToday ? "Edit today's log" : "Log today"}
+              tooltip={hasLogToday ? "Edit today's log" : "Log today"}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              icon={<CheckCircleIcon size={18} weight={hasLogToday ? "fill" : "regular"} />}
+              onClick={() => onLog(todayDay, todayLog)}
+            />
+            <CardActionButton
+              label="Edit habit"
+              tooltip="Edit"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              icon={<PencilSimpleIcon size={18} />}
+              onClick={onEdit}
+            />
+            <CardActionButton
+              label="Archive habit"
+              tooltip="Archive"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              icon={<ArchiveIcon size={18} />}
+              onClick={() => onArchive(habit.id)}
+            />
+            <CardActionButton
+              label="Delete habit"
+              tooltip="Delete"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              icon={<TrashIcon size={18} />}
+              onClick={() => onDelete(habit.id)}
+            />
+          </CardActions>
         </div>
       </div>
     </div>

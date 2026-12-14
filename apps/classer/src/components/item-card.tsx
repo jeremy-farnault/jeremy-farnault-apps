@@ -1,6 +1,6 @@
 "use client";
 
-import { ConfirmDialog } from "@jf/ui";
+import { CardActionButton, CardActions, ConfirmDialog } from "@jf/ui";
 import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from "@phosphor-icons/react";
 import Image from "next/image";
 import { useState } from "react";
@@ -70,43 +70,30 @@ export function ItemCard({ item, totalCount, onUp, onDown, onEdit, onDelete }: P
           onKeyDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            onClick={onUp}
+          <CardActionButton
+            label="Move up"
+            className="flex h-6 w-6 items-center justify-center rounded-full text-(--text) transition-colors hover:bg-(--surface-200) disabled:cursor-not-allowed disabled:opacity-30"
             disabled={item.rank === 1}
-            aria-label="Move up"
+            icon={<ArrowUpIcon size={14} weight="bold" />}
+            onClick={onUp}
+          />
+          <CardActionButton
+            label="Move down"
             className="flex h-6 w-6 items-center justify-center rounded-full text-(--text) transition-colors hover:bg-(--surface-200) disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            <ArrowUpIcon size={14} weight="bold" />
-          </button>
-          <button
-            type="button"
-            onClick={onDown}
             disabled={item.rank === totalCount}
-            aria-label="Move down"
-            className="flex h-6 w-6 items-center justify-center rounded-full text-(--text) transition-colors hover:bg-(--surface-200) disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            <ArrowDownIcon size={14} weight="bold" />
-          </button>
+            icon={<ArrowDownIcon size={14} weight="bold" />}
+            onClick={onDown}
+          />
         </div>
 
         {/* Delete — bottom-left over image, hover-reveal */}
-        <div
-          className={`absolute bottom-2 left-2 transition-opacity duration-150 ${deleteOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"}`}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
+        <CardActions pinned={deleteOpen} className="absolute bottom-2 left-2">
+          <CardActionButton
+            label="Delete item"
+            icon={<TrashIcon size={13} />}
             onClick={() => setDeleteOpen(true)}
-            aria-label="Delete item"
-            // dark-mode-fixed: a dark chip over the item image, in both modes.
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-(--grey-900) text-white transition-colors hover:bg-(--grey-700)"
-          >
-            <TrashIcon size={13} />
-          </button>
-        </div>
+          />
+        </CardActions>
       </li>
 
       <ConfirmDialog

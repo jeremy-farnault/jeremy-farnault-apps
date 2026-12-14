@@ -1,6 +1,6 @@
 "use client";
 
-import { ConfirmDialog, Tooltip } from "@jf/ui";
+import { CardActionButton, CardActions, ConfirmDialog } from "@jf/ui";
 import { ArchiveIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { ClasserCardData } from "./classer-card";
@@ -19,41 +19,22 @@ export function ClasserActionsMenu({ classer, menuVisible, onEdit, onArchive }: 
   return (
     <>
       {shouldMount && (
-        <div
-          className={
-            archiveOpen
-              ? "opacity-100"
-              : "opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity duration-150"
-          }
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
+        <CardActions pinned={archiveOpen}>
           <div className="flex flex-col gap-1">
-            <Tooltip content="Edit">
-              <button
-                type="button"
-                onClick={onEdit}
-                aria-label="Edit classer"
-                // dark-mode-fixed: a dark chip over the cover image or colour, in both modes.
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-(--grey-900) hover:bg-(--grey-700) text-white"
-              >
-                <PencilSimpleIcon size={14} />
-              </button>
-            </Tooltip>
-            <Tooltip content="Archive">
-              <button
-                type="button"
-                onClick={() => setArchiveOpen(true)}
-                aria-label="Archive classer"
-                // dark-mode-fixed: a dark chip over the cover image or colour, in both modes.
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-(--grey-900) hover:bg-(--grey-700) text-white"
-              >
-                <ArchiveIcon size={14} />
-              </button>
-            </Tooltip>
+            <CardActionButton
+              label="Edit classer"
+              tooltip="Edit"
+              icon={<PencilSimpleIcon size={14} />}
+              onClick={onEdit}
+            />
+            <CardActionButton
+              label="Archive classer"
+              tooltip="Archive"
+              icon={<ArchiveIcon size={14} />}
+              onClick={() => setArchiveOpen(true)}
+            />
           </div>
-        </div>
+        </CardActions>
       )}
 
       <ConfirmDialog

@@ -1,6 +1,6 @@
 "use client";
 
-import { ConfirmDialog, Tooltip } from "@jf/ui";
+import { CardActionButton, CardActions, ConfirmDialog } from "@jf/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { CardEntry } from "./entry-card";
@@ -18,28 +18,14 @@ export function EntryActionsMenu({ entry, menuVisible, onDelete }: Props) {
   return (
     <>
       {shouldMount && (
-        <div
-          className={
-            deleteOpen
-              ? "opacity-100"
-              : "opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity duration-150"
-          }
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <Tooltip content="Delete">
-            <button
-              type="button"
-              onClick={() => setDeleteOpen(true)}
-              aria-label="Delete entry"
-              // dark-mode-fixed: a dark chip over the entry image, in both modes.
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-(--grey-900) hover:bg-(--grey-700) text-white"
-            >
-              <TrashIcon size={14} />
-            </button>
-          </Tooltip>
-        </div>
+        <CardActions pinned={deleteOpen}>
+          <CardActionButton
+            label="Delete entry"
+            tooltip="Delete"
+            icon={<TrashIcon size={14} />}
+            onClick={() => setDeleteOpen(true)}
+          />
+        </CardActions>
       )}
 
       <ConfirmDialog
