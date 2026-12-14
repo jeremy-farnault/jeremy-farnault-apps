@@ -444,7 +444,7 @@ export default async function FinancerPage({
             month={month}
             groups={sourceCombinePreview(assetEntries, assetSources)}
           />
-          <AssetsCta viewedMonth={month} homeCurrency={assetsHomeCurrency} sources={assetSources} />
+          <AssetsCta viewedMonth={month} sources={assetSources} />
         </>
       )}
       {show.income && (
@@ -460,11 +460,7 @@ export default async function FinancerPage({
             month={month}
             groups={sourceCombinePreview(incomeEntries, incomeSources)}
           />
-          <IncomeCta
-            viewedMonth={month}
-            homeCurrency={incomeHomeCurrency}
-            sources={incomeSources}
-          />
+          <IncomeCta viewedMonth={month} sources={incomeSources} />
         </>
       )}
       {nav.area === "trends" && nav.sub === "all" && (
