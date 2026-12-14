@@ -109,7 +109,7 @@ export function ClasserFormModal({ isOpen, onClose, onSuccess, classer }: Props)
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[9000] flex items-center justify-center bg-[rgba(34,34,38,0.30)] backdrop-blur-[13px] animate-[overlay-in_0.3s_ease-in-out] sm:p-4">
           {/* Full screen on mobile, a card from sm up, like ActionModal's large modals. */}
-          <Dialog.Content className="relative flex h-dvh w-full flex-col overflow-y-auto bg-(--card) p-8 shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none animate-[modal-in_0.3s_ease-in-out] sm:h-auto sm:max-h-[90vh] sm:max-w-[600px] sm:rounded-[22px]">
+          <Dialog.Content className="relative flex h-dvh w-full flex-col overflow-y-auto bg-(--card) p-8 shadow-(--shadow-modal) outline-none animate-[modal-in_0.3s_ease-in-out] sm:h-auto sm:max-h-[90vh] sm:max-w-[600px] sm:rounded-[22px]">
             <button
               type="button"
               onClick={onClose}
@@ -140,7 +140,7 @@ export function ClasserFormModal({ isOpen, onClose, onSuccess, classer }: Props)
                   placeholder="e.g. Best Coffees, Favourite Films…"
                   disabled={submitting}
                 />
-                {nameError && <p className="text-xs text-red-500">{nameError}</p>}
+                {nameError && <p className="text-xs text-(--error)">{nameError}</p>}
               </div>
 
               <div className="flex flex-col gap-1">

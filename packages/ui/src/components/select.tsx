@@ -91,7 +91,7 @@ function SelectContent({ children, className }: SelectContentProps) {
       className={cn(
         "z-[9100] min-w-[var(--radix-select-trigger-width)] overflow-clip",
         "rounded-[16px] bg-(--card) p-4",
-        "shadow-[0_24px_36px_0_rgba(0,0,0,0.25)]",
+        "shadow-(--shadow-modal)",
         "animate-[overlay-in_0.3s_ease-in-out]",
         className
       )}

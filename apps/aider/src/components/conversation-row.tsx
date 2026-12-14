@@ -111,7 +111,7 @@ export function ConversationRow({ conversation }: { conversation: ConversationLi
             sideOffset={4}
             className={cn(
               "z-50 flex flex-col rounded-[14px] bg-(--card) p-1",
-              "shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]",
+              "shadow-(--shadow-modal)",
               "animate-[overlay-in_0.2s_ease-in-out] outline-none"
             )}
           >

@@ -45,7 +45,7 @@ export function MoveFolderModal({ folder, allFolders, onClose }: Props) {
       title={`Move "${folder.name}" to…`}
       content={
         <div>
-          {error && <p className="text-sm text-red-500 mb-2">{error}</p>}
+          {error && <p className="text-sm text-(--error) mb-2">{error}</p>}
           <FolderTree
             folders={allowed}
             currentParentFolderId={folder.parentFolderId}

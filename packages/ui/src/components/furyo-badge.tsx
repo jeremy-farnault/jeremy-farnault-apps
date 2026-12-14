@@ -118,7 +118,7 @@ export function FuryoBadge({
         <dialog
           open
           aria-label={name}
-          className="fixed inset-0 z-[4600] m-0 h-auto max-h-none w-full max-w-none overflow-hidden border-0 bg-[#1c1a24] p-0 text-[#f2e8d5] md:inset-auto md:right-4 md:bottom-20 md:h-[680px] md:max-h-[calc(100dvh-6rem)] md:w-[360px] md:rounded-2xl md:border md:border-[#3d3747] md:shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]"
+          className="fixed inset-0 z-[4600] m-0 h-auto max-h-none w-full max-w-none overflow-hidden border-0 bg-[#1c1a24] p-0 text-[#f2e8d5] md:inset-auto md:right-4 md:bottom-20 md:h-[680px] md:max-h-[calc(100dvh-6rem)] md:w-[360px] md:rounded-2xl md:border md:border-[#3d3747] md:shadow-(--shadow-modal)"
         >
           <div className="flex h-dvh flex-col md:h-full">
             <div className="flex h-10 shrink-0 items-center justify-between px-3 text-sm font-semibold">

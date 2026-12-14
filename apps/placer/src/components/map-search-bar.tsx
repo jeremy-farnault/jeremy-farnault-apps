@@ -110,7 +110,7 @@ export function MapSearchBar({
         />
 
         {showDropdown && (
-          <div className="absolute left-0 right-0 top-full mt-1 overflow-hidden rounded-xl border border-(--border) bg-(--card) shadow-[0_25px_36px_0_rgba(0,0,0,0.25)]">
+          <div className="absolute left-0 right-0 top-full mt-1 overflow-hidden rounded-xl border border-(--border) bg-(--card) shadow-(--shadow-modal)">
             {isLoading && !coordMatch && (
               <p className="px-3 py-2 text-xs text-(--text-muted)">Searching places…</p>
             )}

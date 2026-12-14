@@ -334,7 +334,7 @@ export function OrbitView({
                     side="top"
                     sideOffset={8}
                     collisionPadding={12}
-                    className="z-50 flex w-[220px] flex-col gap-1 rounded-[18px] bg-(--card) p-2 shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none animate-[overlay-in_0.2s_ease-in-out]"
+                    className="z-50 flex w-[220px] flex-col gap-1 rounded-[18px] bg-(--card) p-2 shadow-(--shadow-modal) outline-none animate-[overlay-in_0.2s_ease-in-out]"
                   >
                     <div className="flex items-center gap-2 px-1.5 pt-1 pb-2">
                       <PersonBubble

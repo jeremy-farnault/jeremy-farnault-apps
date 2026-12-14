@@ -61,7 +61,7 @@ export function EquipmentShopModal({ poi, onClose }: Props) {
                     });
                   }
                 }}
-                className="shrink-0 rounded-lg bg-red-700 hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold px-3 py-1 transition-colors"
+                className="shrink-0 rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold px-3 py-1 transition-colors"
               >
                 ¥{item.price}
               </button>

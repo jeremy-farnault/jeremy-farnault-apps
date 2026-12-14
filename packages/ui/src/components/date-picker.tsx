@@ -235,7 +235,7 @@ export function DatePicker({
           className={cn(
             "relative z-[9100] w-[284px]",
             "rounded-[16px] bg-(--card) p-4",
-            "shadow-[0_24px_36px_0_rgba(0,0,0,0.25)]",
+            "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
         >

@@ -34,7 +34,7 @@ export function LoadoutPanel() {
         type="button"
         onClick={() => toggle(item.instanceId)}
         className={`shrink-0 text-xs font-semibold tabular-nums transition-colors ${
-          item.active ? "text-red-500" : "text-(--hud-text-muted) hover:text-(--hud-ink)"
+          item.active ? "text-(--error)" : "text-(--hud-text-muted) hover:text-(--hud-ink)"
         }`}
       >
         {item.active ? "on" : "off"}
@@ -43,7 +43,7 @@ export function LoadoutPanel() {
   );
 
   return (
-    <div className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-red-500 select-none text-left w-full">
+    <div className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) select-none text-left w-full">
       <button
         type="button"
         className="w-full flex items-center justify-between p-4 cursor-pointer"

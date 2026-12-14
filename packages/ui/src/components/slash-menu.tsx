@@ -72,7 +72,7 @@ const SlashList = forwardRef<ListHandle, ListProps>(({ items, command, query }, 
       className={cn(
         "flex max-h-[18rem] w-56 max-w-[calc(100vw-2rem)] flex-col gap-0.5 overflow-y-auto",
         "rounded-[16px] bg-(--card) p-2 outline-none",
-        "shadow-[0_24px_36px_0_rgba(0,0,0,0.25)]"
+        "shadow-(--shadow-modal)"
       )}
     >
       {items.length === 0 ? (

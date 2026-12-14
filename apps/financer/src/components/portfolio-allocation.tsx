@@ -243,7 +243,7 @@ function HomeBiasLine({ homeBias }: { homeBias: HomeBias }) {
         <p
           className={cn(
             "flex items-center gap-1.5 text-sm",
-            homeBias.over ? "text-red-500" : "text-(--text-secondary)"
+            homeBias.over ? "text-(--error)" : "text-(--text-secondary)"
           )}
         >
           {homeBias.over && <WarningIcon size={16} className="shrink-0" />}

@@ -304,7 +304,7 @@ function TargetEditor({
                     }
                     className={cn(
                       "w-20 text-right",
-                      parsePercent(draft.percents[assetClass]) === null && "border-red-500"
+                      parsePercent(draft.percents[assetClass]) === null && "border-(--error)"
                     )}
                   />
                   <span className="w-3 text-(--text-muted)">%</span>
@@ -315,7 +315,7 @@ function TargetEditor({
           <p
             className={cn(
               "text-sm font-medium",
-              complete ? "text-(--text-secondary)" : "text-red-500"
+              complete ? "text-(--text-secondary)" : "text-(--error)"
             )}
           >
             Total {valid ? `${Number(total.toFixed(3))}%` : "—"}
@@ -366,7 +366,7 @@ function Calculator({
         <TextInput id={inputId} value={text} onChange={setText} className="w-32" />
       </div>
       {amount !== null && !valid && (
-        <p className="text-xs text-red-500">Enter an amount above 0.</p>
+        <p className="text-xs text-(--error)">Enter an amount above 0.</p>
       )}
       {split && (
         <>

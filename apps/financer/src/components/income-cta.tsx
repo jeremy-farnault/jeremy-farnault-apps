@@ -130,7 +130,7 @@ export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
           type="button"
           onClick={() => setAddSourceOpen(true)}
           aria-label="Add income source"
-          className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] hover:bg-(--surface-150)"
+          className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
         >
           <PlusCircleIcon size={22} />
         </button>
@@ -138,7 +138,7 @@ export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
           type="button"
           onClick={handleBulkOpen}
           aria-label="Log income"
-          className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
+          className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
         >
           <HandCoinsIcon size={22} />
         </button>
@@ -216,7 +216,9 @@ export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
                       <MinusIcon size={16} />
                     </button>
                   </div>
-                  {rowErrors[idx] && <p className="pl-1 text-xs text-red-500">{rowErrors[idx]}</p>}
+                  {rowErrors[idx] && (
+                    <p className="pl-1 text-xs text-(--error)">{rowErrors[idx]}</p>
+                  )}
                 </div>
               ))}
             </div>

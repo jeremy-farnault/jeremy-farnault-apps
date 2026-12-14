@@ -82,7 +82,7 @@ export function Game() {
         {/* Inventory panel */}
         <button
           type="button"
-          className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-red-500 cursor-pointer select-none text-left w-full"
+          className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) cursor-pointer select-none text-left w-full"
           onClick={() => setInventoryExpanded((v) => !v)}
         >
           <div className="flex items-center justify-between p-4">
@@ -125,7 +125,7 @@ export function Game() {
         {/* Character panel */}
         <button
           type="button"
-          className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-red-500 cursor-pointer select-none text-left w-full"
+          className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) cursor-pointer select-none text-left w-full"
           onClick={() => {
             setCharacterSelected((v) => !v);
             requestCharacterFocus();
@@ -136,7 +136,7 @@ export function Game() {
               Character
             </p>
             {isCritical && !characterSelected && (
-              <span className="w-2 h-2 rounded-full bg-red-500" />
+              <span className="w-2 h-2 rounded-full bg-(--hud-alert)" />
             )}
           </div>
 
@@ -180,7 +180,7 @@ function StatRow({
     <div className="flex items-center justify-between">
       <span className="text-xs text-(--hud-text-muted)">{label}</span>
       <span
-        className={`text-xs font-medium tabular-nums ${critical ? "text-red-500" : "text-(--hud-text)"}`}
+        className={`text-xs font-medium tabular-nums ${critical ? "text-(--error)" : "text-(--hud-text)"}`}
       >
         {value}
       </span>

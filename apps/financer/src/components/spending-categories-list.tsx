@@ -132,7 +132,7 @@ export function SpendingCategoriesList({ categories }: SpendingCategoriesListPro
               <span className="font-medium">{deletingCategory?.name}</span>?
             </p>
             {deletingCategory?.hasEntries && (
-              <p className="text-sm text-red-500">
+              <p className="text-sm text-(--error)">
                 This category has transactions assigned to it and cannot be deleted.
               </p>
             )}

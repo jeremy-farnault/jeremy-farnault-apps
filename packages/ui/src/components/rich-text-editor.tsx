@@ -658,7 +658,7 @@ function LinkButton({ editor }: { editor: Editor }) {
           }}
           className={cn(
             "z-[9100] flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-[16px] bg-(--card) p-3 outline-none",
-            "shadow-[0_24px_36px_0_rgba(0,0,0,0.25)]",
+            "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
         >
@@ -765,7 +765,7 @@ function HighlightButton({ editor }: { editor: Editor }) {
           onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
             "z-[9100] flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-[16px] bg-(--card) p-3 outline-none",
-            "shadow-[0_24px_36px_0_rgba(0,0,0,0.25)]",
+            "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
         >
@@ -840,7 +840,7 @@ function TextColorButton({ editor }: { editor: Editor }) {
           onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
             "z-[9100] flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-[16px] bg-(--card) p-3 outline-none",
-            "shadow-[0_24px_36px_0_rgba(0,0,0,0.25)]",
+            "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
         >
@@ -1009,7 +1009,7 @@ function BlockTypePicker({ editor }: { editor: Editor }) {
           collisionPadding={16}
           className={cn(
             "z-[9100] flex w-48 flex-col gap-0.5 rounded-[16px] bg-(--card) p-2 outline-none",
-            "shadow-[0_24px_36px_0_rgba(0,0,0,0.25)]",
+            "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
         >

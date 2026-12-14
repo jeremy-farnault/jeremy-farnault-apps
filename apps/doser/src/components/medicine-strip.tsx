@@ -164,7 +164,7 @@ function Pill({
         <Popover.Content
           side="top"
           sideOffset={8}
-          className="z-50 flex flex-col gap-1 rounded-[14px] bg-(--card) p-2 shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none"
+          className="z-50 flex flex-col gap-1 rounded-[14px] bg-(--card) p-2 shadow-(--shadow-modal) outline-none"
         >
           <OverrideOption
             label="On"

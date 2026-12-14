@@ -85,7 +85,7 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
                   }}
                   placeholder="Name"
                 />
-                {nameError && <p className="text-xs text-red-500">{nameError}</p>}
+                {nameError && <p className="text-xs text-(--error)">{nameError}</p>}
               </div>
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs text-(--text-muted)">Color</p>
