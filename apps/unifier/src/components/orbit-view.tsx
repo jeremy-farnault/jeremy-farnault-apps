@@ -15,6 +15,7 @@ import {
   pxToUnits,
   radiusForDrift,
 } from "@/lib/orbit";
+import { useTimeZone } from "@/lib/time-zone";
 import { useSession } from "@jf/auth/client";
 import {
   ArrowsOutIcon,
@@ -85,6 +86,7 @@ export function OrbitView({
   onToggleImportant,
   onEditPerson,
 }: Props) {
+  const timeZone = useTimeZone();
   const { data: session } = useSession();
   const [busy, setBusy] = useState<string | null>(null);
   const [openPersonId, setOpenPersonId] = useState<string | null>(null);
@@ -101,7 +103,7 @@ export function OrbitView({
   const meLetter = (session?.user?.name?.[0] ?? session?.user?.email?.[0] ?? "").toUpperCase();
 
   const now = new Date();
-  const dots = layoutOrbit(arcs, people, lastTouchAt, now);
+  const dots = layoutOrbit(arcs, people, lastTouchAt, now, timeZone);
   // Flagged people paint last, so the loudest signal is never buried under a neighbour.
   const painted = [...dots].sort((a, b) => {
     if (!!a.ring !== !!b.ring) return a.ring ? 1 : -1;
@@ -291,7 +293,7 @@ export function OrbitView({
 
           {painted.map((dot) => {
             const person = people.find((p) => p.id === dot.id);
-            const drift = formatDrift(lastTouchAt[dot.id] ?? null, now);
+            const drift = formatDrift(lastTouchAt[dot.id] ?? null, now, timeZone);
             const flagged = person?.important ?? false;
             return (
               <Popover.Root

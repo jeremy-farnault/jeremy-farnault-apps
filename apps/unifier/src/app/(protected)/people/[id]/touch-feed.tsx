@@ -3,6 +3,7 @@
 import { PlainButton } from "@/components/plain-button";
 import { backdatedTouchAt, todayISODate } from "@/lib/drift";
 import type { TouchRow } from "@/lib/queries";
+import { useTimeZone } from "@/lib/time-zone";
 import { Button, DatePicker, TextInput } from "@jf/ui";
 import { ChatCircleTextIcon, HandWavingIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -12,13 +13,14 @@ type Props = {
   onLogTouch: (input: { note?: string; occurredAt?: Date }) => Promise<void>;
 };
 
-const TIME = new Intl.DateTimeFormat(undefined, {
+// A fixed locale and the user's zone: the server and the browser format a touch the same way.
+const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   day: "numeric",
   month: "short",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
-});
+};
 
 /**
  * The contact timeline, most recent first, with logging above it.
@@ -29,6 +31,8 @@ const TIME = new Intl.DateTimeFormat(undefined, {
  * is something you reach for, never something you have to dismiss.
  */
 export function TouchFeed({ touches, onLogTouch }: Props) {
+  const timeZone = useTimeZone();
+  const time = new Intl.DateTimeFormat("en-GB", { ...TIME_OPTIONS, timeZone });
   const [noting, setNoting] = useState(false);
   const [note, setNote] = useState("");
   const [date, setDate] = useState("");
@@ -36,7 +40,7 @@ export function TouchFeed({ touches, onLogTouch }: Props) {
 
   // Only feeds the calendar popover, which renders on open — so reading the clock during
   // render can't produce a server/client mismatch the way a default value would.
-  const today = todayISODate(new Date());
+  const today = todayISODate(new Date(), timeZone);
 
   async function log(withNote?: string) {
     if (busy) return;
@@ -139,7 +143,7 @@ export function TouchFeed({ touches, onLogTouch }: Props) {
                   dateTime={touch.occurredAt.toISOString()}
                   className="text-xs text-(--text-muted)"
                 >
-                  {TIME.format(touch.occurredAt)}
+                  {time.format(touch.occurredAt)}
                 </time>
                 {touch.note && <p className="break-words text-sm text-(--text)">{touch.note}</p>}
               </div>

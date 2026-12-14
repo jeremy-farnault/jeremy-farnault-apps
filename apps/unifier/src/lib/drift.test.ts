@@ -130,3 +130,19 @@ describe("backdatedTouchAt", () => {
     expect(backdatedTouchAt("not-a-date", NOW)).toBeNull();
   });
 });
+
+describe("days in a given time zone", () => {
+  // 23:30 UTC on 15 March is already the 16th in Stockholm (UTC+1).
+  const lateUtc = new Date(Date.UTC(2026, 2, 15, 23, 30));
+
+  it("counts calendar days in that zone", () => {
+    const touch = new Date(Date.UTC(2026, 2, 15, 12, 0));
+    expect(driftDays(touch, lateUtc, "Europe/Stockholm")).toBe(1);
+    expect(driftDays(touch, lateUtc, "UTC")).toBe(0);
+  });
+
+  it("gives today in that zone", () => {
+    expect(todayISODate(lateUtc, "Europe/Stockholm")).toBe("2026-03-16");
+    expect(todayISODate(lateUtc, "UTC")).toBe("2026-03-15");
+  });
+});

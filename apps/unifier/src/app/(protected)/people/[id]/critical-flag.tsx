@@ -2,6 +2,7 @@
 
 import { PlainButton } from "@/components/plain-button";
 import { formatAgo } from "@/lib/drift";
+import { useTimeZone } from "@/lib/time-zone";
 import { SealWarningIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -17,6 +18,7 @@ type Props = {
  * once the underlying situation is genuinely resolved.
  */
 export function CriticalFlag({ important, flaggedAt, onToggle }: Props) {
+  const timeZone = useTimeZone();
   const [busy, setBusy] = useState(false);
 
   async function toggle() {
@@ -50,7 +52,7 @@ export function CriticalFlag({ important, flaggedAt, onToggle }: Props) {
         <span className="text-sm font-semibold text-(--red-600)">Critical</span>
         {flaggedAt && (
           <span className="text-xs text-(--red-500)">
-            Flagged {formatAgo(flaggedAt, new Date()).toLowerCase()}
+            Flagged {formatAgo(flaggedAt, new Date(), timeZone).toLowerCase()}
           </span>
         )}
       </div>

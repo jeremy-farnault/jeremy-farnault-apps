@@ -1,13 +1,15 @@
 import { PersonJump } from "@/components/person-jump";
 import { UserMenuConnected } from "@/components/user-menu-connected";
+import { TimeZoneProvider } from "@/lib/time-zone";
 import { getAppAccess } from "@jf/auth";
 import { requestAccess } from "@jf/auth/access-actions";
+import { getTimeZone } from "@jf/auth/settings";
 import { syncThemeCookie } from "@jf/auth/settings-actions";
 import { AppShell, LockedApp, ThemeSync, TooltipProvider, ViewerRoleProvider } from "@jf/ui";
 import { AtomIcon } from "@phosphor-icons/react/dist/ssr";
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const { role, access } = await getAppAccess("unifier");
+  const [{ role, access }, timeZone] = await Promise.all([getAppAccess("unifier"), getTimeZone()]);
   return (
     <TooltipProvider>
       <ViewerRoleProvider role={role}>
@@ -22,7 +24,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         >
           <ThemeSync sync={syncThemeCookie} />
           {access.status === "open" ? (
-            children
+            <TimeZoneProvider value={timeZone}>{children}</TimeZoneProvider>
           ) : (
             <LockedApp
               appName="Unifier"
