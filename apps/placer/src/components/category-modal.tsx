@@ -4,7 +4,7 @@ import { createCategory, deleteCategory } from "@/lib/actions";
 import { CATEGORY_ICONS, DEFAULT_CATEGORY_COLOR, DEFAULT_CATEGORY_ICON } from "@/lib/constants";
 import type { CategoryRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
+import { ActionModal, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -22,7 +22,6 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
   const [icon, setIcon] = useState(DEFAULT_CATEGORY_ICON);
   const [deletingCategory, setDeletingCategory] = useState<CategoryRow | null>(null);
   const [isAddPending, startAddTransition] = useTransition();
-  const [isDeletePending, startDeleteTransition] = useTransition();
 
   function handleClose() {
     onClose();
@@ -51,17 +50,10 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
     });
   }
 
-  function handleDeleteConfirm() {
+  async function handleDeleteConfirm() {
     if (!deletingCategory) return;
-    startDeleteTransition(async () => {
-      try {
-        await unwrap(deleteCategory(deletingCategory.id));
-        toast.success("Category deleted");
-        setDeletingCategory(null);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Something went wrong");
-      }
-    });
+    await unwrap(deleteCategory(deletingCategory.id));
+    toast.success("Category deleted");
   }
 
   return (
@@ -150,10 +142,9 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
         secondaryButton={{ label: "Cancel", onClick: handleClose }}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={!!deletingCategory}
         onClose={() => setDeletingCategory(null)}
-        size="small"
         title="Delete category?"
         content={
           <div className="flex flex-col gap-2">
@@ -166,10 +157,7 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
             </p>
           </div>
         }
-        primaryButton={{ label: "Delete", loading: isDeletePending, onClick: handleDeleteConfirm }}
-        secondaryButton={{ label: "Cancel", onClick: () => setDeletingCategory(null) }}
-        closeOnBackdropClick={!isDeletePending}
-        closeOnEscapeKeyDown={!isDeletePending}
+        onConfirm={handleDeleteConfirm}
       />
     </>
   );

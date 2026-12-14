@@ -13,7 +13,7 @@ import {
 } from "@/lib/item-actions";
 import { type Tag, getUserTags } from "@/lib/tag-actions";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, DatePicker, Switch, TextInput, uploadImage } from "@jf/ui";
+import { ActionModal, ConfirmDialog, DatePicker, Switch, TextInput, uploadImage } from "@jf/ui";
 import { today } from "@jf/ui/dates";
 import { extractPlainText } from "@jf/ui/rich-text";
 import {
@@ -230,17 +230,8 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
 
   async function handleDelete() {
     if (!itemId) return;
-    setSubmitting(true);
-    try {
-      await unwrap(deleteItemAction(itemId));
-      setConfirmingDelete(false);
-      onSaved();
-    } catch (err) {
-      setConfirmingDelete(false);
-      setError(err instanceof Error ? err.message : "Could not delete this item.");
-    } finally {
-      setSubmitting(false);
-    }
+    await unwrap(deleteItemAction(itemId));
+    onSaved();
   }
 
   const busy = submitting || loadingEdit;
@@ -403,14 +394,12 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
         secondaryButton={{ label: "Cancel", onClick: onClose }}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
-        size="small"
         title="Delete post"
         paragraph="Permanently delete this post and its photos? This cannot be undone."
-        primaryButton={{ label: "Delete", loading: submitting, onClick: handleDelete }}
-        secondaryButton={{ label: "Cancel", onClick: () => setConfirmingDelete(false) }}
+        onConfirm={handleDelete}
       />
     </>
   );

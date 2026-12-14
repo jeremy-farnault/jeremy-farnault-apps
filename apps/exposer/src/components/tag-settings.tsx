@@ -8,7 +8,7 @@ import {
   setTagColorAction,
 } from "@/lib/tag-actions";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, Button, COLOR_PALETTE, ColorPicker, TextInput } from "@jf/ui";
+import { Button, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
 import { PaletteIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -174,22 +174,12 @@ function TagRow({
         </div>
       )}
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        size="small"
         title="Delete tag"
         paragraph={`Delete "${tag.name}"? It will be removed from all posts. The posts themselves are kept.`}
-        primaryButton={{
-          label: "Delete",
-          onClick: () => {
-            setConfirmDelete(false);
-            run(async () => {
-              await unwrap(deleteTagAction(tag.id));
-            });
-          },
-        }}
-        secondaryButton={{ label: "Cancel", onClick: () => setConfirmDelete(false) }}
+        onConfirm={async () => run(() => unwrap(deleteTagAction(tag.id)))}
       />
     </li>
   );

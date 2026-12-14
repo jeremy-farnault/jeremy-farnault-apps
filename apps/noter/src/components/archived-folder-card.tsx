@@ -3,7 +3,7 @@
 import { deleteFolder, restoreFolder } from "@/lib/actions";
 import type { Folder } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal } from "@jf/ui";
+import { ConfirmDialog } from "@jf/ui";
 import {
   ArrowCounterClockwiseIcon,
   DotsThreeVerticalIcon,
@@ -101,30 +101,14 @@ export function ArchivedFolderCard({ folder }: Props) {
         </div>
       </div>
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={showDelete}
         onClose={() => setShowDelete(false)}
-        size="small"
         title="Delete folder"
         paragraph={`Permanently delete "${folder.name}" and all its contents? This cannot be undone.`}
-        primaryButton={{
-          label: "Delete",
-          loading: isPending,
-          onClick: () => {
-            startTransition(async () => {
-              try {
-                await unwrap(deleteFolder(folder.id));
-                toast.success("Folder deleted");
-                setShowDelete(false);
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Something went wrong");
-              }
-            });
-          },
-        }}
-        secondaryButton={{
-          label: "Cancel",
-          onClick: () => setShowDelete(false),
+        onConfirm={async () => {
+          await unwrap(deleteFolder(folder.id));
+          toast.success("Folder deleted");
         }}
       />
     </>

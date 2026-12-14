@@ -1,8 +1,7 @@
 "use client";
 
-import { ActionModal, Select, SelectItem } from "@jf/ui";
+import { ConfirmDialog, Select, SelectItem } from "@jf/ui";
 import { useState } from "react";
-import { toast } from "sonner";
 
 export type DeleteColumnMode =
   | { mode: "delete-cards" }
@@ -25,7 +24,6 @@ export function ColumnDeleteDialog({
 }) {
   const [choice, setChoice] = useState<"move" | "delete">("move");
   const [targetId, setTargetId] = useState<string>(otherColumns[0]?.id ?? "");
-  const [deleting, setDeleting] = useState(false);
 
   const hasCards = cardCount > 0;
 
@@ -35,25 +33,15 @@ export function ColumnDeleteDialog({
         ? { mode: "delete-cards" }
         : { mode: "move-cards", targetColumnId: targetId };
     if (payload.mode === "move-cards" && !payload.targetColumnId) {
-      toast.error("Choose a column");
-      return;
+      throw new Error("Choose a column");
     }
-    setDeleting(true);
-    try {
-      await onDelete(payload);
-      onClose();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setDeleting(false);
-    }
+    await onDelete(payload);
   }
 
   return (
-    <ActionModal
+    <ConfirmDialog
       isOpen={isOpen}
       onClose={onClose}
-      size="small"
       title={`Delete “${columnName}”?`}
       {...(hasCards ? {} : { paragraph: "This column is empty and will be removed." })}
       content={
@@ -93,13 +81,9 @@ export function ColumnDeleteDialog({
           </div>
         ) : null
       }
-      primaryButton={{
-        label: "Delete column",
-        loading: deleting,
-        disabled: hasCards && choice === "move" && !targetId,
-        onClick: () => void handleDelete(),
-      }}
-      secondaryButton={{ label: "Cancel", onClick: onClose }}
+      confirmLabel="Delete column"
+      disabled={hasCards && choice === "move" && !targetId}
+      onConfirm={handleDelete}
     />
   );
 }

@@ -3,7 +3,7 @@
 import { deleteNote, restoreNote } from "@/lib/actions";
 import type { Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, cn, isDarkSurface } from "@jf/ui";
+import { ConfirmDialog, cn, isDarkSurface } from "@jf/ui";
 import { renderToHtml } from "@jf/ui/rich-text";
 import { ArrowCounterClockwiseIcon, DotsThreeVerticalIcon, TrashIcon } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useRef, useState, useTransition } from "react";
@@ -142,30 +142,14 @@ export function ArchivedNoteCard({ note }: Props) {
         </div>
       </div>
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={showDelete}
         onClose={() => setShowDelete(false)}
-        size="small"
         title="Delete note"
         paragraph={`Permanently delete "${note.title ?? "Untitled"}"? This cannot be undone.`}
-        primaryButton={{
-          label: "Delete",
-          loading: isPending,
-          onClick: () => {
-            startTransition(async () => {
-              try {
-                await unwrap(deleteNote(note.id));
-                toast.success("Note deleted");
-                setShowDelete(false);
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Something went wrong");
-              }
-            });
-          },
-        }}
-        secondaryButton={{
-          label: "Cancel",
-          onClick: () => setShowDelete(false),
+        onConfirm={async () => {
+          await unwrap(deleteNote(note.id));
+          toast.success("Note deleted");
         }}
       />
     </>

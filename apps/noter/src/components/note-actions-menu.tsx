@@ -3,7 +3,7 @@
 import { archiveNote, deleteNote, toggleNotePin } from "@/lib/actions";
 import type { Folder, Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, Tooltip, cn } from "@jf/ui";
+import { ConfirmDialog, Tooltip, cn } from "@jf/ui";
 import {
   ArchiveIcon,
   FolderOpenIcon,
@@ -75,16 +75,9 @@ export function NoteActionsMenu({
     });
   }
 
-  function handleDeleteConfirm() {
-    startTransition(async () => {
-      try {
-        await unwrap(deleteNote(note.id));
-        toast.success("Note deleted");
-        setModal(null);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Something went wrong");
-      }
-    });
+  async function handleDeleteConfirm() {
+    await unwrap(deleteNote(note.id));
+    toast.success("Note deleted");
   }
 
   const iconBtnClass = cn(
@@ -170,37 +163,22 @@ export function NoteActionsMenu({
         <MoveNoteModal note={note} allFolders={allFolders} onClose={() => setModal(null)} />
       )}
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={modal === "archive"}
         onClose={() => setModal(null)}
-        size="small"
         title="Archive note"
         paragraph="This will move the note to your archive."
-        primaryButton={{
-          label: "Archive",
-          onClick: handleArchiveConfirm,
-        }}
-        secondaryButton={{
-          label: "Cancel",
-          onClick: () => setModal(null),
-        }}
+        confirmLabel="Archive"
+        destructive={false}
+        onConfirm={async () => handleArchiveConfirm()}
       />
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={modal === "delete"}
         onClose={() => setModal(null)}
-        size="small"
         title="Delete note"
         paragraph={`Permanently delete "${note.title ?? "Untitled"}"? This cannot be undone.`}
-        primaryButton={{
-          label: "Delete",
-          loading: isPending,
-          onClick: handleDeleteConfirm,
-        }}
-        secondaryButton={{
-          label: "Cancel",
-          onClick: () => setModal(null),
-        }}
+        onConfirm={handleDeleteConfirm}
       />
     </>
   );

@@ -3,7 +3,7 @@
 import { archiveHabitAction, deleteHabitAction, searchHabitsAction } from "@/lib/actions";
 import type { Habit, HabitLog, SortOption } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, FloatingCTA, Grid } from "@jf/ui";
+import { ConfirmDialog, FloatingCTA, Grid } from "@jf/ui";
 import { addDays, today } from "@jf/ui/dates";
 import { ClipboardIcon, RepeatIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -67,7 +67,6 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
   } | null>(null);
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   const logsMap = useMemo(() => {
     const map = new Map<string, HabitLog[]>();
@@ -99,15 +98,9 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
 
   async function handleDeleteConfirm() {
     if (!deleteTargetId) return;
-    setIsDeleting(true);
     const id = deleteTargetId;
+    await unwrap(deleteHabitAction(id));
     removeHabit(id);
-    try {
-      await unwrap(deleteHabitAction(id));
-    } finally {
-      setDeleteTargetId(null);
-      setIsDeleting(false);
-    }
   }
 
   async function handleSearch(query: string) {
@@ -204,14 +197,12 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
         />
       )}
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={deleteTargetId !== null}
         onClose={() => setDeleteTargetId(null)}
-        size="small"
         title="Delete habit?"
         paragraph="This will permanently delete the habit and all its logs."
-        primaryButton={{ label: "Delete", loading: isDeleting, onClick: handleDeleteConfirm }}
-        secondaryButton={{ label: "Cancel", onClick: () => setDeleteTargetId(null) }}
+        onConfirm={handleDeleteConfirm}
       />
     </div>
   );

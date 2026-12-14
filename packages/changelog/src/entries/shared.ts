@@ -3,6 +3,27 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-clearer-delete-confirms",
+    date: "2026-12-14",
+    kind: "improved",
+    title: 'Clearer "are you sure?" dialogs',
+    description:
+      "Confirming a delete now uses a red button, shows it's working, and if the delete fails it says why and stays open so you can try again, instead of closing as if it had worked.",
+    apps: [
+      "aider",
+      "classer",
+      "exposer",
+      "financer",
+      "journaler",
+      "noter",
+      "organiser",
+      "placer",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "all-friendly-error-pages",
     date: "2026-12-14",
     kind: "improved",

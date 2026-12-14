@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionModal, Tooltip } from "@jf/ui";
+import { ConfirmDialog, Tooltip } from "@jf/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { CardEntry } from "./entry-card";
@@ -42,23 +42,12 @@ export function EntryActionsMenu({ entry, menuVisible, onDelete }: Props) {
         </div>
       )}
 
-      <ActionModal
+      <ConfirmDialog
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        size="small"
         title="Delete entry"
         paragraph={`Permanently delete "${entry.title}"? This cannot be undone.`}
-        primaryButton={{
-          label: "Delete",
-          onClick: () => {
-            setDeleteOpen(false);
-            onDelete();
-          },
-        }}
-        secondaryButton={{
-          label: "Cancel",
-          onClick: () => setDeleteOpen(false),
-        }}
+        onConfirm={async () => onDelete()}
       />
     </>
   );

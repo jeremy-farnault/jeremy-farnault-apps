@@ -11,6 +11,8 @@ interface PrimaryButton {
   label: string;
   loading?: boolean;
   disabled?: boolean;
+  /** Red, for an action that destroys something. */
+  destructive?: boolean;
   onClick: () => void;
 }
 
@@ -203,6 +205,7 @@ export function ActionModal({
                 {primaryButton && (
                   <Button
                     className="flex-1"
+                    variant={primaryButton.destructive ? "destructive" : "default"}
                     disabled={primaryButton.loading || primaryButton.disabled}
                     onClick={primaryButton.onClick}
                   >

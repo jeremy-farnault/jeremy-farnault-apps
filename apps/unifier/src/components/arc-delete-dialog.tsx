@@ -1,8 +1,7 @@
 "use client";
 
-import { ActionModal, Select, SelectItem } from "@jf/ui";
+import { ConfirmDialog, Select, SelectItem } from "@jf/ui";
 import { useState } from "react";
-import { toast } from "sonner";
 
 export type DeleteArcMode =
   | { mode: "delete-people" }
@@ -32,7 +31,6 @@ export function ArcDeleteDialog({
 }: Props) {
   const [choice, setChoice] = useState<"move" | "delete">("move");
   const [targetId, setTargetId] = useState<string>(otherArcs[0]?.id ?? "");
-  const [deleting, setDeleting] = useState(false);
 
   const hasPeople = personCount > 0;
   const canMove = otherArcs.length > 0;
@@ -44,25 +42,15 @@ export function ArcDeleteDialog({
         ? { mode: "delete-people" }
         : { mode: "move-people", targetArcId: targetId };
     if (payload.mode === "move-people" && !payload.targetArcId) {
-      toast.error("Choose an arc");
-      return;
+      throw new Error("Choose an arc");
     }
-    setDeleting(true);
-    try {
-      await onDelete(payload);
-      onClose();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setDeleting(false);
-    }
+    await onDelete(payload);
   }
 
   return (
-    <ActionModal
+    <ConfirmDialog
       isOpen={isOpen}
       onClose={onClose}
-      size="small"
       title={`Delete “${arcName}”?`}
       {...(hasPeople ? {} : { paragraph: "This arc is empty and will be removed." })}
       content={
@@ -110,16 +98,11 @@ export function ArcDeleteDialog({
           </div>
         ) : null
       }
-      primaryButton={{
-        label:
-          hasPeople && (!canMove || choice === "delete")
-            ? `Delete arc and ${people}`
-            : "Delete arc",
-        loading: deleting,
-        disabled: hasPeople && canMove && choice === "move" && !targetId,
-        onClick: () => void handleDelete(),
-      }}
-      secondaryButton={{ label: "Cancel", onClick: onClose }}
+      confirmLabel={
+        hasPeople && (!canMove || choice === "delete") ? `Delete arc and ${people}` : "Delete arc"
+      }
+      disabled={hasPeople && canMove && choice === "move" && !targetId}
+      onConfirm={handleDelete}
     />
   );
 }
