@@ -34,8 +34,12 @@ export async function fetchTransitRoute(
   const origin = `${from.latitude},${from.longitude}`;
   const destination = `${to.latitude},${to.longitude}`;
   const url = `/api/transit?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const body: TransitApiResponse = await res.json();
-  return body;
+  // A network error or a malformed reply means "no transit": the caller shows it as unavailable.
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return (await res.json()) as TransitApiResponse;
+  } catch {
+    return null;
+  }
 }

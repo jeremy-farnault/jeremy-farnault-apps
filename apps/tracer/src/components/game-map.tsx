@@ -30,7 +30,6 @@ import { loadActionState } from "@/lib/action";
 import { fetchRoute, formatDistance, formatDuration } from "@/lib/directions";
 import type { RouteProfile, RouteResult } from "@/lib/directions";
 import { distanceMeters } from "@/lib/geo";
-import { addItem } from "@/lib/inventory";
 import { log } from "@/lib/log";
 import { detectsPlayer, isAtPoi, isInZone, npcZone } from "@/lib/pursuit";
 import { fetchTransitRoute } from "@/lib/transit";
@@ -47,6 +46,7 @@ import {
 import { useCharacterStore } from "@/stores/character-store";
 import { PLAYER_ACTOR_ID, useEquipmentStore } from "@/stores/equipment-store";
 import { useFilterStore } from "@/stores/filter-store";
+import { useInventoryStore } from "@/stores/inventory-store";
 import { usePursuitStore } from "@/stores/pursuit-store";
 import { useRegionStore } from "@/stores/region-store";
 import { useSelectionStore } from "@/stores/selection-store";
@@ -323,6 +323,9 @@ export function GameMap({ characterSelected }: GameMapProps) {
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routePoi, setRoutePoi] = useState<Poi | null>(null);
   const [loading, setLoading] = useState(false);
+  const addInventoryItem = useInventoryStore((s) => s.add);
+  // The last "Go here" found no route: the panel says so until the next selection.
+  const [routeFailed, setRouteFailed] = useState(false);
   const [travelMode, setTravelMode] = useState<"walking" | "transit">("walking");
   const [transitPlans, setTransitPlans] = useState<
     { best: TransitPlan; alternative: TransitPlan } | TransitPlan | null
@@ -334,6 +337,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
   function clearRouteContext() {
     setRoute(null);
     setRoutePoi(null);
+    setRouteFailed(false);
     setTransitPlans(null);
     setTransitMode("best");
     setTransitUnavailable(false);
@@ -352,17 +356,22 @@ export function GameMap({ characterSelected }: GameMapProps) {
     setTransitPlans(null);
     setTransitMode("best");
     setTransitUnavailable(false);
+    setRouteFailed(false);
     setLoading(true);
     const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
     const profile: RouteProfile = activeVeh?.profile ?? "walking";
-    let result = await fetchRoute(characterPosition, poi, token, profile);
-    // No route for the vehicle's profile → fall back to walking.
-    if (!result && profile !== "walking") {
-      result = await fetchRoute(characterPosition, poi, token, "walking");
+    try {
+      let result = await fetchRoute(characterPosition, poi, token, profile);
+      // No route for the vehicle's profile → fall back to walking.
+      if (!result && profile !== "walking") {
+        result = await fetchRoute(characterPosition, poi, token, "walking");
+      }
+      setRoute(result);
+      setRoutePoi(result ? poi : null);
+      setRouteFailed(!result);
+    } finally {
+      setLoading(false);
     }
-    setRoute(result);
-    setRoutePoi(poi);
-    setLoading(false);
   }
 
   async function handleSelectTransit() {
@@ -922,7 +931,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
                     disabled={money < item.price}
                     onClick={() => {
                       if (spendMoney(item.price)) {
-                        addItem(item.id);
+                        addInventoryItem(item.id);
                         log({
                           category: "purchase",
                           message: `Bought ${item.name} · −${formatYen(item.price)}`,
@@ -976,12 +985,16 @@ export function GameMap({ characterSelected }: GameMapProps) {
         </div>
       )}
 
-      {(route || loading || isActive) && (
+      {(route || loading || isActive || routeFailed) && (
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-80 rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong) p-3">
           {loading ? (
             <p className="text-xs text-(--hud-text-muted)">Calculating route…</p>
           ) : isActive ? (
             <p className="text-xs text-(--hud-text-muted)">Travelling…</p>
+          ) : routeFailed ? (
+            <p className="text-xs text-(--hud-text-muted)">
+              Couldn't find a route there. Pick the place again to retry.
+            </p>
           ) : route && routePoi ? (
             <div className="flex flex-col gap-2">
               <div className="flex gap-1">
