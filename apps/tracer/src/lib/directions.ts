@@ -29,12 +29,17 @@ export async function fetchRoute(
 ): Promise<RouteResult | null> {
   const coords = `${from.longitude},${from.latitude};${to.longitude},${to.latitude}`;
   const url = `${BASE}/${profile}/${coords}?geometries=geojson&overview=full&exclude=ferry&access_token=${token}`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const data: DirectionsResponse = await res.json();
-  const route = data.routes[0];
-  if (!route) return null;
-  return { geometry: route.geometry, duration: route.duration, distance: route.distance };
+  // A network error, a refusal or a malformed reply all mean "no route": callers recover from null.
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data: DirectionsResponse = await res.json();
+    const route = data.routes?.[0];
+    if (!route) return null;
+    return { geometry: route.geometry, duration: route.duration, distance: route.distance };
+  } catch {
+    return null;
+  }
 }
 
 export function formatDuration(seconds: number): string {

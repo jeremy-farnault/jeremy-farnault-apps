@@ -67,16 +67,21 @@ export function useNpcPursuit(visibleNpcs: Npc[], onCatch?: (npcId: string) => v
       status: PursuitStatus
     ) {
       book.set(npc.id, { fetching: true, targetKey: endpointKey(to) });
-      const result = await fetchRoute(from, to, TOKEN);
-      const leg = buildPursuitLeg(result, from, to, npc.movementSpeed);
-      setPursuit(npc.id, {
-        status,
-        livePosition: from,
-        route: { legs: [leg], resumedAt: Date.now() },
-        target: to,
-      });
-      const bk = book.get(npc.id);
-      if (bk) bk.fetching = false;
+      try {
+        // No route (a failed fetch included) gives a straight leg, so the NPC still moves.
+        const result = await fetchRoute(from, to, TOKEN);
+        const leg = buildPursuitLeg(result, from, to, npc.movementSpeed);
+        setPursuit(npc.id, {
+          status,
+          livePosition: from,
+          route: { legs: [leg], resumedAt: Date.now() },
+          target: to,
+        });
+      } finally {
+        // Whatever happened, the next tick may ask again: an NPC never stays frozen.
+        const bk = book.get(npc.id);
+        if (bk) bk.fetching = false;
+      }
     }
 
     const tick = () => {
