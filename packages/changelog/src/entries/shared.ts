@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "classer-journaler-steady-forms",
+    date: "2026-12-14",
+    kind: "improved",
+    title: "Forms that keep their buttons in reach",
+    description:
+      "Adding or editing a list, an item or a journal entry now keeps Save and Cancel in view while the form scrolls, and Enter saves.",
+    apps: ["classer", "journaler"],
+  },
+  {
     id: "all-clearer-delete-confirms",
     date: "2026-12-14",
     kind: "improved",
