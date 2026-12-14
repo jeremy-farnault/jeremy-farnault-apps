@@ -1,9 +1,21 @@
+import type { SupportedCurrency } from "@jf/db";
 import type { AssetClass, Region } from "./portfolio-lists";
 
-export const CURRENCIES = ["AUD", "EUR", "GBP", "JPY", "NZD", "SEK", "USD"] as const;
+/** The currencies Financer offers: the fleet's supported ones, in alphabetical order. */
+export const CURRENCIES = [
+  "AUD",
+  "CAD",
+  "EUR",
+  "GBP",
+  "JPY",
+  "NZD",
+  "SEK",
+  "USD",
+] as const satisfies readonly SupportedCurrency[];
 
 export const CURRENCY_FLAGS: Record<(typeof CURRENCIES)[number], string> = {
   AUD: "🇦🇺",
+  CAD: "🇨🇦",
   EUR: "🇪🇺",
   GBP: "🇬🇧",
   JPY: "🇯🇵",
@@ -106,6 +118,7 @@ export const CURRENCY_COLORS: Record<(typeof CURRENCIES)[number], string> = {
   GBP: "var(--magenta-400)",
   JPY: "var(--purple-400)",
   AUD: "var(--beige-400)",
+  CAD: "var(--red-400)",
 };
 
 /** Each asset class's colour in the Portfolio tab's allocation; untagged value is grey. */

@@ -2,8 +2,8 @@ import {
   db,
   financerAssetEntries,
   financerAssetSources,
-  financerUserSettings,
   getMonthExchangeRates,
+  userSettings,
 } from "@jf/db";
 import { and, eq } from "drizzle-orm";
 
@@ -59,11 +59,12 @@ export async function getCurrentAssets(userId: string, month: string): Promise<C
   const rows = [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name));
 
   const [settings] = await db
-    .select({ homeCurrency: financerUserSettings.homeCurrency })
-    .from(financerUserSettings)
-    .where(eq(financerUserSettings.userId, userId))
+    .select({ homeCurrency: userSettings.homeCurrency })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId))
     .limit(1);
-  const homeCurrency = settings?.homeCurrency ?? "USD";
+  // The fleet-wide setting Financer uses, with the same default.
+  const homeCurrency = settings?.homeCurrency ?? "SEK";
 
   const rates = (await getMonthExchangeRates([month]))[month] ?? {};
 

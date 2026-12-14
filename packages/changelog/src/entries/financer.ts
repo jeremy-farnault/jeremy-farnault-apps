@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-one-home-currency",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "One home currency everywhere",
+    description:
+      "Financer had its own home currency, so changing it from the account menu did nothing there. It now uses the same one as every other app, whichever menu you change it from, and Canadian dollars join the list.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-checklist-heading",
     date: "2026-12-12",
     kind: "fixed",

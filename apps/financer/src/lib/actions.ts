@@ -17,6 +17,7 @@ import {
   financerTargets,
   financerUserSettings,
   getMonthExchangeRates,
+  userSettings,
   withTransaction,
 } from "@jf/db";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
@@ -977,15 +978,20 @@ export const deleteIncomeEntry = action(async function deleteIncomeEntry(
   revalidatePath("/", "layout");
 });
 
+/**
+ * Saves the home currency: the fleet-wide setting, the same one the user menu changes, so
+ * every app converts to it. Refreshes the page, whose totals depend on it.
+ */
 export const setHomeCurrency = action(async function setHomeCurrency(
   currency: string
 ): Promise<void> {
+  if (!isSupportedCurrency(currency)) throw new ActionError("Choose a supported currency");
   const userId = await requireAppAccess("financer");
   await db
-    .insert(financerUserSettings)
-    .values({ userId, homeCurrency: currency, updatedAt: new Date() })
+    .insert(userSettings)
+    .values({ userId, homeCurrency: currency })
     .onConflictDoUpdate({
-      target: financerUserSettings.userId,
+      target: userSettings.userId,
       set: { homeCurrency: currency, updatedAt: new Date() },
     });
   revalidatePath("/", "layout");

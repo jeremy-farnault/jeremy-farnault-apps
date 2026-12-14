@@ -1,3 +1,4 @@
+import { getUserSettings } from "@jf/auth/settings";
 import {
   db,
   financerAssetEntries,
@@ -588,12 +589,9 @@ export async function getSpendingCategories(userId: string): Promise<SpendingCat
   }));
 }
 
+/** The user's home currency: the fleet-wide setting the user menu also changes. */
 export async function getHomeCurrency(userId: string): Promise<string> {
-  const [row] = await db
-    .select({ homeCurrency: financerUserSettings.homeCurrency })
-    .from(financerUserSettings)
-    .where(eq(financerUserSettings.userId, userId));
-  return row?.homeCurrency ?? "USD";
+  return (await getUserSettings(userId)).homeCurrency;
 }
 
 /** The home-bias threshold, as a fraction; the default until the user sets one. */

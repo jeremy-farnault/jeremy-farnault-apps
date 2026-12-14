@@ -313,7 +313,6 @@ export const financerUserSettings = pgTable("financer_user_settings", {
     .notNull()
     .unique()
     .references(() => user.id, { onDelete: "cascade" }),
-  homeCurrency: text("home_currency").notNull().default("USD"),
   // Insights' FI assumptions, as fractions: the yearly withdrawal rate (0.04 is the 4% rule)
   // and the expected real (after inflation) yearly return.
   fiWithdrawalRate: numeric("fi_withdrawal_rate", { precision: 6, scale: 4 })
