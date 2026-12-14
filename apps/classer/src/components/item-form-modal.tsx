@@ -8,7 +8,7 @@ import {
 import type { ItemResult } from "@/lib/actions";
 import { errorMessage, unwrap } from "@jf/auth/action";
 import {
-  Button,
+  ActionModal,
   IMAGE_ACCEPT,
   Select,
   SelectItem,
@@ -16,8 +16,7 @@ import {
   Textarea,
   useImageField,
 } from "@jf/ui";
-import { RankingIcon, XIcon } from "@phosphor-icons/react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -75,8 +74,7 @@ export function ItemFormModal({ isOpen, onClose, onSuccess, classerId, itemCount
     if (key === "name") setNameError(undefined);
   }
 
-  async function handleSubmit(e: React.SyntheticEvent) {
-    e.preventDefault();
+  async function handleSubmit() {
     if (!form.name.trim()) {
       setNameError("Name is required");
       return;
@@ -118,129 +116,104 @@ export function ItemFormModal({ isOpen, onClose, onSuccess, classerId, itemCount
   }
 
   return (
-    <Dialog.Root open={isOpen} onOpenChange={(open: boolean) => !open && !submitting && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[9000] flex items-center justify-center bg-[rgba(34,34,38,0.30)] backdrop-blur-[13px] animate-[overlay-in_0.3s_ease-in-out] sm:p-4">
-          {/* Full screen on mobile, a card from sm up, like ActionModal's large modals. */}
-          <Dialog.Content className="relative flex h-dvh w-full flex-col overflow-y-auto bg-(--card) p-8 shadow-(--shadow-modal) outline-none animate-[modal-in_0.3s_ease-in-out] sm:h-auto sm:max-h-[90vh] sm:max-w-[600px] sm:rounded-[22px]">
-            <button
-              type="button"
-              onClick={onClose}
+    <ActionModal
+      isOpen={isOpen}
+      onClose={() => !submitting && onClose()}
+      size="large"
+      title={isEdit ? "Edit Item" : "New Item"}
+      content={
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="item-name" className="text-sm font-medium text-(--text-secondary)">
+              Name
+            </label>
+            <TextInput
+              id="item-name"
+              value={form.name}
+              onChange={(v) => setField("name", v)}
+              placeholder="e.g. Inception, Chez Panisse…"
               disabled={submitting}
-              aria-label="Close dialog"
-              className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full text-(--text-muted) hover:text-(--text) disabled:cursor-not-allowed disabled:opacity-50"
+              autoFocus
+            />
+            {nameError && <p className="text-xs text-(--error)">{nameError}</p>}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="item-description"
+              className="text-sm font-medium text-(--text-secondary)"
             >
-              <XIcon size={16} weight="bold" />
-            </button>
+              Description
+            </label>
+            <Textarea
+              id="item-description"
+              value={form.description}
+              onChange={(v) => setField("description", v)}
+              placeholder="A note about this item (optional)"
+              disabled={submitting}
+            />
+          </div>
 
-            <Dialog.Title className="mb-6 flex items-center gap-2 text-base font-semibold text-(--text)">
-              <RankingIcon size={18} weight="bold" className="text-(--green-500)" />
-              {isEdit ? "Edit Item" : "New Item"}
-            </Dialog.Title>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="item-rank" className="text-sm font-medium text-(--text-secondary)">
+              Rank
+            </label>
+            <Select
+              value={String(form.rank)}
+              onValueChange={(v) => setField("rank", Number(v))}
+              disabled={submitting}
+            >
+              {Array.from({ length: maxRank }, (_, i) => i + 1).map((r) => (
+                <SelectItem key={r} value={String(r)}>
+                  {r}
+                </SelectItem>
+              ))}
+            </Select>
+          </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="item-name" className="text-sm font-medium text-(--text-secondary)">
-                  Name
-                </label>
-                <TextInput
-                  id="item-name"
-                  value={form.name}
-                  onChange={(v) => setField("name", v)}
-                  placeholder="e.g. Inception, Chez Panisse…"
-                  disabled={submitting}
-                  autoFocus
+          <div className="flex flex-col gap-2">
+            <label htmlFor="item-image" className="text-sm font-medium text-(--text-secondary)">
+              Image
+            </label>
+            {image.previewUrl ? (
+              <div className="relative w-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image.previewUrl}
+                  alt="Preview"
+                  className="h-40 w-full rounded-[12px] object-cover"
                 />
-                {nameError && <p className="text-xs text-(--error)">{nameError}</p>}
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label
-                  htmlFor="item-description"
-                  className="text-sm font-medium text-(--text-secondary)"
-                >
-                  Description
-                </label>
-                <Textarea
-                  id="item-description"
-                  value={form.description}
-                  onChange={(v) => setField("description", v)}
-                  placeholder="A note about this item (optional)"
-                  disabled={submitting}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label htmlFor="item-rank" className="text-sm font-medium text-(--text-secondary)">
-                  Rank
-                </label>
-                <Select
-                  value={String(form.rank)}
-                  onValueChange={(v) => setField("rank", Number(v))}
-                  disabled={submitting}
-                >
-                  {Array.from({ length: maxRank }, (_, i) => i + 1).map((r) => (
-                    <SelectItem key={r} value={String(r)}>
-                      {r}
-                    </SelectItem>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label htmlFor="item-image" className="text-sm font-medium text-(--text-secondary)">
-                  Image
-                </label>
-                {image.previewUrl ? (
-                  <div className="relative w-full">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={image.previewUrl}
-                      alt="Preview"
-                      className="h-40 w-full rounded-[12px] object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={image.remove}
-                      disabled={submitting}
-                      aria-label="Remove image"
-                      // dark-mode-fixed: a scrim chip over the image preview, in both modes.
-                      className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:cursor-not-allowed"
-                    >
-                      <XIcon size={14} weight="bold" />
-                    </button>
-                  </div>
-                ) : (
-                  <input
-                    key={image.inputKey}
-                    id="item-image"
-                    type="file"
-                    accept={IMAGE_ACCEPT}
-                    disabled={submitting}
-                    onChange={image.pick}
-                    className="text-sm text-(--text-secondary) file:mr-3 file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) file:cursor-pointer hover:file:bg-(--surface-200)"
-                  />
-                )}
-              </div>
-
-              <div className="mt-2 flex gap-2">
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  className="flex-1"
-                  onClick={onClose}
+                  onClick={image.remove}
                   disabled={submitting}
+                  aria-label="Remove image"
+                  // dark-mode-fixed: a scrim chip over the image preview, in both modes.
+                  className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:cursor-not-allowed"
                 >
-                  Cancel
-                </Button>
-                <Button type="submit" className="flex-1" disabled={submitting}>
-                  {submitting ? "Saving…" : isEdit ? "Save" : "Create"}
-                </Button>
+                  <XIcon size={14} weight="bold" />
+                </button>
               </div>
-            </form>
-          </Dialog.Content>
-        </Dialog.Overlay>
-      </Dialog.Portal>
-    </Dialog.Root>
+            ) : (
+              <input
+                key={image.inputKey}
+                id="item-image"
+                type="file"
+                accept={IMAGE_ACCEPT}
+                disabled={submitting}
+                onChange={image.pick}
+                className="text-sm text-(--text-secondary) file:mr-3 file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) file:cursor-pointer hover:file:bg-(--surface-200)"
+              />
+            )}
+          </div>
+        </div>
+      }
+      secondaryButton={{ label: "Cancel", onClick: onClose }}
+      primaryButton={{
+        label: submitting ? "Saving…" : isEdit ? "Save" : "Create",
+        loading: submitting,
+        onClick: handleSubmit,
+      }}
+    />
   );
 }
