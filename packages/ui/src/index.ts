@@ -18,6 +18,7 @@ export * from "./components/floating-actions";
 export * from "./components/floating-cta";
 export * from "./components/furyo-badge";
 export * from "./components/grid";
+export * from "./components/month-nav";
 export * from "./components/select";
 export * from "./components/skeleton";
 export * from "./components/switch";

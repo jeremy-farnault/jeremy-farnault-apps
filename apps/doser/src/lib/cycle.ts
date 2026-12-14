@@ -127,12 +127,6 @@ export function getMonthBounds(
 
 export type YearMonth = { year: number; month: number };
 
-/** Shifts a calendar month by delta (positive or negative), correctly rolling over year boundaries. */
-export function addMonths(year: number, month: number, delta: number): YearMonth {
-  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
-}
-
 /** Parses a "YYYY-MM" search param, falling back to the given value if missing or malformed. */
 export function parseMonthParam(param: string | undefined, fallback: YearMonth): YearMonth {
   if (param && /^\d{4}-\d{2}$/.test(param)) {
@@ -144,17 +138,7 @@ export function parseMonthParam(param: string | undefined, fallback: YearMonth):
   return fallback;
 }
 
-/** Formats a calendar month for display, e.g. "June 2026". Always UTC — avoids local-timezone
- * reinterpretation shifting the displayed month at the day-1 boundary. */
-export function formatMonthLabel(year: number, month: number): string {
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-/** Formats an ISO date for display, e.g. "June 14, 2026". Always UTC, same reasoning as formatMonthLabel. */
+/** Formats an ISO date for display, e.g. "June 14, 2026". Always UTC, so the date never shifts with the viewer's zone. */
 export function formatDateLabel(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
     month: "long",
