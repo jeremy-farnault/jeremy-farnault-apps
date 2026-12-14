@@ -139,6 +139,9 @@ importers:
 
   apps/auth:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -337,6 +340,9 @@ importers:
 
   apps/exposer:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -608,6 +614,9 @@ importers:
 
   apps/indexer:
     dependencies:
+      '@jf/app-shell':
+        specifier: workspace:*
+        version: link:../../packages/app-shell
       '@jf/auth':
         specifier: workspace:*
         version: link:../../packages/auth

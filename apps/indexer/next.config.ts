@@ -8,7 +8,7 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@jf/ui", "@jf/auth", "@jf/changelog"],
+  transpilePackages: ["@jf/app-shell", "@jf/ui", "@jf/auth", "@jf/changelog"],
 };
 
 export default withSerwist(nextConfig);
