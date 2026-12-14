@@ -1,32 +1,8 @@
-import { getSession } from "@jf/auth";
-import { appChangelog } from "@jf/changelog";
-import { ChangelogContent, PublicChangelogPage } from "@jf/ui";
-import { BarbellIcon } from "@phosphor-icons/react/dist/ssr";
-import type { Metadata } from "next";
+import { AppChangelogPage, changelogMetadata } from "@jf/app-shell/changelog";
 import ProtectedLayout from "../(protected)/layout";
 
-export const metadata: Metadata = { title: "Gainer changelog" };
+export const metadata = changelogMetadata("gainer");
 
-// Public: the middleware lets /changelog through without a session. Logged out, it's the bare
-// page; logged in, it sits in the app's usual shell.
-export default async function ChangelogPage() {
-  const months = appChangelog("gainer");
-  const session = await getSession();
-
-  if (!session) {
-    return (
-      <PublicChangelogPage
-        appName="Gainer"
-        appIcon={<BarbellIcon className="text-(--text-on-strong-hue)" size={32} />}
-        months={months}
-        background="/background.svg"
-      />
-    );
-  }
-
-  return (
-    <ProtectedLayout>
-      <ChangelogContent months={months} />
-    </ProtectedLayout>
-  );
+export default function ChangelogPage() {
+  return <AppChangelogPage appId="gainer" layout={ProtectedLayout} />;
 }

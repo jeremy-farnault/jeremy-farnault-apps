@@ -1,8 +1,5 @@
-import { appChangelog } from "@jf/changelog";
-import { ChangelogModal } from "@jf/ui";
+import { AppChangelogModal } from "@jf/app-shell/changelog";
 
-// A link to /changelog followed inside Placer lands here and opens the modal; a full load of
-// /changelog renders app/changelog/page.tsx instead.
 export default function InterceptedChangelogModal() {
-  return <ChangelogModal months={appChangelog("placer")} />;
+  return <AppChangelogModal appId="placer" />;
 }
