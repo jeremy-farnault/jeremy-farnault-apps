@@ -2,6 +2,7 @@
 
 import { CURRENCY_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { CurrencyExposure } from "@/lib/insights";
+import { ChartTooltipBox } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import {
@@ -39,22 +40,14 @@ function ExposureTooltip({
   if (!active || !payload?.length) return null;
   const items = payload.filter((p) => p.value != null);
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       {items.map((item) => (
         <p key={item.dataKey} style={{ margin: 0 }}>
           {item.name}: {currency} {Math.round(item.value ?? 0).toLocaleString("en-US")}
         </p>
       ))}
-    </div>
+    </ChartTooltipBox>
   );
 }
 

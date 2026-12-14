@@ -1,6 +1,7 @@
 "use client";
 
 import type { SavingsRatePoint } from "@/lib/insights";
+import { ChartTooltipBox } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import {
   Bar,
@@ -31,19 +32,11 @@ function RateTooltip({
   if (!active || !payload?.length) return null;
   const value = (key: string) => payload.find((p) => p.dataKey === key)?.value;
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       <p style={{ margin: 0 }}>Kept: {formatPercent(value("rate"))}</p>
       <p style={{ margin: 0 }}>12-month average: {formatPercent(value("average"))}</p>
-    </div>
+    </ChartTooltipBox>
   );
 }
 

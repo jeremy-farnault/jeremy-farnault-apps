@@ -1,6 +1,7 @@
 "use client";
 
 import type { MoneyFlow } from "@/lib/insights";
+import { ChartTooltipBox } from "@jf/ui";
 import { formatMoney } from "@jf/ui/numbers";
 import {
   Layer,
@@ -105,17 +106,9 @@ function FlowTooltip({
   const label =
     link?.source && link.target ? `${link.source.name} → ${link.target.name}` : link?.name;
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       {label}: {formatMoney(item.value ?? 0, currency)}
-    </div>
+    </ChartTooltipBox>
   );
 }
 

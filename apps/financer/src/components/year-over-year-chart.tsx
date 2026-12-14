@@ -1,6 +1,7 @@
 "use client";
 
 import type { YearOverYear } from "@/lib/insights";
+import { ChartTooltipBox } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -26,19 +27,11 @@ function YoyTooltip({
   if (!active || !payload?.length) return null;
   const value = (key: string) => payload.find((p) => p.dataKey === key)?.value;
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       <p style={{ margin: 0 }}>This year: {formatMoney(value("thisYear"), currency)}</p>
       <p style={{ margin: 0 }}>A year earlier: {formatMoney(value("lastYear"), currency)}</p>
-    </div>
+    </ChartTooltipBox>
   );
 }
 

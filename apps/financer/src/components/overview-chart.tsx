@@ -7,6 +7,7 @@ import {
   INCOME_SOURCE_COLORS,
 } from "@/lib/constants";
 import type { AssetSourceRow, IncomeSourceRow, MonthlyTotals } from "@/lib/queries";
+import { ChartTooltipBox, ChartTooltipDot } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount } from "@jf/ui/numbers";
 import {
@@ -42,14 +43,7 @@ function ChartTooltip({
   if (!items.length) return null;
 
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ color: "var(--text-inverse)", margin: "0 0 4px 0" }}>
         {formatMonth(label ?? "", "compact")}
       </p>
@@ -58,16 +52,7 @@ function ChartTooltip({
           key={item.dataKey}
           style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-inverse)" }}
         >
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: "50%",
-              backgroundColor: item.color,
-              flexShrink: 0,
-              display: "inline-block",
-            }}
-          />
+          <ChartTooltipDot color={item.color} />
           <span>
             {item.dataKey.startsWith("debts_")
               ? `${item.name}: ${formatAmount(Math.abs(item.value))} owed`
@@ -75,7 +60,7 @@ function ChartTooltip({
           </span>
         </div>
       ))}
-    </div>
+    </ChartTooltipBox>
   );
 }
 
@@ -114,14 +99,7 @@ function AllChartTooltip({
   if (!entries.length) return null;
 
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ color: "var(--text-inverse)", margin: "0 0 4px 0" }}>
         {formatMonth(label ?? "", "compact")}
       </p>
@@ -130,23 +108,14 @@ function AllChartTooltip({
           key={prefix}
           style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-inverse)" }}
         >
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: "50%",
-              backgroundColor: color,
-              flexShrink: 0,
-              display: "inline-block",
-            }}
-          />
+          <ChartTooltipDot color={color} />
           <span>
             {STACK_LABELS[prefix] ?? prefix}:{" "}
             {formatAmount(prefix === "debts" ? Math.abs(total) : total)}
           </span>
         </div>
       ))}
-    </div>
+    </ChartTooltipBox>
   );
 }
 

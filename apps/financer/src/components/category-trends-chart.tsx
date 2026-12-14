@@ -1,7 +1,7 @@
 "use client";
 
 import type { CategoryTrend } from "@/lib/insights";
-import { cn } from "@jf/ui";
+import { ChartTooltipBox, cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import { useState } from "react";
@@ -36,20 +36,12 @@ function TrendTooltip({
   const value = (key: string) => payload.find((p) => p.dataKey === key)?.value;
   const flagged = payload[0]?.payload?.flagged;
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       <p style={{ margin: 0 }}>Spent: {formatMoney(value("amount"), currency)}</p>
       <p style={{ margin: 0 }}>12-month average: {formatMoney(value("average"), currency)}</p>
       {flagged && <p style={{ margin: "4px 0 0 0" }}>Well above its average</p>}
-    </div>
+    </ChartTooltipBox>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import type { NetWorthPoint } from "@/lib/insights";
+import { ChartTooltipBox } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatCompact, formatMoney } from "@jf/ui/numbers";
 import {
@@ -41,15 +42,7 @@ function NetWorthTooltip({
     [OTHER_LABEL, value("other")],
   ];
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       {lines
         .filter(([, v]) => v !== undefined)
@@ -58,7 +51,7 @@ function NetWorthTooltip({
             {name}: {formatMoney(v, currency)}
           </p>
         ))}
-    </div>
+    </ChartTooltipBox>
   );
 }
 

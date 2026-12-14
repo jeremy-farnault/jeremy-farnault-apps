@@ -10,7 +10,7 @@ import type {
   RiskVsReturn,
 } from "@/lib/performance";
 import { ASSET_CLASSES, UNTAGGED } from "@/lib/portfolio-lists";
-import { Select, SelectItem } from "@jf/ui";
+import { ChartTooltipBox, Select, SelectItem } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatMoney } from "@jf/ui/numbers";
 import { useState } from "react";
@@ -76,22 +76,14 @@ function ChartTooltip({
   if (!active || !payload?.length) return null;
   const value = (key: string) => payload.find((p) => p.dataKey === key)?.value;
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: "0 0 4px 0" }}>{formatMonth(label ?? "", "compact")}</p>
       {lines(value, payload[0]?.payload ?? {}).map(([name, text]) => (
         <p key={name} style={{ margin: 0 }}>
           {name}: {text}
         </p>
       ))}
-    </div>
+    </ChartTooltipBox>
   );
 }
 
@@ -397,20 +389,12 @@ function RiskTooltip({ active, payload }: { active?: boolean; payload?: { payloa
   const dot = payload?.[0]?.payload;
   if (!active || !dot) return null;
   return (
-    <div
-      style={{
-        fontSize: 11,
-        borderRadius: 12,
-        backgroundColor: "var(--text-secondary)",
-        padding: "8px 12px",
-        color: "var(--text-inverse)",
-      }}
-    >
+    <ChartTooltipBox>
       <p style={{ margin: "0 0 4px 0" }}>{dot.name}</p>
       <p style={{ margin: 0 }}>Return: {formatPct(dot.return / 100)}</p>
       <p style={{ margin: 0 }}>Volatility: {dot.volatility.toFixed(1)}% a year</p>
       <p style={{ margin: 0 }}>{dot.months} monthly returns</p>
-    </div>
+    </ChartTooltipBox>
   );
 }
 
