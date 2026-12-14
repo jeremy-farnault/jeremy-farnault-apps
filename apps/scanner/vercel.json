@@ -1,6 +1,6 @@
 {
   "buildCommand": "cd ../.. && pnpm turbo run build --filter=@jf/scanner",
-  "ignoreCommand": "npx turbo-ignore @jf/scanner",
+  "ignoreCommand": "node ../../scripts/should-build.mjs",
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
   "outputDirectory": ".next",
   "framework": "nextjs"

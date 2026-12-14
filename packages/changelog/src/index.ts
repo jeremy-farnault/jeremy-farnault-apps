@@ -1,4 +1,3 @@
-export { reviewedThrough } from "./checkpoint";
 export { allEntries } from "./entries";
 export { appChangelog, combinedChangelog } from "./queries";
 export {

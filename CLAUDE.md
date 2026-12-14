@@ -15,4 +15,8 @@ Every app has a public changelog at `/changelog`, fed by `@jf/changelog` (one fi
 - `kind` is `new`, `improved` or `fixed`; `date` is the day it ships. A change to shared code that every app gets is one entry with `apps: "all"`. One that touches a few apps names them all.
 - Internal work gets no entry: CI, refactors, migrations, demo fixtures, docs, tooling.
 
-Missed entries are caught up by the `/changelog` skill, which reads the commits after `reviewedThrough` (`packages/changelog/src/checkpoint.ts`).
+Missed entries are caught up by the `/changelog` skill, which reads the commits after `reviewedThrough` (`changelog-checkpoint.json` at the root: outside the package, so moving it rebuilds nothing).
+
+## Vercel builds
+
+Each app's Ignored Build Step is `scripts/should-build.mjs`: it builds an app only when the commits since its last deployment touch its folder, a workspace package it depends on, a root build file, or a changelog entry it shows (Indexer shows them all). Tests, Markdown and migrations never trigger a build.
