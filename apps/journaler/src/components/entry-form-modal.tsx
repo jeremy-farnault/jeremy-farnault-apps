@@ -5,6 +5,7 @@ import {
   generatePresignedUploadUrlAction,
   updateEntryAction,
 } from "@/lib/actions";
+import { ENTRY_CATEGORIES, RATINGS } from "@/lib/entry-input";
 import type { EntryCategory } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
 import {
@@ -37,9 +38,6 @@ type FormErrors = {
   category?: string;
   date?: string;
 };
-
-const CATEGORIES: EntryCategory[] = ["Book", "Game", "Manga", "Movie", "TV Show"];
-const RATINGS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
 
 type Props = {
   isOpen: boolean;
@@ -144,7 +142,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
   return (
     <Dialog.Root open={isOpen} onOpenChange={(open: boolean) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(34,34,38,0.30)] backdrop-blur-[13px] animate-[overlay-in_0.3s_ease-in-out] sm:p-4">
+        <Dialog.Overlay className="fixed inset-0 z-[9000] flex items-center justify-center bg-[rgba(34,34,38,0.30)] backdrop-blur-[13px] animate-[overlay-in_0.3s_ease-in-out] sm:p-4">
           {/* Full screen on mobile, a card from sm up, like ActionModal's large modals. */}
           <Dialog.Content className="relative flex h-dvh w-full flex-col overflow-y-auto bg-(--card) p-8 shadow-[0_25px_36px_0_rgba(0,0,0,0.25)] outline-none animate-[modal-in_0.3s_ease-in-out] sm:h-auto sm:max-h-[90vh] sm:max-w-[600px] sm:rounded-[22px]">
             <button
@@ -189,7 +187,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
                     placeholder="Select category"
                     disabled={submitting}
                   >
-                    {CATEGORIES.map((c) => (
+                    {ENTRY_CATEGORIES.map((c) => (
                       <SelectItem key={c} value={c}>
                         {c}
                       </SelectItem>
@@ -219,7 +217,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
               <div className="flex flex-col gap-1">
                 <p className="text-sm font-medium text-(--text-secondary)">Rating</p>
                 <div className="flex gap-1">
-                  {RATINGS.map((r) => (
+                  {RATINGS.map(String).map((r) => (
                     <button
                       key={r}
                       type="button"

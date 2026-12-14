@@ -41,7 +41,6 @@ export function ClasserDetailClient({ classer, items }: Props) {
           imageKey: item.imageKey,
           rank: newRank,
           removeImage: false,
-          itemCount: items.length,
         })
       );
       router.refresh();

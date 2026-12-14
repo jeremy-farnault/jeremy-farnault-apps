@@ -12,7 +12,7 @@ import {
   presignImageUpload,
   publicUrl,
 } from "@jf/storage";
-import { and, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
+import { and, count, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
   archiveClasserById,
@@ -23,8 +23,8 @@ import {
   updateClasserById,
 } from "./classer-mutations";
 import { getClasserItemById, updateClasserItemById } from "./item-mutations";
-import type { ClasserCursor, ClasserRow } from "./queries";
-import { getClassers, searchClassers } from "./queries";
+import type { ClasserCursor, ClasserRow, SortOption } from "./queries";
+import { getClassers, parseSort, searchClassers } from "./queries";
 
 export type ClasserResult = {
   id: string;
@@ -77,10 +77,11 @@ function toCardClasser(row: ClasserRow): ClasserCardData {
 }
 
 export const fetchClassersAction = action(async function fetchClassersAction(
+  sort: SortOption,
   cursor: ClasserCursor | null
 ): Promise<{ classers: ClasserCardData[]; nextCursor: ClasserCursor | null }> {
   const userId = await getUserId();
-  const { classers, nextCursor } = await getClassers(userId, cursor);
+  const { classers, nextCursor } = await getClassers(userId, parseSort(sort), cursor);
   return { classers: classers.map(toCardClasser), nextCursor };
 });
 
@@ -168,18 +169,34 @@ export type ItemResult = {
   rank: number;
 };
 
+/** How many items a classer holds: the rank range comes from here, never from the browser. */
+async function countItems(userId: string, classerId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(classerItems)
+    .where(and(eq(classerItems.classerId, classerId), eq(classerItems.userId, userId)));
+  return row?.total ?? 0;
+}
+
+function assertRank(rank: number, max: number): void {
+  if (!Number.isInteger(rank) || rank < 1 || rank > max) {
+    throw new ActionError(`Rank must be between 1 and ${max}`);
+  }
+}
+
 export const createItemAction = action(async function createItemAction(input: {
   classerId: string;
   name: string;
   description: string | null;
   imageKey: string | null;
   rank: number;
-  itemCount: number;
 }): Promise<ItemResult> {
   const userId = await getUserId();
   assertOwnKey("classer", userId, input.imageKey);
   // The classer id comes from the browser: the item must go into one of the user's classers.
   if (!(await getClasserById(userId, input.classerId))) throw new ActionError("Classer not found");
+  // A new item takes any rank up to one past the last.
+  assertRank(input.rank, (await countItems(userId, input.classerId)) + 1);
 
   const { id } = await withTransaction(async (tx) => {
     // Two-step rank shift to avoid unique constraint violations during bulk update.
@@ -242,13 +259,16 @@ export const updateItemAction = action(async function updateItemAction(input: {
   imageKey: string | null;
   removeImage: boolean;
   rank: number;
-  itemCount: number;
 }): Promise<ItemResult> {
   const userId = await getUserId();
   assertOwnKey("classer", userId, input.imageKey);
   const existing = await getClasserItemById(userId, input.id);
   if (!existing) throw new ActionError("Item not found");
 
+  // Checked before anything is written or deleted: a refused rank leaves the item as it was.
+  if (input.rank !== existing.rank) {
+    assertRank(input.rank, await countItems(userId, existing.classerId));
+  }
   const newImageKey = input.removeImage ? null : input.imageKey;
 
   if (input.rank === existing.rank) {
@@ -266,17 +286,6 @@ export const updateItemAction = action(async function updateItemAction(input: {
       description: input.description,
       imageKey: newImageKey,
       imageUrl: newImageKey ? publicUrl(newImageKey) : null,
-      rank: existing.rank,
-    };
-  }
-
-  if (input.rank < 1 || input.rank > input.itemCount) {
-    return {
-      id: input.id,
-      name: existing.name,
-      description: existing.description,
-      imageKey: existing.imageKey,
-      imageUrl: existing.imageKey ? publicUrl(existing.imageKey) : null,
       rank: existing.rank,
     };
   }
