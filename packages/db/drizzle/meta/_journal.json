@@ -372,6 +372,13 @@
       "when": 1797243558291,
       "tag": "0052_one_home_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797243881122,
+      "tag": "0053_unique_names",
+      "breakpoints": true
     }
   ]
 }

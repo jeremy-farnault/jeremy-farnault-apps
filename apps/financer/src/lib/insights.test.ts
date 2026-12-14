@@ -718,6 +718,16 @@ describe("buildInsights: money flow", () => {
     expect(flow.categories.map((c) => c.name)).toEqual(["Housing", "Groceries"]);
   });
 
+  it("keeps two sources with the same name apart", () => {
+    const flow = flowOf({
+      income: [earned("2026-11", 40000), { ...earned("2026-11", 5000), sourceId: "second-salary" }],
+    });
+    expect(flow.sources).toEqual([
+      { name: "Salary", amount: 40000 },
+      { name: "Salary", amount: 5000 },
+    ]);
+  });
+
   it("balances: income = spending + saved", () => {
     const flow = flowOf({
       income: [earned("2026-11", 40000)],

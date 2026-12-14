@@ -8,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -71,7 +72,14 @@ export const financerAssetSources = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("financer_asset_sources_user_id_idx").on(table.userId)]
+  (table) => [
+    index("financer_asset_sources_user_id_idx").on(table.userId),
+    // Totals and charts are labelled by name, so two items can't share one (in any case).
+    uniqueIndex("financer_asset_sources_user_id_name_idx").on(
+      table.userId,
+      sql`lower(${table.name})`
+    ),
+  ]
 );
 
 export const financerAssetEntries = pgTable(
@@ -236,7 +244,14 @@ export const financerIncomeSources = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("financer_income_sources_user_id_idx").on(table.userId)]
+  (table) => [
+    index("financer_income_sources_user_id_idx").on(table.userId),
+    // Totals and charts are labelled by name, so two items can't share one (in any case).
+    uniqueIndex("financer_income_sources_user_id_name_idx").on(
+      table.userId,
+      sql`lower(${table.name})`
+    ),
+  ]
 );
 
 export const financerIncomeEntries = pgTable(
@@ -304,7 +319,14 @@ export const financerSpendingCategories = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (table) => [index("financer_spending_categories_user_id_idx").on(table.userId)]
+  (table) => [
+    index("financer_spending_categories_user_id_idx").on(table.userId),
+    // Totals and charts are labelled by name, so two items can't share one (in any case).
+    uniqueIndex("financer_spending_categories_user_id_name_idx").on(
+      table.userId,
+      sql`lower(${table.name})`
+    ),
+  ]
 );
 
 export const financerUserSettings = pgTable("financer_user_settings", {

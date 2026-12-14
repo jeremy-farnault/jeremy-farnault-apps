@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-unique-names",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Two sources with the same name stay apart",
+    description:
+      "Totals and charts used to add up two income or asset sources that shared a name. Each source now counts on its own, and a new source, account or category can't take a name already in use.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-log-all-or-nothing",
     date: "2026-12-14",
     kind: "fixed",
