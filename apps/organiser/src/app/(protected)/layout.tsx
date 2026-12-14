@@ -1,27 +1,9 @@
-import { UserMenuConnected } from "@jf/app-shell/user-menu";
-import { getViewerRole } from "@jf/auth";
-import { syncThemeCookie } from "@jf/auth/settings-actions";
-import { AppShell, ThemeSync, TooltipProvider, ViewerRoleProvider } from "@jf/ui";
-import { KanbanIcon } from "@phosphor-icons/react/dist/ssr";
+import { ProtectedAppLayout } from "@jf/app-shell/protected-layout";
 
-export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const role = await getViewerRole();
+export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   return (
-    <TooltipProvider>
-      <ViewerRoleProvider role={role}>
-        <AppShell
-          appIcon={<KanbanIcon className="text-(--text-on-strong-hue)" size={32} />}
-          appName="Organiser"
-          currentAppId="organiser"
-          titleHref="/"
-          background="/background.svg"
-          rightSlot={<UserMenuConnected />}
-          fullHeight
-        >
-          <ThemeSync sync={syncThemeCookie} />
-          {children}
-        </AppShell>
-      </ViewerRoleProvider>
-    </TooltipProvider>
+    <ProtectedAppLayout appId="organiser" fullHeight>
+      {children}
+    </ProtectedAppLayout>
   );
 }

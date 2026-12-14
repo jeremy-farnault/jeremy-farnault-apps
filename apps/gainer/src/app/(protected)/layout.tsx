@@ -1,26 +1,5 @@
-import { UserMenuConnected } from "@jf/app-shell/user-menu";
-import { getViewerRole } from "@jf/auth";
-import { syncThemeCookie } from "@jf/auth/settings-actions";
-import { AppShell, ThemeSync, TooltipProvider, ViewerRoleProvider } from "@jf/ui";
-import { BarbellIcon } from "@phosphor-icons/react/dist/ssr";
+import { ProtectedAppLayout } from "@jf/app-shell/protected-layout";
 
-export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const role = await getViewerRole();
-  return (
-    <TooltipProvider>
-      <ViewerRoleProvider role={role}>
-        <AppShell
-          appIcon={<BarbellIcon className="text-(--text-on-strong-hue)" size={32} />}
-          appName="Gainer"
-          currentAppId="gainer"
-          titleHref="/"
-          background="/background.svg"
-          rightSlot={<UserMenuConnected />}
-        >
-          <ThemeSync sync={syncThemeCookie} />
-          {children}
-        </AppShell>
-      </ViewerRoleProvider>
-    </TooltipProvider>
-  );
+export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
+  return <ProtectedAppLayout appId="gainer">{children}</ProtectedAppLayout>;
 }
