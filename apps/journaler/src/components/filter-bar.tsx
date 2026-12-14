@@ -1,5 +1,6 @@
 "use client";
 
+import { RATINGS } from "@/lib/entry-input";
 import type { CalendarScope, EntryCategory, FilterParams, SortOption } from "@/lib/queries";
 import { SearchInput, Select, SelectItem, cn } from "@jf/ui";
 import { XIcon } from "@phosphor-icons/react";
@@ -16,8 +17,6 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 ];
 
 const CATEGORY_OPTIONS: EntryCategory[] = ["Movie", "TV Show", "Book", "Game", "Manga"];
-
-const RATING_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 type Props = {
   filters: FilterParams;
@@ -114,7 +113,7 @@ export function FilterBar({ filters, onSearch, onSearchImmediate }: Props) {
           placeholder="Rating"
           className="w-full sm:w-[140px]"
         >
-          {RATING_OPTIONS.map((r) => (
+          {RATINGS.map((r) => (
             <SelectItem key={r} value={String(r)}>
               {r}
             </SelectItem>

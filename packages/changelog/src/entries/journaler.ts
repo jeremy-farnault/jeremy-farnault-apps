@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const journalerEntries: ChangelogEntry[] = [
   {
+    id: "journaler-ratings-1-to-10",
+    date: "2026-12-14",
+    kind: "fixed",
+    title: "Ratings go from 1 to 10",
+    description:
+      "The rating picker no longer offers a 0 that could never be saved. A save that fails says why and doesn't leave its photo behind, and the entry form opens above the header.",
+    apps: ["journaler"],
+  },
+  {
     id: "journaler-launch",
     date: "2026-04-20",
     kind: "new",

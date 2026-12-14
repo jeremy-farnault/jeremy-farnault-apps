@@ -1,7 +1,6 @@
 import type { ClasserCardData } from "@/components/classer-card";
 import { ClassersGrid } from "@/components/classers-grid";
-import type { SortOption } from "@/components/classers-grid";
-import { getClassers } from "@/lib/queries";
+import { getClassers, parseSort } from "@/lib/queries";
 import { requireUserId } from "@jf/auth";
 import { publicUrl } from "@jf/storage";
 
@@ -13,15 +12,8 @@ export default async function ClasserPage({
   const userId = await requireUserId("classer");
 
   const { sort: sortParam } = await searchParams;
-  const sort: SortOption =
-    sortParam === "name-asc" ||
-    sortParam === "name-desc" ||
-    sortParam === "count-asc" ||
-    sortParam === "count-desc"
-      ? sortParam
-      : "modified-desc";
-
-  const { classers, nextCursor } = await getClassers(userId, null);
+  const sort = parseSort(sortParam);
+  const { classers, nextCursor } = await getClassers(userId, sort, null);
 
   const cardClassers: ClasserCardData[] = classers.map((c) => ({
     id: c.id,
@@ -35,7 +27,13 @@ export default async function ClasserPage({
 
   return (
     <main className="w-full px-4 pt-6 pb-24">
-      <ClassersGrid initialClassers={cardClassers} initialNextCursor={nextCursor} sort={sort} />
+      {/* Keyed by the sort: a new sort starts the list over from its first page. */}
+      <ClassersGrid
+        key={sort}
+        initialClassers={cardClassers}
+        initialNextCursor={nextCursor}
+        sort={sort}
+      />
     </main>
   );
 }

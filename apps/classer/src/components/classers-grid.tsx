@@ -2,7 +2,7 @@
 
 import { archiveClasserAction, fetchClassersAction, searchClassersAction } from "@/lib/actions";
 import type { ClasserResult } from "@/lib/actions";
-import type { ClasserCursor } from "@/lib/queries";
+import type { ClasserCursor, SortOption } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
 import { FloatingCTA, Grid, SearchInput, Select, SelectItem } from "@jf/ui";
 import { ListNumbersIcon } from "@phosphor-icons/react";
@@ -14,8 +14,6 @@ import type { ClasserCardData } from "./classer-card";
 import { ClasserCard } from "./classer-card";
 import { ClasserFormModal } from "./classer-form-modal";
 
-export type SortOption = "modified-desc" | "name-asc" | "name-desc" | "count-asc" | "count-desc";
-
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "modified-desc", label: "Last modified" },
   { value: "name-asc", label: "Name A–Z" },
@@ -24,6 +22,8 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "count-desc", label: "Items ↓" },
 ];
 
+// The pages come sorted from the database; this keeps a classer created or edited here in
+// its place until the next load.
 function sortClassers(classers: ClasserCardData[], sort: SortOption): ClasserCardData[] {
   return [...classers].sort((a, b) => {
     switch (sort) {
@@ -98,7 +98,7 @@ export function ClassersGrid({ initialClassers, initialNextCursor, sort }: Props
       ([entry]) => {
         if (entry?.isIntersecting) {
           setLoading(true);
-          unwrap(fetchClassersAction(nextCursor))
+          unwrap(fetchClassersAction(sort, nextCursor))
             .then(({ classers: newClassers, nextCursor: newCursor }) => {
               setClassers((prev) => [...prev, ...newClassers]);
               setNextCursor(newCursor);
@@ -111,7 +111,7 @@ export function ClassersGrid({ initialClassers, initialNextCursor, sort }: Props
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [nextCursor, loading, isSearching]);
+  }, [nextCursor, loading, isSearching, sort]);
 
   // ── Search handler ────────────────────────────────────────────────────────
   async function handleDebouncedSearch(query: string) {

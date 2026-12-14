@@ -11,6 +11,7 @@ import {
   presignImageUpload,
   publicUrl,
 } from "@jf/storage";
+import { entryProblem } from "./entry-input";
 import { deleteEntryById, getEntryById, insertEntry, updateEntryById } from "./entry-mutations";
 import {
   DEFAULT_FILTERS,
@@ -104,9 +105,18 @@ export const createEntryAction = action(async function createEntryAction(input: 
   rating: number | null;
   imageKey: string | null;
 }): Promise<CardEntry> {
+  const problem = entryProblem(input);
+  if (problem) throw new ActionError(problem);
   const userId = await getUserId();
   assertOwnKey("journaler", userId, input.imageKey);
-  const { id } = await insertEntry(userId, input);
+  let id: string;
+  try {
+    ({ id } = await insertEntry(userId, input));
+  } catch (err) {
+    // The photo was uploaded for this entry: with no entry, nothing would ever use it.
+    await deleteObjects("journaler", userId, [input.imageKey]);
+    throw err;
+  }
   return {
     id,
     title: input.title,
@@ -129,6 +139,8 @@ export const updateEntryAction = action(async function updateEntryAction(input: 
   imageKey: string | null;
   removeImage: boolean;
 }): Promise<CardEntry> {
+  const problem = entryProblem(input);
+  if (problem) throw new ActionError(problem);
   const userId = await getUserId();
   assertOwnKey("journaler", userId, input.imageKey);
   const existing = await getEntryById(userId, input.id);
@@ -136,14 +148,22 @@ export const updateEntryAction = action(async function updateEntryAction(input: 
 
   const newImageKey = input.removeImage ? null : input.imageKey;
 
-  await updateEntryById(userId, input.id, {
-    title: input.title,
-    category: input.category,
-    date: input.date,
-    comment: input.comment,
-    rating: input.rating,
-    imageKey: newImageKey,
-  });
+  try {
+    await updateEntryById(userId, input.id, {
+      title: input.title,
+      category: input.category,
+      date: input.date,
+      comment: input.comment,
+      rating: input.rating,
+      imageKey: newImageKey,
+    });
+  } catch (err) {
+    // A photo uploaded for this save and never stored would stay in the bucket for good.
+    if (input.imageKey !== existing.imageKey) {
+      await deleteObjects("journaler", userId, [input.imageKey]);
+    }
+    throw err;
+  }
   await deleteReplaced("journaler", userId, existing.imageKey, newImageKey);
 
   return {
