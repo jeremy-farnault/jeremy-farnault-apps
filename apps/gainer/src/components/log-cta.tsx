@@ -3,7 +3,7 @@
 import { addExerciseToSession } from "@/lib/actions";
 import { unwrap } from "@jf/auth/action";
 import type { gainerExercises } from "@jf/db";
-import { ActionModal, TextInput } from "@jf/ui";
+import { ActionModal, FloatingActions, TextInput } from "@jf/ui";
 import { BarbellIcon, TimerIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -151,27 +151,18 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
           )}
         </div>
       ) : (
-        <div
-          className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 gap-3"
-          style={{ animation: "cta-slide-up 0.3s cubic-bezier(0.34,1.56,0.64,1) both" }}
-        >
-          <button
-            type="button"
-            onClick={() => setTimerPickerOpen(true)}
-            aria-label="Rest timer"
-            className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
-          >
-            <TimerIcon size={22} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setExercisePickerOpen(true)}
-            aria-label="Add exercise"
-            className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
-          >
-            <BarbellIcon size={22} />
-          </button>
-        </div>
+        <FloatingActions
+          secondary={{
+            icon: <TimerIcon size={22} />,
+            label: "Rest timer",
+            onClick: () => setTimerPickerOpen(true),
+          }}
+          primary={{
+            icon: <BarbellIcon size={22} />,
+            label: "Add exercise",
+            onClick: () => setExercisePickerOpen(true),
+          }}
+        />
       )}
 
       {/* Rest timer modal */}

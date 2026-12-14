@@ -13,6 +13,7 @@ export * from "./components/card";
 export * from "./components/changelog";
 export * from "./components/changelog-modal";
 export * from "./components/divider";
+export * from "./components/floating-actions";
 export * from "./components/floating-cta";
 export * from "./components/furyo-badge";
 export * from "./components/grid";

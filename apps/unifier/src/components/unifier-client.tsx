@@ -18,6 +18,7 @@ import {
 } from "@/lib/actions";
 import type { ArcRow, PersonRow, SlotRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
+import { FloatingActions } from "@jf/ui";
 import { keyBetween } from "@jf/ui/ordering";
 import { CirclesThreeIcon, ListIcon, TargetIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -328,27 +329,18 @@ export function UnifierClient({
       {/* Floating CTAs: adding a person is the everyday action, so it takes the
           primary slot; creating an arc is the occasional one and sits beside it. */}
       {orderedArcs.length > 0 && (
-        <div
-          className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 gap-3"
-          style={{ animation: "cta-slide-up 0.3s cubic-bezier(0.34,1.56,0.64,1) both" }}
-        >
-          <button
-            type="button"
-            onClick={() => setArcModalOpen(true)}
-            aria-label="New arc"
-            className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
-          >
-            <CirclesThreeIcon size={22} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setPersonModalOpen(true)}
-            aria-label="Add a person"
-            className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
-          >
-            <UserPlusIcon size={22} />
-          </button>
-        </div>
+        <FloatingActions
+          secondary={{
+            icon: <CirclesThreeIcon size={22} />,
+            label: "New arc",
+            onClick: () => setArcModalOpen(true),
+          }}
+          primary={{
+            icon: <UserPlusIcon size={22} />,
+            label: "Add a person",
+            onClick: () => setPersonModalOpen(true),
+          }}
+        />
       )}
 
       <ArcCreateModal

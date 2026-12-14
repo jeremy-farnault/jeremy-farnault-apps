@@ -5,7 +5,7 @@ import { CURRENCIES, SPENDING_CATEGORIES } from "@/lib/constants";
 import type { SpendingCategoryRow } from "@/lib/queries";
 import { categoryTotals, parseQuickEntry } from "@/lib/quick-entry";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
+import { ActionModal, FloatingActions, Select, SelectItem, TextInput } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount } from "@jf/ui/numbers";
 import { MinusIcon, PlusCircleIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
@@ -166,27 +166,14 @@ export function SpendingCta({ viewedMonth, homeCurrency, customCategories }: Spe
 
   return (
     <>
-      <div
-        className="fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 gap-3"
-        style={{ animation: "cta-slide-up 0.3s cubic-bezier(0.34,1.56,0.64,1) both" }}
-      >
-        <button
-          type="button"
-          onClick={() => setAddCategoryOpen(true)}
-          aria-label="Add spending category"
-          className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
-        >
-          <PlusCircleIcon size={22} />
-        </button>
-        <button
-          type="button"
-          onClick={handleOpen}
-          aria-label="Log spending"
-          className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
-        >
-          <ReceiptIcon size={22} />
-        </button>
-      </div>
+      <FloatingActions
+        secondary={{
+          icon: <PlusCircleIcon size={22} />,
+          label: "Add spending category",
+          onClick: () => setAddCategoryOpen(true),
+        }}
+        primary={{ icon: <ReceiptIcon size={22} />, label: "Log spending", onClick: handleOpen }}
+      />
 
       <ActionModal
         isOpen={addCategoryOpen}
