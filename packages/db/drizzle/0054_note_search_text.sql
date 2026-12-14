@@ -1,6 +1,6 @@
 -- Search used to index the raw editor JSON with English stemming, and dropped accented
 -- words. The app now writes `search_text` (title and body as plain text, accents stripped,
--- lower-cased) and `search_vector` indexes it, declared in the schema so `db:push` keeps it.
+-- lower-cased) and `search_vector` indexes it, declared in the schema so the next `db:generate` keeps it.
 DROP INDEX IF EXISTS "notes_search_vector_idx";--> statement-breakpoint
 ALTER TABLE "notes" DROP COLUMN IF EXISTS "search_vector";--> statement-breakpoint
 ALTER TABLE "notes" ADD COLUMN "search_text" text;--> statement-breakpoint
