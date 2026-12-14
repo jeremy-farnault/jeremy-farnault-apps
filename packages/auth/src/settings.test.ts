@@ -32,6 +32,8 @@ vi.mock("next/headers", () => ({
     set: query.cookieSet,
   }),
 }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
 vi.mock("./auth", () => ({ auth: { api: { getSession: query.getSession } } }));
 
 import { THEME_COOKIE, type Theme } from "@jf/ui/theme";
