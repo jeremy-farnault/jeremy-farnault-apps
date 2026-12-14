@@ -1,7 +1,9 @@
 "use client";
 
+import { setHomeCurrency } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import { signOut, useSession } from "@jf/auth/client";
-import { getHomeCurrencySetting, setHomeCurrency, setTheme } from "@jf/auth/settings-actions";
+import { getHomeCurrencySetting, setTheme } from "@jf/auth/settings-actions";
 import { UserMenu } from "@jf/ui";
 
 export function UserMenuConnected() {
@@ -23,7 +25,8 @@ export function UserMenuConnected() {
       onLogout={handleLogout}
       onThemeChange={setTheme}
       loadHomeCurrency={getHomeCurrencySetting}
-      onHomeCurrencyChange={setHomeCurrency}
+      // Financer's own action: the same setting, and it refreshes the totals.
+      onHomeCurrencyChange={(currency) => unwrap(setHomeCurrency(currency))}
     />
   );
 }
