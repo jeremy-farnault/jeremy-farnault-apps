@@ -20,45 +20,8 @@ export type CharacterPosition = {
   latitude: number;
 };
 
-const TRAVEL_KEY = "tracer:travel";
-const POSITION_KEY = "tracer:position";
-
-export function loadTravelState(): TravelState | null {
-  try {
-    const raw = localStorage.getItem(TRAVEL_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<TravelState>;
-    // Reject stale/old-shape entries (pre-per-leg animation).
-    if (!Array.isArray(parsed.legs)) return null;
-    return parsed as TravelState;
-  } catch {
-    return null;
-  }
-}
-
-export function saveTravelState(state: TravelState): void {
-  localStorage.setItem(TRAVEL_KEY, JSON.stringify(state));
-}
-
-export function clearTravelState(): void {
-  localStorage.removeItem(TRAVEL_KEY);
-}
-
-export function loadCharacterPosition(): CharacterPosition | null {
-  try {
-    const raw = localStorage.getItem(POSITION_KEY);
-    return raw ? (JSON.parse(raw) as CharacterPosition) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveCharacterPosition(pos: CharacterPosition): void {
-  localStorage.setItem(POSITION_KEY, JSON.stringify(pos));
-}
-
-export function getElapsedSeconds(state: TravelState): number {
-  return state.accumulatedSeconds + (Date.now() - state.resumedAt) / 1000;
+export function getElapsedSeconds(state: TravelState, now: number = Date.now()): number {
+  return state.accumulatedSeconds + (now - state.resumedAt) / 1000;
 }
 
 export function totalDurationSeconds(legs: TravelLeg[]): number {

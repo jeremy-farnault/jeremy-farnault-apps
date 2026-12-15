@@ -1,8 +1,9 @@
 "use client";
 
-import { loadPursuitSnapshot } from "@/lib/pursuit-persist";
+import { deferredSaveStorage, flushSave, takeLegacySave } from "@/lib/save";
 import type { CharacterPosition, TravelLeg } from "@/lib/travel";
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
 export type PursuitStatus =
   | "idle"
@@ -36,21 +37,40 @@ type PursuitStore = {
   setCooldown: (npcId: string, until: number) => void;
 };
 
-// Per-NPC runtime pursuit state. Populated by the useNpcPursuit loop and read by
-// the NPC marker (live position); restored from the pursuit snapshot on load.
-const snapshot = loadPursuitSnapshot();
+// Per-NPC runtime pursuit state. Populated by the useNpcPursuit loop and read by the NPC marker
+// (live position). Saved deferred (see lib/save.ts): routes carry absolute `resumedAt`
+// timestamps, so an in-flight chase fast-forwards correctly on resume, like travel.
+const KEY = "tracer:pursuit-store";
 
-export const usePursuitStore = create<PursuitStore>((set) => ({
-  byId: snapshot?.byId ?? {},
-  cooldownUntil: snapshot?.cooldownUntil ?? {},
-  set: (npcId, pursuit) => set((s) => ({ byId: { ...s.byId, [npcId]: pursuit } })),
-  clear: (npcId) =>
-    set((s) => {
-      if (!(npcId in s.byId)) return s;
-      const next = { ...s.byId };
-      delete next[npcId];
-      return { byId: next };
+type PursuitSave = Pick<PursuitStore, "byId" | "cooldownUntil">;
+
+export const usePursuitStore = create<PursuitStore>()(
+  persist(
+    (set) => ({
+      byId: {},
+      cooldownUntil: {},
+      set: (npcId, pursuit) => set((s) => ({ byId: { ...s.byId, [npcId]: pursuit } })),
+      clear: (npcId) =>
+        set((s) => {
+          if (!(npcId in s.byId)) return s;
+          const next = { ...s.byId };
+          delete next[npcId];
+          return { byId: next };
+        }),
+      setCooldown: (npcId, until) =>
+        set((s) => ({ cooldownUntil: { ...s.cooldownUntil, [npcId]: until } })),
     }),
-  setCooldown: (npcId, until) =>
-    set((s) => ({ cooldownUntil: { ...s.cooldownUntil, [npcId]: until } })),
-}));
+    {
+      name: KEY,
+      version: 1,
+      storage: deferredSaveStorage<PursuitSave>(),
+      partialize: (s) => ({ byId: s.byId, cooldownUntil: s.cooldownUntil }),
+    }
+  )
+);
+
+const legacy = takeLegacySave<PursuitSave>("tracer:pursuit", KEY);
+if (legacy) {
+  usePursuitStore.setState({ byId: legacy.byId ?? {}, cooldownUntil: legacy.cooldownUntil ?? {} });
+  flushSave();
+}

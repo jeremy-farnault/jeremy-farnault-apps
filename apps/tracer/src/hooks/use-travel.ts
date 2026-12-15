@@ -1,19 +1,17 @@
 "use client";
 
 import type { Poi } from "@/config/game";
-import { loadActionState } from "@/lib/action";
+import { flushSave } from "@/lib/save";
 import {
   type CharacterPosition,
   type TravelLeg,
   type TravelState,
-  clearTravelState,
   getElapsedSeconds,
   interpolateLegs,
   makeTravelState,
-  saveCharacterPosition,
-  saveTravelState,
   totalDurationSeconds,
 } from "@/lib/travel";
+import { useActionStore } from "@/stores/action-store";
 import { useTravelStore } from "@/stores/travel-store";
 import { useEffect, useRef } from "react";
 
@@ -39,9 +37,8 @@ export function useTravel(onArrive?: (state: TravelState) => void) {
       setPosition(pos);
 
       if (elapsed >= total) {
-        saveCharacterPosition(pos);
-        clearTravelState();
         setTravel(null);
+        flushSave();
         onArriveRef.current?.(travel);
         return;
       }
@@ -53,27 +50,24 @@ export function useTravel(onArrive?: (state: TravelState) => void) {
   }, [travel, setPosition, setTravel]);
 
   function startTravel(poi: Poi, legs: TravelLeg[]) {
-    if (loadActionState()) return;
-    const state = makeTravelState(poi, legs);
-    saveTravelState(state);
-    setTravel(state);
+    if (useActionStore.getState().action) return;
+    setTravel(makeTravelState(poi, legs));
+    flushSave();
   }
 
   // Interrupt an in-progress journey (e.g. an NPC intercepts the player).
-  // Persists the current position so the player stays where they were caught.
+  // The player stays where they were caught.
   function stopTravel() {
-    saveCharacterPosition(useTravelStore.getState().position);
-    clearTravelState();
     setTravel(null);
+    flushSave();
   }
 
   // Instantly move the player to a position (e.g. ejected home after a defeat,
   // or finalized at an offline arrival point). Cancels any in-progress travel.
   function teleport(pos: CharacterPosition) {
-    clearTravelState();
     setTravel(null);
-    saveCharacterPosition(pos);
     setPosition(pos);
+    flushSave();
   }
 
   return {

@@ -1,20 +1,14 @@
 "use client";
 
 import { PLAYER_HOME } from "@/config/game";
-import {
-  type CharacterPosition,
-  type TravelState,
-  loadCharacterPosition,
-  loadTravelState,
-} from "@/lib/travel";
+import { deferredSaveStorage, flushSave, takeLegacySave } from "@/lib/save";
+import type { CharacterPosition, TravelState } from "@/lib/travel";
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
-// Shared player position + travel state. Lifted out of the useTravel hook so
-// systems outside the map component (e.g. NPC pursuit AI) can read it — via a
-// selector for reactive reads, or getState() for imperative, non-re-rendering
-// reads. Persistence is NOT owned here: the useTravel hook continues to write
-// through lib/travel.ts's save*/clear* functions on the same events as before;
-// this store initializes from those same load* functions.
+// Shared player position + travel state, read by the map and by systems outside it (the NPC
+// pursuit AI) through a selector, or getState() for reads that shouldn't re-render. The position
+// moves every animation frame while traveling, so the save is deferred (see lib/save.ts).
 type TravelStore = {
   position: CharacterPosition;
   travel: TravelState | null;
@@ -22,12 +16,35 @@ type TravelStore = {
   setTravel: (travel: TravelState | null) => void;
 };
 
-export const useTravelStore = create<TravelStore>((set) => ({
-  position: loadCharacterPosition() ?? PLAYER_HOME,
-  travel: loadTravelState(),
-  setPosition: (position) => set({ position }),
-  setTravel: (travel) => set({ travel }),
-}));
+const KEY = "tracer:travel-store";
+
+export const useTravelStore = create<TravelStore>()(
+  persist(
+    (set) => ({
+      position: PLAYER_HOME,
+      travel: null,
+      setPosition: (position) => set({ position }),
+      setTravel: (travel) => set({ travel }),
+    }),
+    {
+      name: KEY,
+      version: 1,
+      storage: deferredSaveStorage<Pick<TravelStore, "position" | "travel">>(),
+      partialize: (s) => ({ position: s.position, travel: s.travel }),
+    }
+  )
+);
+
+const legacyTravel = takeLegacySave<TravelState>("tracer:travel", KEY);
+const legacyPosition = takeLegacySave<CharacterPosition>("tracer:position", KEY);
+if (legacyTravel || legacyPosition) {
+  useTravelStore.setState({
+    // Trips saved before per-leg animation have no `legs`: drop them.
+    travel: Array.isArray(legacyTravel?.legs) ? legacyTravel : null,
+    position: legacyPosition ?? PLAYER_HOME,
+  });
+  flushSave();
+}
 
 // Where the player is committed to being: the travel destination's coordinates
 // while traveling, otherwise the current position (idle, or stationary in a POI

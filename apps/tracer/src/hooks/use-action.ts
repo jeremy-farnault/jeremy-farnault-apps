@@ -1,13 +1,8 @@
 "use client";
 
-import {
-  type TimedActionState,
-  clearActionState,
-  getActionProgress,
-  loadActionState,
-  saveActionState,
-} from "@/lib/action";
-import { loadTravelState } from "@/lib/travel";
+import { type TimedActionState, getActionProgress } from "@/lib/action";
+import { useActionStore } from "@/stores/action-store";
+import { useTravelStore } from "@/stores/travel-store";
 import { useEffect, useRef, useState } from "react";
 
 export function useAction(onComplete?: (finalT: number, state: TimedActionState) => void) {
@@ -16,11 +11,9 @@ export function useAction(onComplete?: (finalT: number, state: TimedActionState)
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
-  const [action, setAction] = useState<TimedActionState | null>(() => loadActionState());
-  const [t, setT] = useState<number>(() => {
-    const loaded = loadActionState();
-    return loaded ? getActionProgress(loaded).t : 0;
-  });
+  const action = useActionStore((s) => s.action);
+  const setAction = useActionStore((s) => s.setAction);
+  const [t, setT] = useState<number>(() => (action ? getActionProgress(action).t : 0));
 
   useEffect(() => {
     if (!action) {
@@ -32,7 +25,6 @@ export function useAction(onComplete?: (finalT: number, state: TimedActionState)
       const progress = getActionProgress(state);
       setT(progress.t);
       if (progress.t >= 1) {
-        clearActionState();
         setAction(null);
         onCompleteRef.current?.(1, state);
       }
@@ -41,25 +33,23 @@ export function useAction(onComplete?: (finalT: number, state: TimedActionState)
     tick(action);
     const id = setInterval(() => tick(action), 1000);
     return () => clearInterval(id);
-  }, [action]);
+  }, [action, setAction]);
 
   // `startedAt` can be back-dated (e.g. resolving an offline catch) so the tick
   // fast-forwards a fight that came due while the app was closed.
   function startAction(params: Omit<TimedActionState, "startedAt">, startedAt?: number): boolean {
-    if (loadTravelState()) return false;
-    if (action) return false;
-    const state: TimedActionState = { ...params, startedAt: startedAt ?? Date.now() };
-    saveActionState(state);
-    setAction(state);
+    if (useTravelStore.getState().travel) return false;
+    if (useActionStore.getState().action) return false;
+    setAction({ ...params, startedAt: startedAt ?? Date.now() });
     return true;
   }
 
   function stopAction(): number {
-    if (!action) return 0;
-    const { t: finalT } = getActionProgress(action);
-    clearActionState();
+    const current = useActionStore.getState().action;
+    if (!current) return 0;
+    const { t: finalT } = getActionProgress(current);
     setAction(null);
-    onCompleteRef.current?.(finalT, action);
+    onCompleteRef.current?.(finalT, current);
     return finalT;
   }
 
