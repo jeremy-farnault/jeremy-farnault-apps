@@ -7,14 +7,17 @@ import type { CharacterPosition, TravelLeg } from "@/lib/travel";
 
 type LngLat = { longitude: number; latitude: number };
 
-// A player standing within this distance of an interactable POI is "safe":
-// pursuing NPCs wait outside rather than confront (no fights in shops/schools).
-// Matches the action-proximity threshold used for POI interactions.
-const SAFE_POI_RADIUS_M = 30;
+// Within this distance of a POI the player can act there, and is "safe": pursuing NPCs wait
+// outside rather than confront (no fights in shops or schools).
+export const POI_RADIUS_M = 30;
+
+export function isNearPoi(pos: LngLat, poi: LngLat): boolean {
+  return distanceMeters(pos, poi) < POI_RADIUS_M;
+}
 
 // True when the player is at (within safe radius of) any interactable POI.
 export function isAtPoi(pos: LngLat): boolean {
-  return POIS.some((p) => p.category !== "npc" && distanceMeters(pos, p) <= SAFE_POI_RADIUS_M);
+  return POIS.some((p) => p.category !== "npc" && distanceMeters(pos, p) <= POI_RADIUS_M);
 }
 
 // True when the player is within the NPC's detection radius of its post (the

@@ -3,7 +3,6 @@
 import type { Poi } from "@/config/game";
 import { flushSave } from "@/lib/save";
 import {
-  type CharacterPosition,
   type TravelLeg,
   type TravelState,
   getElapsedSeconds,
@@ -12,7 +11,7 @@ import {
   totalDurationSeconds,
 } from "@/lib/travel";
 import { useActionStore } from "@/stores/action-store";
-import { teleportTo, useTravelStore } from "@/stores/travel-store";
+import { useTravelStore } from "@/stores/travel-store";
 import { useEffect, useRef } from "react";
 
 export function useTravel(onArrive?: (state: TravelState) => void) {
@@ -62,18 +61,11 @@ export function useTravel(onArrive?: (state: TravelState) => void) {
     flushSave();
   }
 
-  // Instantly move the player to a position (e.g. ejected home after a defeat,
-  // or finalized at an offline arrival point). Cancels any in-progress travel.
-  function teleport(pos: CharacterPosition) {
-    teleportTo(pos);
-  }
-
   return {
     characterPosition,
     isActive: travel !== null,
     startTravel,
     stopTravel,
-    teleport,
     travel,
   };
 }
