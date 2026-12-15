@@ -1,6 +1,13 @@
 "use client";
 
-import { applyDecay, defaultStats, pumpAttribute } from "@/lib/stats";
+import {
+  applyDamage,
+  applyDecay,
+  defaultStats,
+  pumpAttribute,
+  restVitals,
+  restoreVitals,
+} from "@/lib/stats";
 import type { Attributes, CharacterStats } from "@/lib/stats";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -30,27 +37,11 @@ export const useCharacterStore = create<CharacterState>()(
 
       earnMoney: (amount) => set({ money: get().money + amount }),
 
-      restoreStats: (hunger, thirst) =>
-        set({
-          hunger: Math.min(100, get().hunger + hunger),
-          thirst: Math.min(100, get().thirst + thirst),
-        }),
+      restoreStats: (hunger, thirst) => set(restoreVitals(get(), hunger, thirst)),
 
-      rest: (shieldAmount, healthAmount) =>
-        set({
-          shield: Math.min(get().vigor, get().shield + shieldAmount),
-          health: Math.min(100, get().health + healthAmount),
-        }),
+      rest: (shieldAmount, healthAmount) => set(restVitals(get(), shieldAmount, healthAmount)),
 
-      takeDamage: (amount) => {
-        const { shield, health } = get();
-        const shieldDamage = Math.min(shield, amount);
-        const healthDamage = amount - shieldDamage;
-        set({
-          shield: shield - shieldDamage,
-          health: Math.max(0, health - healthDamage),
-        });
-      },
+      takeDamage: (amount) => set(applyDamage(get(), amount)),
 
       gainAttribute: (name, delta) => set(pumpAttribute(get(), name, delta)),
 

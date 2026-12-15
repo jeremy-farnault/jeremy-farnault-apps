@@ -1,36 +1,27 @@
 "use client";
 
 import {
-  CONFRONT_CONFIG,
-  EXPLORE_CONFIG,
   ITEM_CATALOGUE,
   MEAL_CONFIG,
-  REST_CONFIG,
-  STUDY_CONFIG,
   TRAIN_MIGHT_CONFIG,
   TRAIN_VIGOR_CONFIG,
 } from "@/config/economy";
-import { activeVehicle, activeWeaponMight } from "@/config/equipment";
-import {
-  HOME_POI,
-  MAP_INITIAL_VIEW,
-  PLAYER_HOME,
-  POIS,
-  REGIONS,
-  TOKYO_BOUNDS,
-} from "@/config/game";
+import { activeVehicle } from "@/config/equipment";
+import { HOME_POI, MAP_INITIAL_VIEW, POIS, TOKYO_BOUNDS } from "@/config/game";
 import type { GenericPoi, Poi } from "@/config/game";
 import { LINES } from "@/config/lines";
 import { NPCS } from "@/config/npcs";
 import { ZONES, effectiveOwner, zoneStyle } from "@/config/zones";
-import { useAction } from "@/hooks/use-action";
+import { useGameAction } from "@/hooks/use-game-action";
 import { useNpcPursuit } from "@/hooks/use-npc-pursuit";
 import { useTravel } from "@/hooks/use-travel";
+import { ACTION_TABLE } from "@/lib/action";
 import { formatDistance, formatDuration } from "@/lib/directions";
 import type { RouteProfile, RouteResult } from "@/lib/directions";
 import { distanceMeters } from "@/lib/geo";
 import { log } from "@/lib/log";
 import { detectsPlayer, isAtPoi, isInZone, npcZone } from "@/lib/pursuit";
+import { formatYen } from "@/lib/resolve-action";
 import { fetchRoute } from "@/lib/route-client";
 import { fetchTransitRoute } from "@/lib/transit";
 import type { TransitLeg, TransitPlan } from "@/lib/transit";
@@ -61,21 +52,6 @@ import { NpcMarker } from "./npc-marker";
 import { PoiMarkers } from "./poi-markers";
 import { SelectionPopup } from "./selection-popup";
 import { TerritoryZone } from "./territory-zone";
-
-const ACTION_LABELS: Record<string, string> = {
-  meal: "Eating",
-  work: "Working",
-  explore: "Exploring…",
-  study: "Studying…",
-  "train-vigor": "Training…",
-  "train-might": "Training…",
-  rest: "Resting…",
-  confront: "Confronting…",
-};
-
-function formatYen(n: number): string {
-  return `¥${n.toLocaleString("ja-JP")}`;
-}
 
 function LineBadge({ lineId }: { lineId: string }) {
   const line = LINES.find((l) => l.id === lineId);
@@ -161,18 +137,11 @@ export function GameMap({ characterSelected }: GameMapProps) {
   const money = useCharacterStore((s) => s.money);
   const knowledge = useCharacterStore((s) => s.knowledge);
   const health = useCharacterStore((s) => s.health);
-  const might = useCharacterStore((s) => s.might);
   const equipmentItems = useEquipmentStore((s) => s.items);
   const activeVeh = activeVehicle(equipmentItems, PLAYER_ACTOR_ID);
   const spendMoney = useCharacterStore((s) => s.spendMoney);
-  const restoreStats = useCharacterStore((s) => s.restoreStats);
-  const rest = useCharacterStore((s) => s.rest);
-  const takeDamage = useCharacterStore((s) => s.takeDamage);
-  const earnMoney = useCharacterStore((s) => s.earnMoney);
-  const gainAttribute = useCharacterStore((s) => s.gainAttribute);
   const discoveredRegionIds = useRegionStore((s) => s.discoveredRegionIds);
   const capturedZoneIds = useZoneStore((s) => s.capturedZoneIds);
-  const captureZone = useZoneStore((s) => s.capture);
   const enabledCategories = useFilterStore((s) => s.enabledCategories);
   const enabledLines = useFilterStore((s) => s.enabledLines);
   const pendingSelectionId = useSelectionStore((s) => s.pendingSelectionId);
@@ -180,143 +149,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
   const requestCharacterFocus = useSelectionStore((s) => s.requestCharacterFocus);
   const clearPending = useSelectionStore((s) => s.clearPending);
   const mapRef = useRef<MapRef | null>(null);
-  const { action, t, startAction, stopAction } = useAction((finalT, state) => {
-    const cut = finalT < 1 ? " (cut short)" : "";
-    if (state.type === "meal") {
-      const before = useCharacterStore.getState();
-      restoreStats(Math.floor(finalT * state.maxStatA), Math.floor(finalT * state.maxStatB));
-      const after = useCharacterStore.getState();
-      const gains = [
-        after.hunger - before.hunger >= 1
-          ? `+${Math.round(after.hunger - before.hunger)} hunger`
-          : null,
-        after.thirst - before.thirst >= 1
-          ? `+${Math.round(after.thirst - before.thirst)} thirst`
-          : null,
-      ].filter(Boolean);
-      const segments = [`Ate a meal${cut}`];
-      if (state.prepaidCost > 0) segments.push(`−${formatYen(state.prepaidCost)}`);
-      if (gains.length) segments.push(gains.join(", "));
-      log({ category: "meal", message: segments.join(" · ") });
-    } else if (state.type === "work") {
-      const earned = Math.floor(finalT * state.maxStatA);
-      earnMoney(earned);
-      log({ category: "work", message: `Worked a shift${cut} · +${formatYen(earned)}` });
-    } else if (state.type === "explore" && finalT === 1 && state.unlocksRegionId) {
-      const regionId = state.unlocksRegionId;
-      if (!useRegionStore.getState().discoveredRegionIds.includes(regionId)) {
-        useRegionStore.getState().discover(regionId);
-        const label = REGIONS.find((r) => r.id === regionId)?.label ?? regionId;
-        log({ category: "discovery", message: `Discovered ${label}`, toast: "default" });
-      }
-    } else if (state.type === "study") {
-      const before = useCharacterStore.getState().knowledge;
-      gainAttribute("knowledge", Math.round(finalT * state.maxStatA));
-      const gain = useCharacterStore.getState().knowledge - before;
-      const segments = [`Studied${cut}`];
-      if (gain > 0) segments.push(`+${gain} Knowledge`);
-      log({ category: "study", message: segments.join(" · ") });
-    } else if (state.type === "train-vigor") {
-      const before = useCharacterStore.getState().vigor;
-      gainAttribute("vigor", Math.round(finalT * state.maxStatA));
-      const gain = useCharacterStore.getState().vigor - before;
-      const segments = [`Trained at the gym${cut}`];
-      if (state.prepaidCost > 0) segments.push(`−${formatYen(state.prepaidCost)}`);
-      if (gain > 0) segments.push(`+${gain} Vigor`);
-      log({ category: "train", message: segments.join(" · ") });
-    } else if (state.type === "train-might") {
-      const before = useCharacterStore.getState().might;
-      gainAttribute("might", Math.round(finalT * state.maxStatA));
-      const gain = useCharacterStore.getState().might - before;
-      const segments = [`Trained at the dojo${cut}`];
-      if (state.prepaidCost > 0) segments.push(`−${formatYen(state.prepaidCost)}`);
-      if (gain > 0) segments.push(`+${gain} Might`);
-      log({ category: "train", message: segments.join(" · ") });
-    } else if (state.type === "rest") {
-      const before = useCharacterStore.getState();
-      rest(Math.floor(finalT * state.maxStatA), Math.floor(finalT * state.maxStatB));
-      const after = useCharacterStore.getState();
-      const gains = [
-        after.health - before.health >= 1
-          ? `+${Math.round(after.health - before.health)} health`
-          : null,
-        after.shield - before.shield >= 1
-          ? `+${Math.round(after.shield - before.shield)} shield`
-          : null,
-      ].filter(Boolean);
-      const segments = [`Rested${cut}`];
-      if (gains.length) segments.push(gains.join(", "));
-      log({ category: "rest", message: segments.join(" · ") });
-    } else if (state.type === "confront") {
-      const npc = state.npcId ? NPCS.find((n) => n.id === state.npcId) : undefined;
-      const before = useCharacterStore.getState();
-      const hpBefore = before.health + before.shield;
-      const lostSince = () => {
-        const after = useCharacterStore.getState();
-        return Math.round(hpBefore - (after.health + after.shield));
-      };
-
-      const prefix = state.offline ? "While away — " : "";
-
-      let won = false;
-      if (finalT < 1) {
-        // Fled mid-fight — no roll, no capture, but not free either.
-        takeDamage(CONFRONT_CONFIG.minDamage);
-      } else if (npc) {
-        const effectiveMight =
-          might + activeWeaponMight(useEquipmentStore.getState().items, PLAYER_ACTOR_ID);
-        won = Math.random() < effectiveMight / (effectiveMight + npc.might);
-        if (won) {
-          takeDamage(CONFRONT_CONFIG.minDamage);
-          const zone = ZONES.find((z) => typeof z.owner === "object" && z.owner.npcId === npc.id);
-          if (zone) captureZone(zone.id);
-          const zoneName = zone?.name ?? "the zone";
-          log({
-            category: "confront",
-            message: `${prefix}Won the fight for ${zoneName} · −${lostSince()} HP`,
-            toast: "success",
-          });
-        } else {
-          const range = CONFRONT_CONFIG.maxDamage - CONFRONT_CONFIG.minDamage + 1;
-          takeDamage(CONFRONT_CONFIG.minDamage + Math.floor(Math.random() * range));
-        }
-      }
-
-      const defeated = !won && useCharacterStore.getState().health === 0;
-
-      if (!won) {
-        log({
-          category: "confront",
-          message: defeated
-            ? `${prefix}Defeated — dragged back to home turf · −${lostSince()} HP`
-            : finalT < 1
-              ? `${prefix}Fled the fight · −${lostSince()} HP`
-              : `${prefix}Lost the fight · −${lostSince()} HP`,
-          toast: "error",
-        });
-      }
-
-      if (npc) {
-        if (won) {
-          // Zone captured — NPC leaves visibleNpcs; drop its pursuit state.
-          usePursuitStore.getState().clear(npc.id);
-        } else {
-          // Survived or defeated — NPC returns to its post and can't re-detect
-          // for the cooldown window.
-          usePursuitStore.getState().setCooldown(npc.id, Date.now() + CONFRONT_CONFIG.cooldownMs);
-          const live = usePursuitStore.getState().byId[npc.id]?.livePosition ?? {
-            longitude: npc.longitude,
-            latitude: npc.latitude,
-          };
-          usePursuitStore
-            .getState()
-            .set(npc.id, { status: "returning", livePosition: live, route: null, target: null });
-        }
-      }
-
-      if (defeated) teleport(PLAYER_HOME);
-    }
-  });
+  const { action, t, beginAction, stopAction } = useGameAction();
   const [shopOpen, setShopOpen] = useState(false);
   const [equipmentShop, setEquipmentShop] = useState<GenericPoi | null>(null);
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null);
@@ -402,97 +235,43 @@ export function GameMap({ characterSelected }: GameMapProps) {
   function handleWork(poi: Poi) {
     if (poi.category !== "work") return;
     setSelectedPoi(null);
-    const { shiftDuration, ratePerHour } = poi.job;
-    startAction({
-      type: "work",
-      duration: shiftDuration,
-      prepaidCost: 0,
-      maxStatA: ratePerHour * (shiftDuration / 3600),
-      maxStatB: 0,
-    });
+    beginAction("work", { job: poi.job });
   }
 
   function handleEat(_poi: Poi) {
     setSelectedPoi(null);
-    if (!spendMoney(MEAL_CONFIG.cost)) return;
-    startAction({
-      type: "meal",
-      duration: MEAL_CONFIG.duration,
-      prepaidCost: MEAL_CONFIG.cost,
-      maxStatA: MEAL_CONFIG.maxHungerRestore,
-      maxStatB: MEAL_CONFIG.maxThirstRestore,
-    });
+    beginAction("meal");
   }
 
   function handleExplore(p: Poi) {
     if (p.category !== "station") return;
     setSelectedPoi(null);
-    startAction({
-      type: "explore",
-      duration: EXPLORE_CONFIG.duration,
-      prepaidCost: 0,
-      maxStatA: 0,
-      maxStatB: 0,
-      unlocksRegionId: p.unlocksRegionId,
-    });
+    beginAction("explore", { unlocksRegionId: p.unlocksRegionId });
   }
 
   function handleStudy(_poi: Poi) {
     setSelectedPoi(null);
-    startAction({
-      type: "study",
-      duration: STUDY_CONFIG.duration,
-      prepaidCost: 0,
-      maxStatA: STUDY_CONFIG.maxAttributeGain,
-      maxStatB: 0,
-    });
+    beginAction("study");
   }
 
   function handleTrainVigor(_poi: Poi) {
     setSelectedPoi(null);
-    if (!spendMoney(TRAIN_VIGOR_CONFIG.cost)) return;
-    startAction({
-      type: "train-vigor",
-      duration: TRAIN_VIGOR_CONFIG.duration,
-      prepaidCost: TRAIN_VIGOR_CONFIG.cost,
-      maxStatA: TRAIN_VIGOR_CONFIG.maxAttributeGain,
-      maxStatB: 0,
-    });
+    beginAction("train-vigor");
   }
 
   function handleTrainMight(_poi: Poi) {
     setSelectedPoi(null);
-    if (!spendMoney(TRAIN_MIGHT_CONFIG.cost)) return;
-    startAction({
-      type: "train-might",
-      duration: TRAIN_MIGHT_CONFIG.duration,
-      prepaidCost: TRAIN_MIGHT_CONFIG.cost,
-      maxStatA: TRAIN_MIGHT_CONFIG.maxAttributeGain,
-      maxStatB: 0,
-    });
+    beginAction("train-might");
   }
 
   function handleRest(_poi: Poi) {
     setSelectedPoi(null);
-    startAction({
-      type: "rest",
-      duration: REST_CONFIG.duration,
-      prepaidCost: REST_CONFIG.cost,
-      maxStatA: REST_CONFIG.maxShieldRestore,
-      maxStatB: REST_CONFIG.maxHealthRestore,
-    });
+    beginAction("rest");
   }
 
   function handleConfront(poi: Poi) {
     setSelectedPoi(null);
-    startAction({
-      type: "confront",
-      duration: CONFRONT_CONFIG.duration,
-      prepaidCost: CONFRONT_CONFIG.cost,
-      maxStatA: 0,
-      maxStatB: 0,
-      npcId: poi.id,
-    });
+    beginAction("confront", { npcId: poi.id });
   }
 
   // Derived active transit plan: selected mode when both, else the single plan,
@@ -583,20 +362,12 @@ export function GameMap({ characterSelected }: GameMapProps) {
   });
 
   // A pursuing NPC reaching the player in the open fires this once → start the
-  // forced confront, interrupting travel first (startAction refuses during travel).
+  // forced confront, interrupting travel first (beginAction refuses during travel).
   useNpcPursuit(visibleNpcs, (npcId) => {
     const npc = NPCS.find((n) => n.id === npcId);
     if (!npc) return;
     if (isActive) stopTravel();
-    const started = startAction({
-      type: "confront",
-      duration: CONFRONT_CONFIG.duration,
-      prepaidCost: CONFRONT_CONFIG.cost,
-      maxStatA: 0,
-      maxStatB: 0,
-      npcId: npc.id,
-      forced: true,
-    });
+    const started = beginAction("confront", { npcId: npc.id, forced: true });
     if (started) {
       const live = usePursuitStore.getState().byId[npc.id]?.livePosition ?? {
         longitude: npc.longitude,
@@ -672,17 +443,9 @@ export function GameMap({ characterSelected }: GameMapProps) {
       const playerArrival = tState
         ? tState.resumedAt + totalDurationSeconds(tState.legs) * 1000
         : routeEnd;
-      const started = startAction(
-        {
-          type: "confront",
-          duration: CONFRONT_CONFIG.duration,
-          prepaidCost: CONFRONT_CONFIG.cost,
-          maxStatA: 0,
-          maxStatB: 0,
-          npcId,
-          forced: true,
-          offline: true,
-        },
+      const started = beginAction(
+        "confront",
+        { npcId, forced: true, offline: true },
         Math.max(routeEnd, playerArrival)
       );
       if (started) {
@@ -956,7 +719,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-(--hud-ink)">
-                {ACTION_LABELS[action.type] ?? action.type}
+                {ACTION_TABLE[action.type].busyLabel}
               </p>
               <p className="text-xs text-(--hud-text-muted) tabular-nums">
                 {formatMMSS(Math.round(t * action.duration))} / {formatMMSS(action.duration)}

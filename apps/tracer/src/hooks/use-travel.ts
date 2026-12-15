@@ -12,7 +12,7 @@ import {
   totalDurationSeconds,
 } from "@/lib/travel";
 import { useActionStore } from "@/stores/action-store";
-import { useTravelStore } from "@/stores/travel-store";
+import { teleportTo, useTravelStore } from "@/stores/travel-store";
 import { useEffect, useRef } from "react";
 
 export function useTravel(onArrive?: (state: TravelState) => void) {
@@ -65,9 +65,7 @@ export function useTravel(onArrive?: (state: TravelState) => void) {
   // Instantly move the player to a position (e.g. ejected home after a defeat,
   // or finalized at an offline arrival point). Cancels any in-progress travel.
   function teleport(pos: CharacterPosition) {
-    setTravel(null);
-    setPosition(pos);
-    flushSave();
+    teleportTo(pos);
   }
 
   return {

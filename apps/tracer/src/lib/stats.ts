@@ -53,11 +53,42 @@ export function applyDecay(stats: CharacterStats): CharacterStats {
 
 // Increment an attribute by `delta`, clamped to [0, 100] and rounded to int.
 // Returns a new CharacterStats; immutable, matches applyDecay's pattern.
-export function pumpAttribute(
-  stats: CharacterStats,
+export function pumpAttribute<S extends Attributes>(
+  stats: S,
   name: keyof Attributes,
   delta: number
-): CharacterStats {
+): S {
   const next = Math.max(0, Math.min(100, Math.round(stats[name] + delta)));
   return { ...stats, [name]: next };
+}
+
+// The vitals and attributes that actions change, without the decay clock.
+export type ActorStats = Omit<CharacterStats, "lastComputedAt">;
+
+// Eating and drinking: hunger and thirst, each capped at 100.
+export function restoreVitals<S extends ActorStats>(stats: S, hunger: number, thirst: number): S {
+  return {
+    ...stats,
+    hunger: Math.min(100, stats.hunger + hunger),
+    thirst: Math.min(100, stats.thirst + thirst),
+  };
+}
+
+// Resting: the shield fills up to the current vigor, health up to 100.
+export function restVitals<S extends ActorStats>(stats: S, shield: number, health: number): S {
+  return {
+    ...stats,
+    shield: Math.min(stats.vigor, stats.shield + shield),
+    health: Math.min(100, stats.health + health),
+  };
+}
+
+// Damage takes the shield first, then health, which stops at 0.
+export function applyDamage<S extends ActorStats>(stats: S, amount: number): S {
+  const shieldDamage = Math.min(stats.shield, amount);
+  return {
+    ...stats,
+    shield: stats.shield - shieldDamage,
+    health: Math.max(0, stats.health - (amount - shieldDamage)),
+  };
 }
