@@ -1,10 +1,10 @@
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { checkBearer, getTrustedUserId } from "./auth";
 import type { BrokerConfig } from "./config";
-import { requestOllamaToolDecision, streamOllamaChat } from "./ollama";
+import { streamOllamaChat, streamOllamaTurn } from "./ollama";
 import { withPersona } from "./persona";
 import { TOOL_REGISTRY, selectToolsForMessage } from "./tools";
-import type { BrokerStreamEvent, ChatMessage, ChatRequestBody } from "./types";
+import type { BrokerStreamEvent, ChatMessage, ChatRequestBody, ToolCall } from "./types";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -98,61 +98,47 @@ function latestUserMessage(messages: ChatMessage[]): string {
   return "";
 }
 
-async function resolveMessagesForFinalAnswer(
+/**
+ * Answers a message in one generation when it can: the model's first turn is streamed with the
+ * relevant tools offered, and if it answers in text, that text is the answer. Only when it asks
+ * for a tool does a second turn run, with the tool's result.
+ */
+async function answer(
+  res: ServerResponse,
   config: BrokerConfig,
   model: string,
   userId: string,
   personaMessages: ChatMessage[],
-  signal: AbortSignal
-): Promise<{
-  messages: ChatMessage[];
-  toolUsed: string | null;
-  toolArguments: string | null;
-}> {
+  signal: AbortSignal,
+  onFirstByte: () => void
+): Promise<void> {
   // Offer only the tools relevant to this message; handing the small local
   // model the whole set makes it stop calling any tool at all.
   const offeredTools = selectToolsForMessage(latestUserMessage(personaMessages));
 
+  let answered = false;
+  let toolCall: ToolCall | undefined;
   try {
-    const decision = await requestOllamaToolDecision(
+    for await (const chunk of streamOllamaTurn(
       config.ollamaUrl,
       model,
       personaMessages,
       offeredTools,
       signal
-    );
-
-    // Diagnostic: which tools were offered and which the model chose, so we can
-    // tell "model chose no tool" from "tool-decision request errored".
-    console.log(
-      JSON.stringify({
-        toolDecision: {
-          offered: offeredTools.map((tool) => tool.function.name),
-          returned: decision.toolCalls.map((call) => call.function.name),
-        },
-      })
-    );
-
-    const toolCall = decision.toolCalls[0];
-    const tool = toolCall ? TOOL_REGISTRY.get(toolCall.function.name) : undefined;
-    if (toolCall && tool) {
-      const toolResultContent = await tool.execute(userId, toolCall.function.arguments);
-      return {
-        messages: [
-          ...personaMessages,
-          { role: "assistant", content: "", tool_calls: [toolCall] },
-          { role: "tool", content: toolResultContent },
-        ],
-        toolUsed: toolCall.function.name,
-        toolArguments: stringifyToolArguments(toolCall.function.arguments),
-      };
+    )) {
+      if (chunk.type === "content") {
+        onFirstByte();
+        answered = true;
+        writeEvent(res, { type: "token", content: chunk.text });
+      } else if (!answered && !toolCall) {
+        toolCall = chunk.calls[0];
+      }
     }
   } catch (error) {
-    // Tool-decision phase failed for any reason (Ollama error, e.g. the
-    // model doesn't support tools, network error, unexpected shape) — fall
-    // back to a normal answer rather than breaking the request. Log the reason
-    // so a hard failure (e.g. Ollama rejecting the tools payload) is visible
-    // instead of silently degrading every request to no-tool.
+    // Once text has reached the user, a failure ends the answer with an error event.
+    if (answered) throw error;
+    // Otherwise (Ollama error, e.g. the model doesn't support tools, network error) fall back
+    // to a plain answer, and log why so a hard failure doesn't silently disable every tool.
     console.log(
       JSON.stringify({
         toolDecisionError: error instanceof Error ? error.message : String(error),
@@ -160,7 +146,47 @@ async function resolveMessagesForFinalAnswer(
     );
   }
 
-  return { messages: personaMessages, toolUsed: null, toolArguments: null };
+  // Which tools were offered and which the model chose, to tell "chose no tool" from a failure.
+  console.log(
+    JSON.stringify({
+      userId,
+      model,
+      toolDecision: {
+        offered: offeredTools.map((tool) => tool.function.name),
+        returned: toolCall?.function.name ?? null,
+      },
+    })
+  );
+  if (answered) return;
+
+  let messages = personaMessages;
+  const tool = toolCall ? TOOL_REGISTRY.get(toolCall.function.name) : undefined;
+  if (toolCall && tool) {
+    try {
+      const toolResultContent = await tool.execute(userId, toolCall.function.arguments);
+      const toolArguments = stringifyToolArguments(toolCall.function.arguments);
+      writeEvent(res, {
+        type: "tool",
+        name: toolCall.function.name,
+        ...(toolArguments ? { arguments: toolArguments } : {}),
+      });
+      messages = [
+        ...personaMessages,
+        { role: "assistant", content: "", tool_calls: [toolCall] },
+        { role: "tool", content: toolResultContent },
+      ];
+    } catch (error) {
+      console.log(
+        JSON.stringify({ toolError: error instanceof Error ? error.message : String(error) })
+      );
+    }
+  }
+
+  // After a tool (or an unknown tool, or a failed first turn): the answer, streamed.
+  for await (const token of streamOllamaChat(config.ollamaUrl, model, messages, signal)) {
+    onFirstByte();
+    writeEvent(res, { type: "token", content: token });
+  }
 }
 
 // Generic (tool-agnostic) rendering of the model's raw arguments for the client
@@ -244,42 +270,15 @@ async function handleChat(
   });
 
   try {
-    const personaMessages = withPersona(messages);
-    const {
-      messages: messagesForFinalAnswer,
-      toolUsed,
-      toolArguments,
-    } = await resolveMessagesForFinalAnswer(
+    await answer(
+      res,
       config,
       model,
       userId,
-      personaMessages,
-      controller.signal
+      withPersona(messages),
+      controller.signal,
+      stopHeartbeat // real tokens are flowing now
     );
-
-    console.log(JSON.stringify({ userId, model, toolUsed }));
-
-    if (toolUsed) {
-      writeEvent(res, {
-        type: "tool",
-        name: toolUsed,
-        ...(toolArguments ? { arguments: toolArguments } : {}),
-      });
-    }
-
-    const iterator = streamOllamaChat(
-      config.ollamaUrl,
-      model,
-      messagesForFinalAnswer,
-      controller.signal
-    );
-
-    let result = await iterator.next();
-    stopHeartbeat(); // real tokens are flowing now
-    while (!result.done) {
-      writeEvent(res, { type: "token", content: result.value });
-      result = await iterator.next();
-    }
     writeEvent(res, { type: "done" });
   } catch {
     writeEvent(res, { type: "error", message: "Model backend error" });
