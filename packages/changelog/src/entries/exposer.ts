@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const exposerEntries: ChangelogEntry[] = [
   {
+    id: "exposer-lighter-portfolio",
+    date: "2026-12-15",
+    kind: "improved",
+    title: "Portfolios open faster",
+    description:
+      "A public portfolio page now downloads less than two thirds of what it did: the editor used to add and edit pieces loads only for the portfolio's owner.",
+    apps: ["exposer"],
+  },
+  {
     id: "exposer-mobile-post",
     date: "2026-10-10",
     kind: "fixed",
