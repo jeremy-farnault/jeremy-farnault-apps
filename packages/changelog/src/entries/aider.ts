@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const aiderEntries: ChangelogEntry[] = [
   {
+    id: "aider-local-today",
+    date: "2026-12-15",
+    kind: "fixed",
+    title: '"Today" means your day, even after midnight',
+    description:
+      'Aider now knows the date in Stockholm time, so just after midnight "today" no longer points at the day before.',
+    apps: ["aider"],
+  },
+  {
     id: "aider-faster-answers",
     date: "2026-12-15",
     kind: "improved",

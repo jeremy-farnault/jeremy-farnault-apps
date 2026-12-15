@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PERSONA_SYSTEM_PROMPT, withPersona } from "./persona";
+import { PERSONA_SYSTEM_PROMPT, localDay, withPersona } from "./persona";
 import type { ChatMessage } from "./types";
 
 describe("withPersona", () => {
@@ -26,5 +26,15 @@ describe("withPersona", () => {
       { role: "user", content: "hi" },
     ];
     expect(withPersona(messages)).toEqual(messages);
+  });
+});
+
+describe("localDay", () => {
+  it("uses the Stockholm day, not the UTC one, just after local midnight", () => {
+    expect(localDay(new Date("2026-08-22T22:30:00.000Z"))).toBe("2026-08-23");
+  });
+
+  it("matches the UTC day at midday", () => {
+    expect(localDay(new Date("2026-12-15T12:00:00.000Z"))).toBe("2026-12-15");
   });
 });
