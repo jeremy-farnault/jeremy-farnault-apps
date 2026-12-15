@@ -1,145 +1,58 @@
 "use client";
 
-import {
-  ITEM_CATALOGUE,
-  MEAL_CONFIG,
-  TRAIN_MIGHT_CONFIG,
-  TRAIN_VIGOR_CONFIG,
-} from "@/config/economy";
 import { activeVehicle } from "@/config/equipment";
 import { HOME_POI, MAP_INITIAL_VIEW, POIS, TOKYO_BOUNDS } from "@/config/game";
 import type { GenericPoi, Poi } from "@/config/game";
-import { LINES } from "@/config/lines";
 import { NPCS } from "@/config/npcs";
 import { ZONES, effectiveOwner, zoneStyle } from "@/config/zones";
 import { useGameAction } from "@/hooks/use-game-action";
 import { useNpcPursuit } from "@/hooks/use-npc-pursuit";
+import { useOfflineCatch } from "@/hooks/use-offline-catch";
+import { useRoutePlanner } from "@/hooks/use-route-planner";
 import { useTravel } from "@/hooks/use-travel";
-import { ACTION_TABLE } from "@/lib/action";
-import { formatDistance, formatDuration } from "@/lib/directions";
-import type { RouteProfile, RouteResult } from "@/lib/directions";
-import { distanceMeters } from "@/lib/geo";
 import { log } from "@/lib/log";
-import { detectsPlayer, isAtPoi, isInZone, npcZone } from "@/lib/pursuit";
-import { formatYen } from "@/lib/resolve-action";
-import { fetchRoute } from "@/lib/route-client";
-import { fetchTransitRoute } from "@/lib/transit";
-import type { TransitLeg, TransitPlan } from "@/lib/transit";
-import {
-  type CharacterPosition,
-  type TravelLeg,
-  getElapsedSeconds,
-  interpolateLegs,
-  totalDurationSeconds,
-} from "@/lib/travel";
-import { useActionStore } from "@/stores/action-store";
+import { type PoiActionKind, poiActionFor } from "@/lib/poi-action";
+import { detectsPlayer, isNearPoi } from "@/lib/pursuit";
 import { useCharacterStore } from "@/stores/character-store";
 import { PLAYER_ACTOR_ID, useEquipmentStore } from "@/stores/equipment-store";
 import { useFilterStore } from "@/stores/filter-store";
-import { useInventoryStore } from "@/stores/inventory-store";
 import { usePursuitStore } from "@/stores/pursuit-store";
 import { useRegionStore } from "@/stores/region-store";
 import { useSelectionStore } from "@/stores/selection-store";
-import { useTravelStore } from "@/stores/travel-store";
 import { useZoneStore } from "@/stores/zone-store";
 import { useEffect, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
 import MapGL, { Layer, Source } from "react-map-gl/mapbox";
+import { ActionHud } from "./action-hud";
 import { CharacterMarker } from "./character-marker";
 import { EquipmentShopModal } from "./equipment-shop-modal";
 import { HomeMarker } from "./home-marker";
+import { KonbiniModal } from "./konbini-modal";
 import { NpcMarker } from "./npc-marker";
 import { PoiMarkers } from "./poi-markers";
+import { RoutePanel } from "./route-panel";
 import { SelectionPopup } from "./selection-popup";
 import { TerritoryZone } from "./territory-zone";
-
-function LineBadge({ lineId }: { lineId: string }) {
-  const line = LINES.find((l) => l.id === lineId);
-  if (!line) return null;
-  return (
-    <span
-      // dark-mode-fixed: dark text on the line's own colour, in both modes.
-      className="inline-flex items-center justify-center rounded px-1.5 py-0.5 text-[10px] font-bold text-black"
-      style={{ backgroundColor: line.color }}
-    >
-      {line.code}
-    </span>
-  );
-}
-
-function renderTransitLeg(leg: TransitLeg, i: number) {
-  if (leg.kind === "walk") {
-    return (
-      <div key={i} className="flex items-center gap-2 text-xs text-(--hud-text-muted)">
-        <span>🚶</span>
-        <span>Walk {formatDuration(leg.durationSec)}</span>
-      </div>
-    );
-  }
-  if (leg.kind === "transfer") {
-    return (
-      <div key={i} className="flex items-center gap-2 text-xs text-(--hud-text-muted)">
-        <span>🔁</span>
-        <span>Transfer at {leg.from.label}</span>
-      </div>
-    );
-  }
-  const line = leg.line ? LINES.find((l) => l.id === leg.line) : undefined;
-  return (
-    <div key={i} className="flex items-center gap-2 text-xs text-(--hud-ink)">
-      <span>🚉</span>
-      {leg.line && <LineBadge lineId={leg.line} />}
-      <span className="truncate">
-        {line?.label ?? "Transit"}
-        {typeof leg.stopCount === "number" &&
-          `, ${leg.stopCount} stop${leg.stopCount === 1 ? "" : "s"}`}
-      </span>
-    </div>
-  );
-}
-
-function formatMMSS(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-const PROXIMITY_THRESHOLD_M = 30;
-
-function isNearPoi(
-  pos: { longitude: number; latitude: number },
-  poi: { longitude: number; latitude: number }
-): boolean {
-  return distanceMeters(pos, poi) < PROXIMITY_THRESHOLD_M;
-}
-
-function itemEffectLabel(hungerRestore: number, thirstRestore: number): string {
-  const parts: string[] = [];
-  if (hungerRestore > 0) parts.push(`+${hungerRestore} hunger`);
-  if (thirstRestore > 0) parts.push(`+${thirstRestore} thirst`);
-  return parts.join(" · ");
-}
 
 interface GameMapProps {
   characterSelected: boolean;
 }
 
+// The map and what's drawn on it. The game's rules live in lib/ (resolveAction, poiActionFor,
+// planOfflineCatches) and its flows in hooks/ (actions, routes, pursuit, offline catch-up).
 export function GameMap({ characterSelected }: GameMapProps) {
-  const { characterPosition, isActive, startTravel, stopTravel, teleport, travel } = useTravel(
-    (arrived) => {
-      const label =
-        arrived.destinationLabel ??
-        [...POIS, HOME_POI, ...NPCS].find((p) => p.id === arrived.destinationId)?.label ??
-        "your destination";
-      log({ category: "arrival", message: `Arrived at ${label}`, toast: "default" });
-    }
-  );
+  const { characterPosition, isActive, startTravel, stopTravel, travel } = useTravel((arrived) => {
+    const label =
+      arrived.destinationLabel ??
+      [...POIS, HOME_POI, ...NPCS].find((p) => p.id === arrived.destinationId)?.label ??
+      "your destination";
+    log({ category: "arrival", message: `Arrived at ${label}`, toast: "default" });
+  });
   const money = useCharacterStore((s) => s.money);
   const knowledge = useCharacterStore((s) => s.knowledge);
   const health = useCharacterStore((s) => s.health);
   const equipmentItems = useEquipmentStore((s) => s.items);
   const activeVeh = activeVehicle(equipmentItems, PLAYER_ACTOR_ID);
-  const spendMoney = useCharacterStore((s) => s.spendMoney);
   const discoveredRegionIds = useRegionStore((s) => s.discoveredRegionIds);
   const capturedZoneIds = useZoneStore((s) => s.capturedZoneIds);
   const enabledCategories = useFilterStore((s) => s.enabledCategories);
@@ -150,189 +63,53 @@ export function GameMap({ characterSelected }: GameMapProps) {
   const clearPending = useSelectionStore((s) => s.clearPending);
   const mapRef = useRef<MapRef | null>(null);
   const { action, t, beginAction, stopAction } = useGameAction();
+  const planner = useRoutePlanner({
+    position: characterPosition,
+    vehicle: activeVeh,
+    startTravel,
+    onDepart: requestCharacterFocus,
+  });
   const [shopOpen, setShopOpen] = useState(false);
   const [equipmentShop, setEquipmentShop] = useState<GenericPoi | null>(null);
   const [selectedPoi, setSelectedPoi] = useState<Poi | null>(null);
-  const [route, setRoute] = useState<RouteResult | null>(null);
-  const [routePoi, setRoutePoi] = useState<Poi | null>(null);
-  const [loading, setLoading] = useState(false);
-  const addInventoryItem = useInventoryStore((s) => s.add);
-  // The last "Go here" found no route: the panel says so until the next selection.
-  const [routeFailed, setRouteFailed] = useState(false);
-  const [travelMode, setTravelMode] = useState<"walking" | "transit">("walking");
-  const [transitPlans, setTransitPlans] = useState<
-    { best: TransitPlan; alternative: TransitPlan } | TransitPlan | null
-  >(null);
-  const [transitMode, setTransitMode] = useState<"best" | "alternative">("best");
-  const [transitLoading, setTransitLoading] = useState(false);
-  const [transitUnavailable, setTransitUnavailable] = useState(false);
-
-  function clearRouteContext() {
-    setRoute(null);
-    setRoutePoi(null);
-    setRouteFailed(false);
-    setTransitPlans(null);
-    setTransitMode("best");
-    setTransitUnavailable(false);
-    setTravelMode("walking");
-  }
 
   function selectPoi(poi: Poi | null) {
-    if (poi?.id !== routePoi?.id) clearRouteContext();
+    if (poi?.id !== planner.routePoi?.id) planner.clear();
     setSelectedPoi(poi);
   }
 
-  async function handleGoHere(poi: Poi) {
+  function handleGoHere(poi: Poi) {
     if (isActive || action) return;
     setSelectedPoi(null);
-    setTravelMode("walking");
-    setTransitPlans(null);
-    setTransitMode("best");
-    setTransitUnavailable(false);
-    setRouteFailed(false);
-    setLoading(true);
-    const profile: RouteProfile = activeVeh?.profile ?? "walking";
-    try {
-      let result = await fetchRoute(characterPosition, poi, profile);
-      // No route for the vehicle's profile → fall back to walking.
-      if (!result && profile !== "walking") {
-        result = await fetchRoute(characterPosition, poi, "walking");
-      }
-      setRoute(result);
-      setRoutePoi(result ? poi : null);
-      setRouteFailed(!result);
-    } finally {
-      setLoading(false);
+    void planner.planTo(poi);
+  }
+
+  function runPoiAction(kind: PoiActionKind) {
+    const poi = selectedPoi;
+    if (!poi) return;
+    setSelectedPoi(null);
+    switch (kind) {
+      case "konbini":
+        setShopOpen(true);
+        return;
+      case "equipment-shop":
+        if (poi.category !== "station" && poi.category !== "work") setEquipmentShop(poi);
+        return;
+      case "work":
+        if (poi.category === "work") beginAction("work", { job: poi.job });
+        return;
+      case "explore":
+        if (poi.category === "station") {
+          beginAction("explore", { unlocksRegionId: poi.unlocksRegionId });
+        }
+        return;
+      case "confront":
+        beginAction("confront", { npcId: poi.id });
+        return;
+      default:
+        beginAction(kind);
     }
   }
-
-  async function handleSelectTransit() {
-    setTravelMode("transit");
-    if (transitPlans || transitUnavailable || !routePoi) return;
-    setTransitLoading(true);
-    const result = await fetchTransitRoute(characterPosition, routePoi);
-    setTransitLoading(false);
-    if (!result) {
-      setTransitUnavailable(true);
-      setTravelMode("walking");
-      return;
-    }
-    setTransitPlans(result);
-    setTransitMode("best");
-  }
-
-  function handleShop(_poi: Poi) {
-    setSelectedPoi(null);
-    setShopOpen(true);
-  }
-
-  function handleEquipmentShop(poi: Poi) {
-    if (poi.category === "station" || poi.category === "work") return;
-    setSelectedPoi(null);
-    setEquipmentShop(poi);
-  }
-
-  function handleWork(poi: Poi) {
-    if (poi.category !== "work") return;
-    setSelectedPoi(null);
-    beginAction("work", { job: poi.job });
-  }
-
-  function handleEat(_poi: Poi) {
-    setSelectedPoi(null);
-    beginAction("meal");
-  }
-
-  function handleExplore(p: Poi) {
-    if (p.category !== "station") return;
-    setSelectedPoi(null);
-    beginAction("explore", { unlocksRegionId: p.unlocksRegionId });
-  }
-
-  function handleStudy(_poi: Poi) {
-    setSelectedPoi(null);
-    beginAction("study");
-  }
-
-  function handleTrainVigor(_poi: Poi) {
-    setSelectedPoi(null);
-    beginAction("train-vigor");
-  }
-
-  function handleTrainMight(_poi: Poi) {
-    setSelectedPoi(null);
-    beginAction("train-might");
-  }
-
-  function handleRest(_poi: Poi) {
-    setSelectedPoi(null);
-    beginAction("rest");
-  }
-
-  function handleConfront(poi: Poi) {
-    setSelectedPoi(null);
-    beginAction("confront", { npcId: poi.id });
-  }
-
-  // Derived active transit plan: selected mode when both, else the single plan,
-  // else null.
-  const activePlan: TransitPlan | null =
-    transitPlans === null
-      ? null
-      : "best" in transitPlans
-        ? transitPlans[transitMode]
-        : transitPlans;
-
-  function routeToTravelLegs(r: RouteResult): TravelLeg[] {
-    return [{ coordinates: r.geometry.coordinates, durationSec: r.duration }];
-  }
-
-  function planToTravelLegs(plan: TransitPlan): TravelLeg[] {
-    return plan.legs.map((l) => ({
-      coordinates: l.coordinates,
-      durationSec: l.durationSec,
-    }));
-  }
-
-  function planGeometry(plan: TransitPlan): RouteResult["geometry"] {
-    return {
-      type: "LineString",
-      coordinates: plan.legs.flatMap((l) => l.coordinates),
-    };
-  }
-
-  function handleConfirmTravel() {
-    if (!routePoi) return;
-    const dest = routePoi;
-    const legs =
-      travelMode === "transit" && activePlan
-        ? planToTravelLegs(activePlan)
-        : route
-          ? routeToTravelLegs(route)
-          : null;
-    if (!legs) return;
-    const origin = [...POIS, HOME_POI, ...NPCS].find(
-      (p) => p.id !== dest.id && isNearPoi(characterPosition, p)
-    );
-    const mode =
-      travelMode === "walking"
-        ? activeVeh
-          ? `by ${activeVeh.name.toLowerCase()}`
-          : "on foot"
-        : "by transit";
-    log({
-      category: "travel",
-      message: origin
-        ? `Left ${origin.label}, heading to ${dest.label} (${mode})`
-        : `Set off for ${dest.label} (${mode})`,
-    });
-    startTravel(dest, legs);
-    requestCharacterFocus();
-    clearRouteContext();
-  }
-
-  const activeGeometry =
-    travelMode === "transit" && activePlan ? planGeometry(activePlan) : (route?.geometry ?? null);
 
   const visiblePois = POIS.filter((p) => {
     // Home is rendered separately by HomeMarker.
@@ -383,81 +160,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
   });
   const pursuits = usePursuitStore((s) => s.byId);
 
-  // One-time offline reconciliation: an NPC that was chasing when the app closed
-  // may have caught the player during the gap. Runs once on mount (before the
-  // pursuit RAF's first frame), deriving the player's resume position from the
-  // persisted travel legs so it doesn't depend on the loop having ticked.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one-time resume pass
-  useEffect(() => {
-    const now = Date.now();
-    const savedAction = useActionStore.getState().action;
-    const activeConfront = savedAction?.type === "confront" ? savedAction.npcId : undefined;
-
-    const tState = useTravelStore.getState().travel;
-    let playerPos: CharacterPosition;
-    let stillTraveling = false;
-    if (tState) {
-      const elapsed = getElapsedSeconds(tState);
-      const total = totalDurationSeconds(tState.legs);
-      stillTraveling = elapsed < total;
-      playerPos = interpolateLegs(tState.legs, Math.min(elapsed, total));
-    } else {
-      playerPos = useTravelStore.getState().position;
-    }
-
-    for (const [npcId, rec] of Object.entries(usePursuitStore.getState().byId)) {
-      const alerted =
-        rec.status === "pursuing" ||
-        rec.status === "waiting" ||
-        rec.status === "caught" ||
-        rec.status === "confronting";
-      if (!alerted || npcId === activeConfront) continue;
-      const npc = NPCS.find((n) => n.id === npcId);
-      if (!npc) continue;
-
-      const routeEnd = rec.route
-        ? rec.route.resumedAt + totalDurationSeconds(rec.route.legs) * 1000
-        : now;
-      if (routeEnd > now || stillTraveling) continue; // not yet due / chase ongoing → live loop
-
-      const zone = npcZone(npc);
-      if (!zone || !isInZone(playerPos, zone)) {
-        usePursuitStore.getState().set(npcId, {
-          status: "returning",
-          livePosition: rec.livePosition,
-          route: null,
-          target: null,
-        });
-        continue;
-      }
-      if (isAtPoi(playerPos)) {
-        usePursuitStore
-          .getState()
-          .set(npcId, { status: "waiting", livePosition: playerPos, route: null, target: null });
-        continue;
-      }
-
-      // Exposed → resolve the offline catch. Finalize the arrival (clears travel
-      // so the confront can start) and back-date the fight to when it came due.
-      teleport(playerPos);
-      const playerArrival = tState
-        ? tState.resumedAt + totalDurationSeconds(tState.legs) * 1000
-        : routeEnd;
-      const started = beginAction(
-        "confront",
-        { npcId, forced: true, offline: true },
-        Math.max(routeEnd, playerArrival)
-      );
-      if (started) {
-        usePursuitStore.getState().set(npcId, {
-          status: "confronting",
-          livePosition: playerPos,
-          route: null,
-          target: null,
-        });
-      }
-    }
-  }, []);
+  useOfflineCatch(beginAction);
 
   // Opt-in confront targets the NPC's live (possibly moved) position.
   const selectedLivePos =
@@ -466,57 +169,13 @@ export function GameMap({ characterSelected }: GameMapProps) {
       : selectedPoi;
   const nearSelected = selectedLivePos ? isNearPoi(characterPosition, selectedLivePos) : false;
   const canAct = !isActive && !action && nearSelected && selectedPoi !== null;
+  const poiAction =
+    canAct && selectedPoi ? poiActionFor(selectedPoi, { money, knowledge, health }) : null;
   // Anchor the selection popup to the NPC's live position too.
   const popupPoi =
     selectedPoi && selectedPoi.category === "npc" && selectedLivePos
       ? { ...selectedPoi, longitude: selectedLivePos.longitude, latitude: selectedLivePos.latitude }
       : selectedPoi;
-  const poiAction: {
-    label: "Shop" | "Eat" | "Work" | "Explore" | "Study" | "Train" | "Rest" | "Confront";
-    handler: (p: Poi) => void;
-    disabled?: boolean;
-    hint?: string;
-  } | null = (() => {
-    if (!canAct || !selectedPoi) return null;
-    if (selectedPoi.category === "home") return { label: "Rest", handler: handleRest };
-    if (selectedPoi.category === "npc") {
-      if (health <= 0) {
-        return {
-          label: "Confront",
-          handler: handleConfront,
-          disabled: true,
-          hint: "Health too low — rest first",
-        };
-      }
-      return { label: "Confront", handler: handleConfront };
-    }
-    if (selectedPoi.category === "konbini") return { label: "Shop", handler: handleShop };
-    if (selectedPoi.category === "blackmarket" || selectedPoi.category === "garage")
-      return { label: "Shop", handler: handleEquipmentShop };
-    if (selectedPoi.category === "ramen" && money >= MEAL_CONFIG.cost)
-      return { label: "Eat", handler: handleEat };
-    if (selectedPoi.category === "work") {
-      const { knowledgeThreshold, ratePerHour, shiftDuration } = selectedPoi.job;
-      const earnings = ratePerHour * (shiftDuration / 3600);
-      if (knowledge < knowledgeThreshold) {
-        return {
-          label: "Work",
-          handler: handleWork,
-          disabled: true,
-          hint: `Requires Knowledge ≥ ${knowledgeThreshold}`,
-        };
-      }
-      return { label: "Work", handler: handleWork, hint: formatYen(earnings) };
-    }
-    if (selectedPoi.category === "station") return { label: "Explore", handler: handleExplore };
-    if (selectedPoi.category === "school") return { label: "Study", handler: handleStudy };
-    if (selectedPoi.category === "gym" && money >= TRAIN_VIGOR_CONFIG.cost)
-      return { label: "Train", handler: handleTrainVigor };
-    if (selectedPoi.category === "dojo" && money >= TRAIN_MIGHT_CONFIG.cost)
-      return { label: "Train", handler: handleTrainMight };
-    return null;
-  })();
-
   useEffect(() => {
     if (!pendingSelectionId) return;
     const poi = POIS.find((p) => p.id === pendingSelectionId);
@@ -554,7 +213,6 @@ export function GameMap({ characterSelected }: GameMapProps) {
       zoom: Math.max(map.getZoom(), 16),
     });
   }, [pendingCharacterFocusNonce]);
-
   return (
     <div className="relative w-full h-full">
       <MapGL
@@ -576,10 +234,10 @@ export function GameMap({ characterSelected }: GameMapProps) {
           />
         ))}
 
-        {activeGeometry && (
+        {planner.geometry && (
           <Source
             type="geojson"
-            data={{ type: "Feature", properties: {}, geometry: activeGeometry }}
+            data={{ type: "Feature", properties: {}, geometry: planner.geometry }}
           >
             <Layer
               id="route-line"
@@ -649,7 +307,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
             disabled={isActive || !!action}
             {...(poiAction
               ? {
-                  onAction: poiAction.handler,
+                  onAction: () => runPoiAction(poiAction.kind),
                   actionLabel: poiAction.label,
                   ...(poiAction.disabled !== undefined && { actionDisabled: poiAction.disabled }),
                   ...(poiAction.hint !== undefined && { actionHint: poiAction.hint }),
@@ -663,203 +321,11 @@ export function GameMap({ characterSelected }: GameMapProps) {
         <EquipmentShopModal poi={equipmentShop} onClose={() => setEquipmentShop(null)} />
       )}
 
-      {shopOpen && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center">
-          <div className="w-80 rounded-xl bg-(--hud-glass)/95 backdrop-blur-sm border border-(--hud-glass-strong) p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-(--hud-ink)">🏪 Konbini</p>
-              <button
-                type="button"
-                onClick={() => setShopOpen(false)}
-                className="text-xs text-(--hud-text-muted) hover:text-(--hud-ink) transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="flex flex-col gap-2">
-              {ITEM_CATALOGUE.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">{item.emoji}</span>
-                    <div>
-                      <p className="text-xs font-semibold text-(--hud-ink)">{item.name}</p>
-                      <p className="text-xs text-(--hud-text-muted)">
-                        {itemEffectLabel(item.hungerRestore, item.thirstRestore)}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={money < item.price}
-                    onClick={() => {
-                      if (spendMoney(item.price)) {
-                        addInventoryItem(item.id);
-                        log({
-                          category: "purchase",
-                          message: `Bought ${item.name} · −${formatYen(item.price)}`,
-                        });
-                      }
-                    }}
-                    className="shrink-0 rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold px-3 py-1 transition-colors"
-                  >
-                    ¥{item.price}
-                  </button>
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-(--hud-text-muted) text-right tabular-nums">
-              Balance: ¥{money.toLocaleString()}
-            </p>
-          </div>
-        </div>
-      )}
+      {shopOpen && <KonbiniModal onClose={() => setShopOpen(false)} />}
 
-      {action && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-80 rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong) p-3">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-(--hud-ink)">
-                {ACTION_TABLE[action.type].busyLabel}
-              </p>
-              <p className="text-xs text-(--hud-text-muted) tabular-nums">
-                {formatMMSS(Math.round(t * action.duration))} / {formatMMSS(action.duration)}
-              </p>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-(--hud-ink)/10">
-              <div
-                className="h-full rounded-full bg-(--hud-alert) transition-all duration-1000"
-                style={{ width: `${t * 100}%` }}
-              />
-            </div>
-            {action.type === "work" && (
-              <p className="text-xs text-(--hud-text-muted) tabular-nums">
-                ¥{Math.floor(t * action.maxStatA).toLocaleString()} earned
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => stopAction()}
-              className="self-end rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
-            >
-              Stop
-            </button>
-          </div>
-        </div>
-      )}
+      {action && <ActionHud action={action} t={t} onStop={() => stopAction()} />}
 
-      {(route || loading || isActive || routeFailed) && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-80 rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong) p-3">
-          {loading ? (
-            <p className="text-xs text-(--hud-text-muted)">Calculating route…</p>
-          ) : isActive ? (
-            <p className="text-xs text-(--hud-text-muted)">Travelling…</p>
-          ) : routeFailed ? (
-            <p className="text-xs text-(--hud-text-muted)">
-              Couldn't find a route there. Pick the place again to retry.
-            </p>
-          ) : route && routePoi ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setTravelMode("walking")}
-                  className={`flex-1 rounded-lg text-xs font-semibold py-1 transition-colors ${
-                    travelMode === "walking"
-                      ? "bg-(--hud-ink)/20 text-(--hud-ink)"
-                      : "text-(--hud-text-muted) hover:text-(--hud-ink)"
-                  }`}
-                >
-                  {activeVeh ? activeVeh.name : "On foot"}
-                </button>
-                {!transitUnavailable && (
-                  <button
-                    type="button"
-                    onClick={handleSelectTransit}
-                    className={`flex-1 rounded-lg text-xs font-semibold py-1 transition-colors ${
-                      travelMode === "transit"
-                        ? "bg-(--hud-ink)/20 text-(--hud-ink)"
-                        : "text-(--hud-text-muted) hover:text-(--hud-ink)"
-                    }`}
-                  >
-                    {transitLoading ? "…" : "Transit"}
-                  </button>
-                )}
-              </div>
-              <p className="text-xs font-semibold text-(--hud-ink)">{routePoi.label}</p>
-              {travelMode === "walking" ? (
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-(--hud-text-muted)">
-                    {formatDuration(route.duration)} · {formatDistance(route.distance)}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleConfirmTravel}
-                    className="shrink-0 rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
-                  >
-                    Go
-                  </button>
-                </div>
-              ) : travelMode === "transit" && activePlan && transitPlans ? (
-                <div className="flex flex-col gap-2">
-                  {"best" in transitPlans ? (
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setTransitMode("best")}
-                        className={`flex-1 rounded-lg text-left px-2 py-1 transition-colors ${
-                          transitMode === "best"
-                            ? "bg-(--hud-ink)/20 text-(--hud-ink)"
-                            : "text-(--hud-text-muted) hover:text-(--hud-ink)"
-                        }`}
-                      >
-                        <div className="text-[10px] uppercase tracking-wide">Best</div>
-                        <div className="text-xs font-semibold">
-                          {formatDuration(transitPlans.best.totalDurationSec)} ·{" "}
-                          {formatYen(transitPlans.best.totalFareYen)}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTransitMode("alternative")}
-                        className={`flex-1 rounded-lg text-left px-2 py-1 transition-colors ${
-                          transitMode === "alternative"
-                            ? "bg-(--hud-ink)/20 text-(--hud-ink)"
-                            : "text-(--hud-text-muted) hover:text-(--hud-ink)"
-                        }`}
-                      >
-                        <div className="text-[10px] uppercase tracking-wide">Alternative</div>
-                        <div className="text-xs font-semibold">
-                          {formatDuration(transitPlans.alternative.totalDurationSec)} ·{" "}
-                          {formatYen(transitPlans.alternative.totalFareYen)}
-                        </div>
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-(--hud-text-muted)">
-                      {formatDuration(activePlan.totalDurationSec)} ·{" "}
-                      {formatYen(activePlan.totalFareYen)}
-                    </p>
-                  )}
-                  <div className="flex flex-col gap-1 max-h-[40vh] overflow-y-auto">
-                    {activePlan.legs
-                      .filter(
-                        (l) => !(l.kind === "walk" && l.durationSec === 0 && l.distanceMeters === 0)
-                      )
-                      .map((l, i) => renderTransitLeg(l, i))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleConfirmTravel}
-                    className="self-end rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
-                  >
-                    Go
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      )}
+      <RoutePanel planner={planner} traveling={isActive} vehicle={activeVeh} />
     </div>
   );
 }
