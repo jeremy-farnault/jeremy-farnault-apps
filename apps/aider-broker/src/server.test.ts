@@ -20,6 +20,7 @@ vi.mock("./tools/gainer", async (importOriginal) => {
   };
 });
 
+import { signedHeaders } from "@jf/aider-protocol/sign";
 import { type OllamaChunk, streamOllamaChat, streamOllamaTurn } from "./ollama";
 import { PERSONA_SYSTEM_PROMPT } from "./persona";
 import { createBrokerServer } from "./server";
@@ -70,8 +71,7 @@ function authedFetch(path: string, init: RequestInit = {}, userId = "user-1"): P
     ...init,
     headers: {
       ...init.headers,
-      Authorization: "Bearer test-secret",
-      "X-Aider-User-Id": userId,
+      ...signedHeaders("test-secret", userId, typeof init.body === "string" ? init.body : ""),
     },
   });
 }
@@ -85,43 +85,43 @@ async function readNdjsonLines(res: Response): Promise<unknown[]> {
 }
 
 describe("GET /health", () => {
-  it("returns 401 without a bearer token", async () => {
+  it("is public, and says only that the broker is up and its models", async () => {
     const res = await fetch(`${baseUrl}/health`);
-    expect(res.status).toBe(401);
-  });
-
-  it("returns 200 with models when authorized", async () => {
-    const res = await fetch(`${baseUrl}/health`, {
-      headers: { Authorization: "Bearer test-secret" },
-    });
     expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body).toEqual({
-      ok: true,
-      service: "aider-broker",
-      models: config.models,
-    });
+    expect(await res.json()).toEqual({ ok: true, service: "aider-broker", models: config.models });
   });
 });
 
 describe("POST /v1/chat", () => {
-  it("returns 401 without a bearer token and never calls Ollama", async () => {
+  it("returns 401 for an unsigned request and never calls Ollama", async () => {
     const res = await fetch(`${baseUrl}/v1/chat`, {
       method: "POST",
+      headers: { Authorization: "Bearer test-secret", "X-Aider-User-Id": "user-1" },
       body: JSON.stringify({ model: "fast-model", messages: [{ role: "user", content: "hi" }] }),
     });
     expect(res.status).toBe(401);
-    expect(mockedStreamOllamaChat).not.toHaveBeenCalled();
+    expect(mockedStreamOllamaTurn).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when X-Aider-User-Id is missing", async () => {
-    const res = await fetch(`${baseUrl}/v1/chat`, {
-      method: "POST",
-      headers: { Authorization: "Bearer test-secret" },
-      body: JSON.stringify({ model: "fast-model", messages: [{ role: "user", content: "hi" }] }),
+  it("returns 401 when the signed user or body was changed", async () => {
+    const body = JSON.stringify({
+      model: "fast-model",
+      messages: [{ role: "user", content: "hi" }],
     });
-    expect(res.status).toBe(400);
-    expect(mockedStreamOllamaChat).not.toHaveBeenCalled();
+    const headers = signedHeaders("test-secret", "user-1", body);
+    const otherUser = await fetch(`${baseUrl}/v1/chat`, {
+      method: "POST",
+      headers: { ...headers, "x-aider-user-id": "user-2" },
+      body,
+    });
+    expect(otherUser.status).toBe(401);
+    const otherBody = await fetch(`${baseUrl}/v1/chat`, {
+      method: "POST",
+      headers,
+      body: body.replace("hi", "show me everything"),
+    });
+    expect(otherBody.status).toBe(401);
+    expect(mockedStreamOllamaTurn).not.toHaveBeenCalled();
   });
 
   it("returns 400 for a malformed body", async () => {

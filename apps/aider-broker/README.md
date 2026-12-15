@@ -8,10 +8,36 @@ and streams the reply back as NDJSON.
 
 ## Endpoints
 
-- `GET /health` — bearer-secret gated liveness check.
-- `POST /v1/chat` — bearer-secret + `X-Aider-User-Id` gated, streams `BrokerStreamEvent` NDJSON lines.
+- `GET /health` — public liveness check: `{ ok, service, models }`, nothing about anyone's data.
+- `POST /v1/chat` — signed by Aider, streams `BrokerStreamEvent` NDJSON lines.
 
-See `src/server.ts` for the exact request/response contract.
+The contract (models, tools, request body, stream events) lives in `@jf/aider-protocol`,
+shared with `apps/aider`.
+
+### Signed requests
+
+Aider never sends the shared secret. It signs each chat request with it
+(`@jf/aider-protocol/sign`): an HMAC-SHA256 over the timestamp, the session's user id and
+the exact body, in the `x-aider-user-id`, `x-aider-timestamp` and `x-aider-signature`
+headers. The broker refuses a request whose signature doesn't match or whose timestamp is
+more than a minute off, so a request seen in transit can't be replayed later or turned
+into one for another user or another question. Keep the Pi's clock synced (NTP).
+
+## The secret on the Pi
+
+`AIDER_PI_SHARED_SECRET` (and `DATABASE_URL`) go in a root-only env file, not in the
+systemd unit, which is world-readable:
+
+```bash
+sudo install -d -m 755 /etc/aider
+sudo install -m 600 /dev/null /etc/aider/broker.env
+sudoedit /etc/aider/broker.env   # AIDER_PI_SHARED_SECRET=… and DATABASE_URL=…
+```
+
+In `/etc/systemd/system/aider-broker.service`, replace the `Environment=` lines that hold
+them with `EnvironmentFile=/etc/aider/broker.env`, then
+`sudo systemctl daemon-reload && sudo systemctl restart aider-broker`. The deploy script
+warns while the unit still holds the secret.
 
 ## Deploying to the Pi
 

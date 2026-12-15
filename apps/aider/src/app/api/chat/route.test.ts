@@ -5,6 +5,7 @@ vi.mock("@jf/auth", () => ({
   auth: { api: { getSession: vi.fn() } },
 }));
 
+import { verifySignedRequest } from "@jf/aider-protocol/sign";
 import { auth } from "@jf/auth";
 import { GET, POST } from "./route";
 
@@ -77,7 +78,7 @@ describe("POST /api/chat", () => {
     expect(res.status).toBe(400);
   });
 
-  it("forwards the bearer secret and the session's userId as X-Aider-User-Id, never a body-supplied one", async () => {
+  it("signs the request for the session's user, never a body-supplied one, and never sends the secret", async () => {
     mockedGetSession.mockResolvedValue(sessionWithUserId("user-1"));
     const fetchMock = vi
       .fn()
@@ -94,14 +95,26 @@ describe("POST /api/chat", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       "https://aider-pi.example.com/v1/chat",
-      expect.objectContaining({
-        method: "POST",
-        headers: expect.objectContaining({
-          Authorization: "Bearer test-secret",
-          "X-Aider-User-Id": "user-1",
-        }),
-      })
+      expect.objectContaining({ method: "POST" })
     );
+    const init = fetchMock.mock.calls[0]?.[1] as { headers: Record<string, string>; body: string };
+    expect(JSON.parse(init.body)).toEqual({
+      model: "fast-model",
+      messages: [{ role: "user", content: "hi" }],
+    });
+    expect(init.headers["x-aider-user-id"]).toBe("user-1");
+    expect(JSON.stringify(init.headers)).not.toContain("test-secret");
+    expect(
+      verifySignedRequest(
+        "test-secret",
+        {
+          userId: init.headers["x-aider-user-id"],
+          timestamp: init.headers["x-aider-timestamp"],
+          signature: init.headers["x-aider-signature"],
+        },
+        init.body
+      )
+    ).toBe("user-1");
   });
 
   it("returns 502 when the Pi is unreachable", async () => {

@@ -1,21 +1,28 @@
-import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import {
+  SIGNATURE_HEADER,
+  TIMESTAMP_HEADER,
+  USER_HEADER,
+  verifySignedRequest,
+} from "@jf/aider-protocol/sign";
 
-const BEARER_PREFIX = "Bearer ";
-
-export function checkBearer(req: IncomingMessage, secret: string): boolean {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith(BEARER_PREFIX)) return false;
-
-  const provided = Buffer.from(header.slice(BEARER_PREFIX.length));
-  const expected = Buffer.from(secret);
-  if (provided.length !== expected.length) return false;
-
-  return timingSafeEqual(provided, expected);
+function header(req: IncomingMessage, name: string): string | undefined {
+  const raw = req.headers[name];
+  return Array.isArray(raw) ? raw[0] : raw;
 }
 
-export function getTrustedUserId(req: IncomingMessage): string | null {
-  const raw = req.headers["x-aider-user-id"];
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value && value.trim().length > 0 ? value.trim() : null;
+/**
+ * The user a chat request is for, when Aider signed it with the shared secret (see
+ * @jf/aider-protocol/sign); null otherwise. The secret itself never travels.
+ */
+export function signedUserId(req: IncomingMessage, secret: string, body: string): string | null {
+  return verifySignedRequest(
+    secret,
+    {
+      userId: header(req, USER_HEADER)?.trim(),
+      timestamp: header(req, TIMESTAMP_HEADER),
+      signature: header(req, SIGNATURE_HEADER),
+    },
+    body
+  );
 }
