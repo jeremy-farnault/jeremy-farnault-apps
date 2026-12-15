@@ -1,4 +1,5 @@
 import { isChatRequestBody } from "@jf/aider-protocol";
+import { signedHeaders } from "@jf/aider-protocol/sign";
 import { auth } from "@jf/auth";
 import { appAccess } from "@jf/auth/access";
 import { type NextRequest, NextResponse } from "next/server";
@@ -9,9 +10,9 @@ import { type NextRequest, NextResponse } from "next/server";
 export const maxDuration = 300;
 
 // BFF proxy to the Pi broker behind the Cloudflare Tunnel. The session is
-// validated here on Vercel before the Pi is ever contacted; the Pi is reached
-// server-to-server with a shared bearer secret plus a trusted X-Aider-User-Id
-// header derived from the session — never from the request body or the model.
+// validated here on Vercel before the Pi is ever contacted. Each request is signed
+// with the shared secret (the secret itself never travels) over the session's user
+// id and the exact body, so the broker trusts no bare header.
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -20,15 +21,12 @@ export async function GET(request: NextRequest) {
   }
 
   const piUrl = process.env.AIDER_PI_URL;
-  const secret = process.env.AIDER_PI_SHARED_SECRET;
-  if (!piUrl || !secret) {
+  if (!piUrl) {
     return NextResponse.json({ error: "Backend not configured" }, { status: 503 });
   }
 
   try {
-    const res = await fetch(`${piUrl}/health`, {
-      headers: { Authorization: `Bearer ${secret}` },
-    });
+    const res = await fetch(`${piUrl}/health`);
     const body = await res.json();
     return NextResponse.json(body, { status: res.status });
   } catch {
@@ -62,20 +60,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Rebuilt, not forwarded: only the fields the broker should see reach it.
+  const piBody = JSON.stringify({
+    model: body.model,
+    messages: body.messages.map(({ role, content }) => ({ role, content })),
+  });
+
   let piResponse: Response;
   try {
     piResponse = await fetch(`${piUrl}/v1/chat`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${secret}`,
-        "X-Aider-User-Id": session.user.id,
+        ...signedHeaders(secret, session.user.id, piBody),
         "content-type": "application/json",
       },
-      // Rebuilt, not forwarded: only the fields the broker should see reach it.
-      body: JSON.stringify({
-        model: body.model,
-        messages: body.messages.map(({ role, content }) => ({ role, content })),
-      }),
+      body: piBody,
     });
   } catch {
     return NextResponse.json({ error: "Backend unreachable" }, { status: 502 });

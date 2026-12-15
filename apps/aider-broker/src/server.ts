@@ -1,6 +1,6 @@
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { isChatRequestBody } from "@jf/aider-protocol";
-import { checkBearer, getTrustedUserId } from "./auth";
+import { signedUserId } from "./auth";
 import type { BrokerConfig } from "./config";
 import { streamOllamaChat, streamOllamaTurn } from "./ollama";
 import { withPersona } from "./persona";
@@ -16,7 +16,7 @@ const HEARTBEAT_MS = 10_000;
 export function createBrokerServer(config: BrokerConfig): Server {
   return createServer((req, res) => {
     if (req.method === "GET" && req.url === "/health") {
-      handleHealth(req, res, config);
+      handleHealth(res, config);
       return;
     }
     if (req.method === "POST" && req.url === "/v1/chat") {
@@ -28,12 +28,8 @@ export function createBrokerServer(config: BrokerConfig): Server {
   });
 }
 
-function handleHealth(req: IncomingMessage, res: ServerResponse, config: BrokerConfig): void {
-  if (!checkBearer(req, config.sharedSecret)) {
-    res.writeHead(401, { "content-type": "application/json" });
-    res.end(JSON.stringify({ error: "Unauthorized" }));
-    return;
-  }
+// Public: says the broker is up and which models it runs, nothing about anyone's data.
+function handleHealth(res: ServerResponse, config: BrokerConfig): void {
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify({ ok: true, service: "aider-broker", models: config.models }));
 }
@@ -182,22 +178,18 @@ async function handleChat(
   res: ServerResponse,
   config: BrokerConfig
 ): Promise<void> {
-  if (!checkBearer(req, config.sharedSecret)) {
-    sendJson(res, 401, { error: "Unauthorized" });
-    return;
-  }
-
-  const userId = getTrustedUserId(req);
-  if (!userId) {
-    sendJson(res, 400, { error: "Missing X-Aider-User-Id header" });
-    return;
-  }
-
   let raw: Buffer;
   try {
     raw = await readBody(req);
   } catch {
     sendJson(res, 413, { error: "Payload too large" });
+    return;
+  }
+
+  // The user comes from Aider's signature over this exact body, never from the body itself.
+  const userId = signedUserId(req, config.sharedSecret, raw.toString("utf8"));
+  if (!userId) {
+    sendJson(res, 401, { error: "Unauthorized" });
     return;
   }
 
