@@ -1,3 +1,4 @@
+import { isChatRequestBody } from "@jf/aider-protocol";
 import { auth } from "@jf/auth";
 import { appAccess } from "@jf/auth/access";
 import { type NextRequest, NextResponse } from "next/server";
@@ -33,38 +34,6 @@ export async function GET(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Backend unreachable" }, { status: 502 });
   }
-}
-
-interface ChatRequestMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-
-interface ChatRequestBody {
-  model: string;
-  messages: ChatRequestMessage[];
-}
-
-function isChatRequestBody(value: unknown): value is ChatRequestBody {
-  if (typeof value !== "object" || value === null) return false;
-  const model = (value as { model?: unknown }).model;
-  const messages = (value as { messages?: unknown }).messages;
-  return (
-    typeof model === "string" &&
-    model.length > 0 &&
-    Array.isArray(messages) &&
-    messages.length > 0 &&
-    messages.every(
-      (m) =>
-        typeof m === "object" &&
-        m !== null &&
-        // Only the user's turns and Aider's replies: system and tool messages are the
-        // broker's own, and a client sending them could replace the persona or fake a tool.
-        ((m as { role?: unknown }).role === "user" ||
-          (m as { role?: unknown }).role === "assistant") &&
-        typeof (m as { content?: unknown }).content === "string"
-    )
-  );
 }
 
 export async function POST(request: NextRequest) {

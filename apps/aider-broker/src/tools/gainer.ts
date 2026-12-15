@@ -1,3 +1,4 @@
+import { TOOLS } from "@jf/aider-protocol";
 import type { RegisteredTool, ToolDefinition } from "../types";
 import { normalizeToolArguments } from "./args";
 import {
@@ -13,7 +14,7 @@ import { getExercisesOnDay, getWorkoutsInRange } from "./gainer-query";
 
 // ─── get_workouts_in_range ──────────────────────────────────────────────────────
 
-export const GET_WORKOUTS_TOOL_NAME = "get_workouts_in_range";
+export const GET_WORKOUTS_TOOL_NAME = TOOLS.workouts.name;
 
 export const GET_WORKOUTS_TOOL: ToolDefinition = {
   type: "function",
@@ -81,7 +82,7 @@ export const gainerWorkoutsTool: RegisteredTool = {
 
 // ─── get_exercises_on_day ───────────────────────────────────────────────────────
 
-export const GET_EXERCISES_TOOL_NAME = "get_exercises_on_day";
+export const GET_EXERCISES_TOOL_NAME = TOOLS.exercises.name;
 
 const RELATIVE_DAYS = [
   "today",

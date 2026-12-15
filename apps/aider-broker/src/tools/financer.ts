@@ -1,7 +1,8 @@
+import { TOOLS } from "@jf/aider-protocol";
 import type { RegisteredTool, ToolDefinition } from "../types";
 import { type CurrentAssetsData, getCurrentAssets } from "./financer-query";
 
-export const GET_CURRENT_ASSETS_TOOL_NAME = "get_current_assets";
+export const GET_CURRENT_ASSETS_TOOL_NAME = TOOLS.assets.name;
 
 // Cap on asset sources listed, so a large portfolio can't overflow context.
 const MAX_SOURCES = 50;

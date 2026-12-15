@@ -1,10 +1,11 @@
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
+import { isChatRequestBody } from "@jf/aider-protocol";
 import { checkBearer, getTrustedUserId } from "./auth";
 import type { BrokerConfig } from "./config";
 import { streamOllamaChat, streamOllamaTurn } from "./ollama";
 import { withPersona } from "./persona";
 import { TOOL_REGISTRY, selectToolsForMessage } from "./tools";
-import type { BrokerStreamEvent, ChatMessage, ChatRequestBody, ToolCall } from "./types";
+import type { BrokerStreamEvent, ChatMessage, ToolCall } from "./types";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -35,31 +36,6 @@ function handleHealth(req: IncomingMessage, res: ServerResponse, config: BrokerC
   }
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify({ ok: true, service: "aider-broker", models: config.models }));
-}
-
-/**
- * A message a caller may send: the user's turns and Aider's earlier replies. `system` and
- * `tool` are the broker's own: accepting them would let a caller replace the persona (and
- * today's date the tools rely on) or fake a tool's result.
- */
-function isChatMessage(value: unknown): value is ChatMessage {
-  if (typeof value !== "object" || value === null) return false;
-  const role = (value as { role?: unknown }).role;
-  const content = (value as { content?: unknown }).content;
-  return (role === "user" || role === "assistant") && typeof content === "string";
-}
-
-function isChatRequestBody(value: unknown): value is ChatRequestBody {
-  if (typeof value !== "object" || value === null) return false;
-  const model = (value as { model?: unknown }).model;
-  const messages = (value as { messages?: unknown }).messages;
-  return (
-    typeof model === "string" &&
-    model.length > 0 &&
-    Array.isArray(messages) &&
-    messages.length > 0 &&
-    messages.every(isChatMessage)
-  );
 }
 
 function readBody(req: IncomingMessage): Promise<Buffer> {

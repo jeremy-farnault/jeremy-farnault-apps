@@ -16,10 +16,7 @@ export interface ChatMessage {
   tool_calls?: ToolCall[];
 }
 
-export interface ChatRequestBody {
-  model: string;
-  messages: ChatMessage[];
-}
+export type { BrokerStreamEvent, ChatRequestBody } from "@jf/aider-protocol";
 
 export interface ToolDefinition {
   type: "function";
@@ -41,13 +38,3 @@ export interface RegisteredTool {
   // small local models stop calling tools reliably when handed too many at once.
   keywords: string[];
 }
-
-export type BrokerStreamEvent =
-  | { type: "meta"; model: string }
-  // `arguments` is the raw JSON the model passed to the tool (stringified), so
-  // the client can show what was actually requested — the direct antidote to
-  // "did it use my data or make it up?". Generic across all tools.
-  | { type: "tool"; name: string; arguments?: string }
-  | { type: "token"; content: string }
-  | { type: "done" }
-  | { type: "error"; message: string };

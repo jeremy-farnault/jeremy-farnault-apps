@@ -1,3 +1,9 @@
+import { MODELS, type ModelKey } from "@jf/aider-protocol";
+
+function modelId(key: ModelKey): string {
+  return MODELS.find((m) => m.key === key)?.id ?? key;
+}
+
 export interface BrokerConfig {
   port: number;
   sharedSecret: string;
@@ -25,8 +31,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BrokerConfig {
     sharedSecret,
     ollamaUrl: env.OLLAMA_URL ?? "http://localhost:11434",
     models: {
-      fast: env.MODEL_FAST ?? "qwen2.5:3b-instruct",
-      capable: env.MODEL_CAPABLE ?? "llama3.1:8b",
+      fast: env.MODEL_FAST ?? modelId("fast"),
+      capable: env.MODEL_CAPABLE ?? modelId("capable"),
     },
   };
 }

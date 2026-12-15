@@ -1,9 +1,10 @@
+import { TOOLS } from "@jf/aider-protocol";
 import type { RegisteredTool, ToolDefinition } from "../types";
 import { normalizeToolArguments } from "./args";
 import { DATE_RANGE_PARAMETERS, parseDateRangeArgs, rangeToIsoDates } from "./date-range";
 import { type MediaCategory, getMediaInRange } from "./journaler-query";
 
-export const GET_MEDIA_TOOL_NAME = "get_media_in_range";
+export const GET_MEDIA_TOOL_NAME = TOOLS.media.name;
 
 // Mirrors the journaler_category DB enum; kept as a local tuple so this module
 // doesn't import the DB package at runtime (the query layer owns DB access).
