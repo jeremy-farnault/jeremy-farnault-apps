@@ -3,7 +3,6 @@
 import type { Npc } from "@/config/npcs";
 import { distanceMeters } from "@/lib/geo";
 import { buildPursuitLeg, detectsPlayer, isAtPoi, isInZone, npcZone } from "@/lib/pursuit";
-import { savePursuitSnapshot } from "@/lib/pursuit-persist";
 import { fetchRoute } from "@/lib/route-client";
 import type { CharacterPosition } from "@/lib/travel";
 import { interpolateLegs, totalDurationSeconds } from "@/lib/travel";
@@ -32,24 +31,6 @@ export function useNpcPursuit(visibleNpcs: Npc[], onCatch?: (npcId: string) => v
   useEffect(() => {
     onCatchRef.current = onCatch;
   }, [onCatch]);
-
-  // Snapshot durable pursuit state when the app is backgrounded/closed, so an
-  // in-flight chase survives to be reconciled on resume. Not written per frame.
-  useEffect(() => {
-    const save = () => {
-      const { byId, cooldownUntil } = usePursuitStore.getState();
-      savePursuitSnapshot({ byId, cooldownUntil });
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") save();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", save);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", save);
-    };
-  }, []);
 
   useEffect(() => {
     let raf = 0;

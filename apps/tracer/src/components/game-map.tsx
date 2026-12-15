@@ -26,7 +26,6 @@ import { ZONES, effectiveOwner, zoneStyle } from "@/config/zones";
 import { useAction } from "@/hooks/use-action";
 import { useNpcPursuit } from "@/hooks/use-npc-pursuit";
 import { useTravel } from "@/hooks/use-travel";
-import { loadActionState } from "@/lib/action";
 import { formatDistance, formatDuration } from "@/lib/directions";
 import type { RouteProfile, RouteResult } from "@/lib/directions";
 import { distanceMeters } from "@/lib/geo";
@@ -40,10 +39,9 @@ import {
   type TravelLeg,
   getElapsedSeconds,
   interpolateLegs,
-  loadCharacterPosition,
-  loadTravelState,
   totalDurationSeconds,
 } from "@/lib/travel";
+import { useActionStore } from "@/stores/action-store";
 import { useCharacterStore } from "@/stores/character-store";
 import { PLAYER_ACTOR_ID, useEquipmentStore } from "@/stores/equipment-store";
 import { useFilterStore } from "@/stores/filter-store";
@@ -51,6 +49,7 @@ import { useInventoryStore } from "@/stores/inventory-store";
 import { usePursuitStore } from "@/stores/pursuit-store";
 import { useRegionStore } from "@/stores/region-store";
 import { useSelectionStore } from "@/stores/selection-store";
+import { useTravelStore } from "@/stores/travel-store";
 import { useZoneStore } from "@/stores/zone-store";
 import { useEffect, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/mapbox";
@@ -620,10 +619,10 @@ export function GameMap({ characterSelected }: GameMapProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: one-time resume pass
   useEffect(() => {
     const now = Date.now();
-    const activeConfront =
-      loadActionState()?.type === "confront" ? loadActionState()?.npcId : undefined;
+    const savedAction = useActionStore.getState().action;
+    const activeConfront = savedAction?.type === "confront" ? savedAction.npcId : undefined;
 
-    const tState = loadTravelState();
+    const tState = useTravelStore.getState().travel;
     let playerPos: CharacterPosition;
     let stillTraveling = false;
     if (tState) {
@@ -632,7 +631,7 @@ export function GameMap({ characterSelected }: GameMapProps) {
       stillTraveling = elapsed < total;
       playerPos = interpolateLegs(tState.legs, Math.min(elapsed, total));
     } else {
-      playerPos = loadCharacterPosition() ?? PLAYER_HOME;
+      playerPos = useTravelStore.getState().position;
     }
 
     for (const [npcId, rec] of Object.entries(usePursuitStore.getState().byId)) {
