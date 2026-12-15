@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const aiderEntries: ChangelogEntry[] = [
   {
+    id: "aider-faster-answers",
+    date: "2026-12-15",
+    kind: "improved",
+    title: "Answers start sooner",
+    description:
+      "When a question needs none of your app data, Aider now answers in one pass instead of two, and the reply starts appearing as soon as the model writes it.",
+    apps: ["aider"],
+  },
+  {
     id: "aider-cleaner-chat-history",
     date: "2026-12-14",
     kind: "fixed",

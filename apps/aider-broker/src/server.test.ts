@@ -4,7 +4,7 @@ import type { BrokerConfig } from "./config";
 
 vi.mock("./ollama", () => ({
   streamOllamaChat: vi.fn(),
-  requestOllamaToolDecision: vi.fn(),
+  streamOllamaTurn: vi.fn(),
 }));
 
 // Mock the Gainer tool's executor at its module seam so the registry (built in
@@ -20,13 +20,20 @@ vi.mock("./tools/gainer", async (importOriginal) => {
   };
 });
 
-import { requestOllamaToolDecision, streamOllamaChat } from "./ollama";
+import { type OllamaChunk, streamOllamaChat, streamOllamaTurn } from "./ollama";
 import { PERSONA_SYSTEM_PROMPT } from "./persona";
 import { createBrokerServer } from "./server";
 import { GET_EXERCISES_TOOL, GET_WORKOUTS_TOOL, GET_WORKOUTS_TOOL_NAME } from "./tools/gainer";
 
 const mockedStreamOllamaChat = vi.mocked(streamOllamaChat);
-const mockedRequestOllamaToolDecision = vi.mocked(requestOllamaToolDecision);
+const mockedStreamOllamaTurn = vi.mocked(streamOllamaTurn);
+
+// The model's first turn, with tools offered: these chunks, in order.
+function firstTurn(...chunks: OllamaChunk[]) {
+  mockedStreamOllamaTurn.mockImplementation(async function* () {
+    yield* chunks;
+  });
+}
 
 const PERSONA_WITH_DATE = `${PERSONA_SYSTEM_PROMPT} Today's date is 2026-08-23.`;
 
@@ -44,8 +51,8 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-08-23T12:00:00.000Z"));
   mockedStreamOllamaChat.mockReset();
-  mockedRequestOllamaToolDecision.mockReset();
-  mockedRequestOllamaToolDecision.mockResolvedValue({ content: "", toolCalls: [] });
+  mockedStreamOllamaTurn.mockReset();
+  firstTurn();
   mockExecute.mockReset();
   server = createBrokerServer(config);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -147,11 +154,8 @@ describe("POST /v1/chat", () => {
     expect(mockedStreamOllamaChat).not.toHaveBeenCalled();
   });
 
-  it("uses the requested model verbatim and streams tokens when no tool is called", async () => {
-    mockedStreamOllamaChat.mockImplementation(async function* () {
-      yield "Hello";
-      yield " there";
-    });
+  it("streams the first turn's answer when no tool is called: one generation", async () => {
+    firstTurn({ type: "content", text: "Hello" }, { type: "content", text: " there" });
 
     const res = await authedFetch("/v1/chat", {
       method: "POST",
@@ -172,19 +176,25 @@ describe("POST /v1/chat", () => {
     expect(events).not.toContainEqual(expect.objectContaining({ type: "tool" }));
 
     expect(mockExecute).not.toHaveBeenCalled();
-    expect(mockedStreamOllamaChat).toHaveBeenCalledWith(
+    expect(mockedStreamOllamaChat).not.toHaveBeenCalled();
+    expect(mockedStreamOllamaTurn).toHaveBeenCalledTimes(1);
+    expect(mockedStreamOllamaTurn).toHaveBeenCalledWith(
       config.ollamaUrl,
       "capable-model",
       [
         { role: "system", content: PERSONA_WITH_DATE },
         { role: "user", content: "why is the sky blue?" },
       ],
+      expect.any(Array),
       expect.anything()
     );
   });
 
   it("falls back to normal streaming when the tool-decision call rejects", async () => {
-    mockedRequestOllamaToolDecision.mockRejectedValue(new Error("model does not support tools"));
+    // biome-ignore lint/correctness/useYield: fails before any chunk
+    mockedStreamOllamaTurn.mockImplementation(async function* () {
+      throw new Error("model does not support tools");
+    });
     mockedStreamOllamaChat.mockImplementation(async function* () {
       yield "fine either way";
     });
@@ -215,9 +225,9 @@ describe("POST /v1/chat", () => {
   it("falls back to a normal answer when the tool-decision names an unknown tool", async () => {
     // Registry dispatch is by name: a tool call for a name not in the registry
     // resolves to no executor and must fall back to a plain streamed answer.
-    mockedRequestOllamaToolDecision.mockResolvedValue({
-      content: "",
-      toolCalls: [{ function: { name: "no_such_tool", arguments: {} } }],
+    firstTurn({
+      type: "tool_calls",
+      calls: [{ function: { name: "no_such_tool", arguments: {} } }],
     });
     mockedStreamOllamaChat.mockImplementation(async function* () {
       yield "no tool for that";
@@ -254,7 +264,7 @@ describe("POST /v1/chat", () => {
         arguments: { start_date: "2026-08-17", end_date: "2026-08-23" },
       },
     };
-    mockedRequestOllamaToolDecision.mockResolvedValue({ content: "", toolCalls: [toolCall] });
+    firstTurn({ type: "tool_calls", calls: [toolCall] });
     mockExecute.mockResolvedValue('{"count":1,"sessions":[]}');
     mockedStreamOllamaChat.mockImplementation(async function* () {
       yield "You trained once.";
@@ -295,7 +305,7 @@ describe("POST /v1/chat", () => {
     // plain text instead of emitting a real one.
     // "train" narrows the offered toolset to just the two Gainer tools, rather
     // than the whole set (which the small model won't reliably call from).
-    expect(mockedRequestOllamaToolDecision).toHaveBeenCalledWith(
+    expect(mockedStreamOllamaTurn).toHaveBeenCalledWith(
       config.ollamaUrl,
       "capable-model",
       [
@@ -320,9 +330,9 @@ describe("POST /v1/chat", () => {
   });
 
   it("still produces a streamed answer if the tool execution itself throws", async () => {
-    mockedRequestOllamaToolDecision.mockResolvedValue({
-      content: "",
-      toolCalls: [
+    firstTurn({
+      type: "tool_calls",
+      calls: [
         {
           function: { name: GET_WORKOUTS_TOOL_NAME, arguments: { start_date: "x", end_date: "y" } },
         },
@@ -385,6 +395,23 @@ describe("POST /v1/chat", () => {
       type: "error",
       message: "Model backend error",
     });
+  });
+
+  it("ends with an error event, with no second generation, if the first turn breaks mid-answer", async () => {
+    mockedStreamOllamaTurn.mockImplementation(async function* () {
+      yield { type: "content", text: "partial" };
+      throw new Error("stream broke");
+    });
+
+    const res = await authedFetch("/v1/chat", {
+      method: "POST",
+      body: JSON.stringify({ model: "fast-model", messages: [{ role: "user", content: "hi" }] }),
+    });
+
+    const events = await readNdjsonLines(res);
+    expect(events).toContainEqual({ type: "token", content: "partial" });
+    expect(events[events.length - 1]).toEqual({ type: "error", message: "Model backend error" });
+    expect(mockedStreamOllamaChat).not.toHaveBeenCalled();
   });
 
   it("emits an in-band error event and still terminates if Ollama fails mid-stream", async () => {

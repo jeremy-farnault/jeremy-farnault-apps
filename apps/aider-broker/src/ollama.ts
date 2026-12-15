@@ -8,20 +8,38 @@ export class OllamaError extends Error {}
 const OLLAMA_KEEP_ALIVE = "30m";
 
 interface OllamaChatLine {
-  message?: { content?: string };
+  message?: { content?: string; tool_calls?: ToolCall[] };
   done?: boolean;
 }
 
-export async function* streamOllamaChat(
+// What one turn of the model streams: answer text, or the tools it wants called.
+export type OllamaChunk =
+  | { type: "content"; text: string }
+  | { type: "tool_calls"; calls: ToolCall[] };
+
+/**
+ * Streams one model turn. With `tools`, the model either answers (content chunks, streamed as
+ * they come) or asks for tools (a tool_calls chunk), so a message that needs no tool costs one
+ * generation. Ollama versions that don't stream tool calls send the whole turn in one line,
+ * which this reads the same way.
+ */
+export async function* streamOllamaTurn(
   baseUrl: string,
   model: string,
   messages: ChatMessage[],
+  tools: ToolDefinition[],
   signal?: AbortSignal
-): AsyncGenerator<string> {
+): AsyncGenerator<OllamaChunk> {
   const res = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model, messages, stream: true, keep_alive: OLLAMA_KEEP_ALIVE }),
+    body: JSON.stringify({
+      model,
+      messages,
+      ...(tools.length > 0 ? { tools } : {}),
+      stream: true,
+      keep_alive: OLLAMA_KEEP_ALIVE,
+    }),
     ...(signal ? { signal } : {}),
   });
 
@@ -46,7 +64,9 @@ export async function* streamOllamaChat(
 
       if (line) {
         const parsed = JSON.parse(line) as OllamaChatLine;
-        if (parsed.message?.content) yield parsed.message.content;
+        const calls = parsed.message?.tool_calls;
+        if (calls && calls.length > 0) yield { type: "tool_calls", calls };
+        if (parsed.message?.content) yield { type: "content", text: parsed.message.content };
         if (parsed.done) return;
       }
 
@@ -55,39 +75,14 @@ export async function* streamOllamaChat(
   }
 }
 
-export interface OllamaToolDecision {
-  content: string;
-  toolCalls: ToolCall[];
-}
-
-interface OllamaChatResponse {
-  message?: { content?: string; tool_calls?: ToolCall[] };
-}
-
-// Non-streaming on purpose: how tool_calls interacts with `stream: true` is
-// unverified against the real Ollama instance, and a single JSON response is
-// simpler and safer to parse correctly than guessing at streamed chunk shape.
-export async function requestOllamaToolDecision(
+/** Streams a plain answer, with no tools offered: only its text. */
+export async function* streamOllamaChat(
   baseUrl: string,
   model: string,
   messages: ChatMessage[],
-  tools: ToolDefinition[],
   signal?: AbortSignal
-): Promise<OllamaToolDecision> {
-  const res = await fetch(`${baseUrl}/api/chat`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model, messages, tools, stream: false, keep_alive: OLLAMA_KEEP_ALIVE }),
-    ...(signal ? { signal } : {}),
-  });
-
-  if (!res.ok) {
-    throw new OllamaError(`Ollama responded ${res.status}`);
+): AsyncGenerator<string> {
+  for await (const chunk of streamOllamaTurn(baseUrl, model, messages, [], signal)) {
+    if (chunk.type === "content") yield chunk.text;
   }
-
-  const body = (await res.json()) as OllamaChatResponse;
-  return {
-    content: body.message?.content ?? "",
-    toolCalls: body.message?.tool_calls ?? [],
-  };
 }
