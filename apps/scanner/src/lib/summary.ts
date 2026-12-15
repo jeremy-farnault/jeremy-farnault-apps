@@ -1,4 +1,8 @@
 import { minorDigits } from "./price-reader/money";
+import { PS_REGIONS } from "./price-reader/ps-store";
+import { STEAM_REGIONS } from "./price-reader/steam";
+import { SEARCHABLE_STORES } from "./price-reader/stores";
+import type { Store } from "./price-reader/types";
 
 // Turns saved price checks into what the screens show. Pure: rates, home currency and "now"
 // come in as arguments, so every rule here is testable without a database or a clock.
@@ -241,6 +245,35 @@ export function offeredStores(
     offered.set(key(link), { store: link.store, region: link.region });
   }
   return [...offered.values()];
+}
+
+/**
+ * Where an item's "find it elsewhere" search can look: `offered`, the stores and regions the user
+ * already shops in, and `others`, every other PS Store and Steam region. Only stores that look a
+ * product up by name can be searched; a store and region the item already has is left out.
+ */
+export function searchTargets(
+  itemLinks: { store: string; region: string | null }[],
+  userLinks: { store: string; region: string | null }[]
+): { offered: StoreRegion[]; others: (StoreRegion & { label: string })[] } {
+  const canFind = (store: string) => SEARCHABLE_STORES.includes(store as Store);
+  const offered = offeredStores(userLinks, itemLinks, canFind);
+  const free = (store: string, region: string) =>
+    !itemLinks.some((l) => l.store === store && l.region === region) &&
+    !offered.some((o) => o.store === store && o.region === region);
+  const others = [
+    ...(canFind("ps-store") ? PS_REGIONS : []).map((r) => ({
+      store: "ps-store",
+      region: r.region,
+      label: `PS Store · ${r.label}`,
+    })),
+    ...(canFind("steam") ? STEAM_REGIONS : []).map((r) => ({
+      store: "steam",
+      region: r.region,
+      label: `Steam · ${r.label}`,
+    })),
+  ].filter((o) => free(o.store, o.region));
+  return { offered, others };
 }
 
 /**

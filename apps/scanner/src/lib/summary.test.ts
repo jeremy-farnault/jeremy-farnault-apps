@@ -8,6 +8,7 @@ import {
   needsRecheck,
   offeredStores,
   parseSort,
+  searchTargets,
   searchTermFor,
   sortItems,
   suggestItem,
@@ -278,5 +279,24 @@ describe("searchTermFor", () => {
   it("asks for an English name only when the name has no Latin letters", () => {
     expect(needsEnglishName("ホライゾン フォビドゥン ウェスト")).toBe(true);
     expect(needsEnglishName("Horizon Forbidden West™ 完全版")).toBe(false);
+  });
+});
+
+describe("searchTargets", () => {
+  it("offers the user's other stores, then every other free PS and Steam region", () => {
+    const { offered, others } = searchTargets(
+      [{ store: "ps-store", region: "SE" }],
+      [
+        { store: "ps-store", region: "SE" },
+        { store: "ps-store", region: "JP" },
+        { store: "webhallen", region: null },
+      ]
+    );
+    expect(offered).toEqual([{ store: "ps-store", region: "JP" }]);
+    const keys = others.map((o) => `${o.store}:${o.region}`);
+    expect(keys).not.toContain("ps-store:SE");
+    expect(keys).not.toContain("ps-store:JP");
+    expect(keys.some((k) => k.startsWith("steam:"))).toBe(true);
+    expect(others.every((o) => o.label.length > 0)).toBe(true);
   });
 });
