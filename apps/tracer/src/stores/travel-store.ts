@@ -46,6 +46,13 @@ if (legacyTravel || legacyPosition) {
   flushSave();
 }
 
+// Instantly moves the player (ejected home after a defeat, or finalized at an offline arrival
+// point), cancelling any journey.
+export function teleportTo(position: CharacterPosition): void {
+  useTravelStore.setState({ travel: null, position });
+  flushSave();
+}
+
 // Where the player is committed to being: the travel destination's coordinates
 // while traveling, otherwise the current position (idle, or stationary in a POI
 // action). Read imperatively — the NPC AI samples this at decision time.
