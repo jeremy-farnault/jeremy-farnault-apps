@@ -2,7 +2,7 @@ import { balance } from '../balance/balance'
 import { nightAt, type SleepWindow } from './sleep'
 
 /** Bumped whenever the saved shape changes; `migrate` brings older saves up to date. */
-export const STATE_VERSION = 9
+export const STATE_VERSION = 10
 
 export type Gender = 'male' | 'female'
 
@@ -137,6 +137,8 @@ export interface FuryoState {
   visitor: PendingVisitor | null
   /** Loans to the Friend not repaid yet, in the order they were made. */
   loans: Loan[]
+  /** When the last visitor came, or null: the first one after a long while comes sooner (refinements ticket 05). */
+  lastVisitorAt: number | null
   /** The random generator's state, for visitor outcomes (a 32-bit integer). */
   seed: number
   /** The time the state is up to date with: `advance` runs from here. */
@@ -170,6 +172,7 @@ export function createFuryo({ name, gender, timeZone = balance.sleep.defaultTime
     history: [...history],
     visitor: null,
     loans: [],
+    lastVisitorAt: null,
     seed: (seed ?? now) >>> 0,
     lastUpdated: now,
   }
@@ -230,6 +233,9 @@ export function clampStat(stat: StatId, value: number): number {
  *   vital already at 0 starts its stretch at the last update.
  * - v7 (ticket 10) had no visitors: none waiting, no loans, and a seed
  *   from the birth time.
+ * - v8 (look-and-feel ticket 07) had a stray dog: Obaachan takes his place.
+ * - v9 (refinements ticket 05) didn't keep when the last visitor came: the
+ *   one waiting at the door, else none.
  */
 export function migrate(stored: unknown): FuryoState | null {
   if (typeof stored !== 'object' || stored === null) return null
@@ -264,6 +270,10 @@ export function migrate(stored: unknown): FuryoState | null {
     // Look-and-feel ticket 07: Obaachan replaces the stray dog, who may be waiting at the door.
     const visitor = s.visitor as { id: string } | null
     s = { ...s, version: 9, visitor: visitor?.id === 'stray' ? { ...visitor, id: 'obaachan' } : visitor }
+  }
+  if (s.version === 9) {
+    const visitor = s.visitor as { arrivedAt: number } | null
+    s = { ...s, version: 10, lastVisitorAt: visitor?.arrivedAt ?? null }
   }
 
   return s.version === STATE_VERSION ? (s as unknown as FuryoState) : null

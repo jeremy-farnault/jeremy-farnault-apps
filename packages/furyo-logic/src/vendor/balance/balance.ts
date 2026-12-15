@@ -174,6 +174,9 @@ export const balance = {
    */
   visitors: {
     arrivalMinutes: { min: 4, max: 12 },
+    /** Opening the game after `quietHours` with no visitor: the first one comes within `firstArrivalMinutes` (refinements ticket 05). */
+    firstArrivalMinutes: { min: 1, max: 2 },
+    quietHours: 4,
     windowMinutes: 2,
     kinds: {
       /**

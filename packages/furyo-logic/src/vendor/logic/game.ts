@@ -185,6 +185,12 @@ export function nextCalendarEvent(state: FuryoState, now: number): { event: Cale
   return next
 }
 
+/** What a calendar event is set to do, from the balance file: the stat changes and the items it brings. */
+export function calendarPlan(event: CalendarId): { changes: Partial<Record<StatId, number>>; items: Partial<Record<ItemId, number>> } {
+  const { effects, items } = balance.calendar[event]
+  return { changes: { ...effects }, items: { ...items } }
+}
+
 /** His odds of beating the Rival, from his guts and power (the balance file's weights and bounds). */
 export function fightChance(state: FuryoState): number {
   const { gutsWeight, powerWeight, minChance, maxChance } = balance.visitors.kinds.rival.fight
@@ -632,7 +638,7 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
       if (state.visitor) return refuse('visitorPresent')
       const leavesAt = now + balance.visitors.windowMinutes * MS_PER_MINUTE
       return {
-        state: { ...state, visitor: { id: command.visitor, arrivedAt: now, leavesAt } },
+        state: { ...state, visitor: { id: command.visitor, arrivedAt: now, leavesAt }, lastVisitorAt: now },
         events: [{ type: 'visitorArrived', visitor: command.visitor, leavesAt, at: now }],
       }
     }
