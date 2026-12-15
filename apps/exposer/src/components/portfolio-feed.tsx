@@ -2,12 +2,12 @@
 
 import { FeedFilterBar } from "@/components/feed-filters";
 import { FeedItem } from "@/components/feed-item";
-import { ItemFormModal } from "@/components/item-form-modal";
 import { fetchFeedPageAction } from "@/lib/actions";
 import type { FeedCursor, FeedFilters, FeedItem as FeedItemData, FeedTag } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { FloatingCTA } from "@jf/ui";
 import { ImagesIcon } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -46,6 +46,14 @@ const NO_FILTERS: FeedFilters = { tags: [], from: null, to: null };
 function isActive(f: FeedFilters): boolean {
   return f.tags.length > 0 || f.from !== null || f.to !== null;
 }
+
+// The item form holds the rich-text editor (TipTap and ProseMirror), the heaviest code in
+// the app. Only the owner can open it, so it loads as its own chunk the first time the
+// owner's feed renders, and visitors never download it.
+const ItemFormModal = dynamic(
+  () => import("@/components/item-form-modal").then((m) => m.ItemFormModal),
+  { ssr: false }
+);
 
 export function PortfolioFeed({
   handle,
