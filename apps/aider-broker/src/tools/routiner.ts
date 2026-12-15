@@ -1,9 +1,10 @@
+import { TOOLS } from "@jf/aider-protocol";
 import type { RegisteredTool, ToolDefinition } from "../types";
 import { normalizeToolArguments } from "./args";
 import { DATE_RANGE_PARAMETERS, parseDateRangeArgs, rangeToIsoDates } from "./date-range";
 import { getHabitLogsInRange, listHabitNames } from "./routiner-query";
 
-export const GET_HABIT_LOG_COUNT_TOOL_NAME = "get_habit_log_count";
+export const GET_HABIT_LOG_COUNT_TOOL_NAME = TOOLS.habitLogCount.name;
 
 // Max individual log rows echoed back; the `count` is the primary answer and is
 // computed over the full set before this cap.

@@ -3,6 +3,7 @@
 import { Markdown } from "@/components/markdown";
 import { useSidebar } from "@/components/sidebar-provider";
 import { appendMessage, createConversation } from "@/lib/actions";
+import { MODELS, parseBrokerEvent, toolLabel } from "@jf/aider-protocol";
 import { unwrap } from "@jf/auth/action";
 import { Button, Select, SelectItem, Textarea } from "@jf/ui";
 import { PaperPlaneRightIcon } from "@phosphor-icons/react/dist/ssr";
@@ -23,16 +24,6 @@ interface Message {
   // Aider's own "couldn't reach the model" note: shown, but never saved or sent back to it.
   error?: true;
 }
-
-// Friendly labels for known tools; unknown tools fall back to their raw name.
-const TOOL_LABELS: Record<string, string> = {
-  get_workouts_in_range: "Looked up your workouts",
-  get_exercises_on_day: "Looked up your exercises",
-  get_top_items_in_list: "Checked your rankings",
-  get_current_assets: "Checked your assets",
-  get_media_in_range: "Looked up your journal",
-  get_habit_log_count: "Checked your habits",
-};
 
 const MONTH_NAMES = [
   "January",
@@ -74,7 +65,7 @@ function describeToolArgs(rawArguments: string | undefined): string | null {
 }
 
 function toolChipText(tool: ToolUse): string {
-  const label = TOOL_LABELS[tool.name] ?? tool.name;
+  const label = toolLabel(tool.name);
   const detail = describeToolArgs(tool.arguments);
   return detail ? `${label} · ${detail}` : label;
 }
@@ -86,29 +77,8 @@ interface ChatShellProps {
   initialModel?: string;
 }
 
-const MODEL_OPTIONS = [
-  { id: "qwen2.5:3b-instruct", label: "Fast" },
-  { id: "llama3.1:8b", label: "Capable" },
-] as const;
-
 const FALLBACK_ERROR_MESSAGE =
   "Aider isn't reachable right now. The Pi might be offline or the model isn't loaded — try again in a bit.";
-
-interface ChatEvent {
-  type: "meta" | "tool" | "token" | "done" | "error";
-  content?: string;
-  message?: string;
-  name?: string;
-  arguments?: string;
-}
-
-function isChatEvent(value: unknown): value is ChatEvent {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { type?: unknown }).type === "string"
-  );
-}
 
 export function ChatShell({
   userName,
@@ -118,7 +88,7 @@ export function ChatShell({
 }: ChatShellProps) {
   const [messages, setMessages] = useState<Message[]>(initialMessages ?? []);
   const [input, setInput] = useState("");
-  const [model, setModel] = useState<string>(initialModel ?? MODEL_OPTIONS[0].id);
+  const [model, setModel] = useState<string>(initialModel ?? MODELS[0].id);
   const [conversationId, setConversationId] = useState<string | undefined>(initialConversationId);
   const [isSending, setIsSending] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -202,12 +172,10 @@ export function ChatShell({
           const line = buffer.slice(0, newlineIndex).trim();
           buffer = buffer.slice(newlineIndex + 1);
           newlineIndex = buffer.indexOf("\n");
-          if (!line) continue;
+          const event = parseBrokerEvent(line);
+          if (!event) continue;
 
-          const event: unknown = JSON.parse(line);
-          if (!isChatEvent(event)) continue;
-
-          if (event.type === "tool" && event.name) {
+          if (event.type === "tool") {
             pendingTool = {
               name: event.name,
               ...(event.arguments ? { arguments: event.arguments } : {}),
@@ -215,6 +183,7 @@ export function ChatShell({
           }
 
           if (event.type === "token" && event.content) {
+            const content = event.content;
             assistantContent += event.content;
             if (!assistantStarted) {
               assistantStarted = true;
@@ -223,21 +192,19 @@ export function ChatShell({
                 {
                   id: assistantId,
                   role: "assistant",
-                  content: event.content ?? "",
+                  content,
                   ...(pendingTool ? { tool: pendingTool } : {}),
                 },
               ]);
             } else {
               setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantId ? { ...m, content: m.content + event.content } : m
-                )
+                prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + content } : m))
               );
             }
           }
 
           if (event.type === "error") {
-            throw new Error(event.message ?? "Model backend error");
+            throw new Error(event.message);
           }
         }
       }
@@ -345,7 +312,7 @@ export function ChatShell({
           disabled={isSending}
           className="w-auto h-9 text-xs"
         >
-          {MODEL_OPTIONS.map((option) => (
+          {MODELS.map((option) => (
             <SelectItem key={option.id} value={option.id}>
               {option.label}
             </SelectItem>

@@ -1,8 +1,9 @@
+import { TOOLS } from "@jf/aider-protocol";
 import type { RegisteredTool, ToolDefinition } from "../types";
 import { normalizeToolArguments } from "./args";
 import { getTopItemsInList, listClasserNames } from "./classer-query";
 
-export const GET_TOP_ITEMS_TOOL_NAME = "get_top_items_in_list";
+export const GET_TOP_ITEMS_TOOL_NAME = TOOLS.topItems.name;
 
 const DEFAULT_LIMIT = 5;
 const MAX_LIMIT = 20;
