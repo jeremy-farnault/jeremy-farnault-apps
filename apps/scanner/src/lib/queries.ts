@@ -68,28 +68,7 @@ export async function getWishlist(userId: string): Promise<ItemRow[]> {
     )
     .orderBy(asc(scannerLinks.createdAt));
 
-  const latest = links.length
-    ? await db
-        .selectDistinctOn([scannerPriceChecks.linkId], {
-          linkId: scannerPriceChecks.linkId,
-          normalPrice: scannerPriceChecks.normalPrice,
-          salePrice: scannerPriceChecks.salePrice,
-          currency: scannerPriceChecks.currency,
-          inStock: scannerPriceChecks.inStock,
-          discountPercent: scannerPriceChecks.discountPercent,
-          saleEndsAt: scannerPriceChecks.saleEndsAt,
-          checkedAt: scannerPriceChecks.checkedAt,
-        })
-        .from(scannerPriceChecks)
-        .where(
-          inArray(
-            scannerPriceChecks.linkId,
-            links.map((l) => l.id)
-          )
-        )
-        .orderBy(scannerPriceChecks.linkId, desc(scannerPriceChecks.checkedAt))
-    : [];
-  const latestByLink = new Map(latest.map(({ linkId, ...check }) => [linkId, check]));
+  const latestByLink = await latestChecks(links.map((l) => l.id));
 
   return items.map(({ imageKey, ...item }) => ({
     ...item,
@@ -176,23 +155,36 @@ export async function getPsLink(
   return link ?? null;
 }
 
-/** A link's most recent successful check, or null if it has never had one. */
-export async function getLatestCheck(linkId: string): Promise<LinkRow["latest"]> {
-  const [check] = await db
-    .select({
-      normalPrice: scannerPriceChecks.normalPrice,
-      salePrice: scannerPriceChecks.salePrice,
-      currency: scannerPriceChecks.currency,
-      inStock: scannerPriceChecks.inStock,
-      discountPercent: scannerPriceChecks.discountPercent,
-      saleEndsAt: scannerPriceChecks.saleEndsAt,
-      checkedAt: scannerPriceChecks.checkedAt,
+// The columns of a check that LinkRow["latest"] shows.
+const LATEST_CHECK_COLUMNS = {
+  normalPrice: scannerPriceChecks.normalPrice,
+  salePrice: scannerPriceChecks.salePrice,
+  currency: scannerPriceChecks.currency,
+  inStock: scannerPriceChecks.inStock,
+  discountPercent: scannerPriceChecks.discountPercent,
+  saleEndsAt: scannerPriceChecks.saleEndsAt,
+  checkedAt: scannerPriceChecks.checkedAt,
+};
+
+/** Each link's most recent check, keyed by link id. Links never checked are missing. */
+export async function latestChecks(
+  linkIds: string[]
+): Promise<Map<string, NonNullable<LinkRow["latest"]>>> {
+  if (linkIds.length === 0) return new Map();
+  const rows = await db
+    .selectDistinctOn([scannerPriceChecks.linkId], {
+      linkId: scannerPriceChecks.linkId,
+      ...LATEST_CHECK_COLUMNS,
     })
     .from(scannerPriceChecks)
-    .where(eq(scannerPriceChecks.linkId, linkId))
-    .orderBy(desc(scannerPriceChecks.checkedAt))
-    .limit(1);
-  return check ?? null;
+    .where(inArray(scannerPriceChecks.linkId, linkIds))
+    .orderBy(scannerPriceChecks.linkId, desc(scannerPriceChecks.checkedAt));
+  return new Map(rows.map(({ linkId, ...check }) => [linkId, check]));
+}
+
+/** A link's most recent successful check, or null if it has never had one. */
+export async function getLatestCheck(linkId: string): Promise<LinkRow["latest"]> {
+  return (await latestChecks([linkId])).get(linkId) ?? null;
 }
 
 export type ItemDetail = Omit<ItemRow, "links"> & {
@@ -252,21 +244,8 @@ export async function getItem(userId: string, itemId: string): Promise<ItemDetai
   const ids = links.map((l) => l.id);
   if (ids.length === 0) return { ...item, links: [] };
 
-  const [latest, lowest] = await Promise.all([
-    db
-      .selectDistinctOn([scannerPriceChecks.linkId], {
-        linkId: scannerPriceChecks.linkId,
-        normalPrice: scannerPriceChecks.normalPrice,
-        salePrice: scannerPriceChecks.salePrice,
-        currency: scannerPriceChecks.currency,
-        inStock: scannerPriceChecks.inStock,
-        discountPercent: scannerPriceChecks.discountPercent,
-        saleEndsAt: scannerPriceChecks.saleEndsAt,
-        checkedAt: scannerPriceChecks.checkedAt,
-      })
-      .from(scannerPriceChecks)
-      .where(inArray(scannerPriceChecks.linkId, ids))
-      .orderBy(scannerPriceChecks.linkId, desc(scannerPriceChecks.checkedAt)),
+  const [latestByLink, lowest] = await Promise.all([
+    latestChecks(ids),
     // The price paid at each check is the sale price when there was one. A link's checks
     // all share its store's currency.
     db
@@ -281,7 +260,6 @@ export async function getItem(userId: string, itemId: string): Promise<ItemDetai
       .where(inArray(scannerPriceChecks.linkId, ids))
       .groupBy(scannerPriceChecks.linkId),
   ]);
-  const latestByLink = new Map(latest.map(({ linkId, ...check }) => [linkId, check]));
   const lowestByLink = new Map(lowest.map((l) => [l.linkId, l]));
 
   return {
