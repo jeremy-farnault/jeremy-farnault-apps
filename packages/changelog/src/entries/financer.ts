@@ -29,6 +29,15 @@ export const financerEntries: ChangelogEntry[] = [
     apps: ["financer"],
   },
   {
+    id: "financer-steady-exchange-rates",
+    date: "2026-12-12",
+    kind: "fixed",
+    title: "Currency conversions stay right when the rate service stumbles",
+    description:
+      "If the exchange-rate service left out a currency or failed, that currency could be counted at a rate of 1 and stay wrong for the month. Financer now keeps the last good rate instead.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-checklist-heading",
     date: "2026-12-12",
     kind: "fixed",

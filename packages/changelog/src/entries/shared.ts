@@ -103,6 +103,15 @@ export const sharedEntries: ChangelogEntry[] = [
     ],
   },
   {
+    id: "all-noter-on-sign-in",
+    date: "2026-12-12",
+    kind: "fixed",
+    title: "Noter shows up on the sign-in page",
+    description:
+      "The sign-in and sign-up pages list the apps, and Noter's icon was missing. It's back.",
+    apps: "all",
+  },
+  {
     id: "all-install-to-home-screen",
     date: "2026-12-12",
     kind: "fixed",
