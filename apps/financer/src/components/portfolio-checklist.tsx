@@ -1,7 +1,7 @@
 "use client";
 
-import { type ChecklistItem, checklistHeading } from "@/lib/portfolio";
-import { NO_SPLITS, type Splits, splitSum } from "@/lib/portfolio-lists";
+import { type ChecklistItem, checklistHeading } from "@jf/financer-portfolio";
+import { NO_SPLITS, type Splits, splitSum } from "@jf/financer-portfolio";
 import { formatMonth } from "@jf/ui/dates";
 import { CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import Link from "next/link";

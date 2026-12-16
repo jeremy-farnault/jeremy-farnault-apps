@@ -17,6 +17,14 @@ import {
   getMonthExchangeRates,
   refreshCpiIfStale,
 } from "@jf/db";
+import { type Rates, monthConverter } from "@jf/financer-portfolio";
+import type { PortfolioSnapshot, SplitRow, Target } from "@jf/financer-portfolio";
+import {
+  SPLIT_DIMENSIONS,
+  type SplitDimension,
+  isAssetClass,
+  isTargetProfile,
+} from "@jf/financer-portfolio";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { cache } from "react";
 import { type AssetKind, toAssetKind } from "./asset-kinds";
@@ -30,16 +38,8 @@ import {
 } from "./constants";
 import { accountValue } from "./holdings";
 import type { InsightsInput, InsightsRange } from "./insights";
-import { type Rates, monthConverter } from "./month-rates";
 import { byName, colouredByName } from "./order";
 import { type HoldingPoint, type PerformanceInput, holdingSeries } from "./performance";
-import type { PortfolioSnapshot, SplitRow, Target } from "./portfolio";
-import {
-  SPLIT_DIMENSIONS,
-  type SplitDimension,
-  isAssetClass,
-  isTargetProfile,
-} from "./portfolio-lists";
 
 export type SpendingRow = {
   category: string;

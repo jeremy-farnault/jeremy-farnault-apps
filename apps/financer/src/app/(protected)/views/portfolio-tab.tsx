@@ -3,7 +3,6 @@ import { PortfolioAllocation } from "@/components/portfolio-allocation";
 import { PortfolioAssets } from "@/components/portfolio-assets";
 import { PortfolioChecklist } from "@/components/portfolio-checklist";
 import { TagModalProvider } from "@/components/portfolio-tags";
-import { buildPortfolio } from "@/lib/portfolio";
 import {
   getHoldingHistory,
   getHomeCurrency,
@@ -13,6 +12,7 @@ import {
 } from "@/lib/queries";
 import { holdingLabels, holdingSplits, portfolioAssets } from "@/lib/view-data";
 import { requireUserId } from "@jf/auth";
+import { buildPortfolio } from "@jf/financer-portfolio";
 
 /** Portfolio › Allocation: the checklist, the allocation, the accounts and the single assets. */
 export async function PortfolioTab({ month }: { month: string }) {

@@ -1,4 +1,4 @@
-import type { Rates } from "./month-rates";
+import type { Rates } from "@jf/financer-portfolio";
 
 /** One holding's market value for a month, in the holding's own currency. */
 export type HoldingValue = { value: string | number; currency: string };

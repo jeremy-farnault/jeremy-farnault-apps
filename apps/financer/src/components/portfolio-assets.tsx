@@ -1,6 +1,6 @@
 "use client";
 
-import type { Splits } from "@/lib/portfolio-lists";
+import type { Splits } from "@jf/financer-portfolio";
 import { formatAmount } from "@jf/ui/numbers";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { FlowField } from "./portfolio-flow";

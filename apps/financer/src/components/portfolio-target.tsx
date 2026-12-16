@@ -2,12 +2,13 @@
 
 import { setTarget } from "@/lib/actions";
 import { ASSET_CLASS_COLORS } from "@/lib/constants";
+import { unwrap } from "@jf/auth/action";
 import {
   type TargetClass,
   type TargetComparison,
   type TargetState,
   splitContribution,
-} from "@/lib/portfolio";
+} from "@jf/financer-portfolio";
 import {
   ASSET_CLASSES,
   ASSET_CLASS_LABELS,
@@ -16,8 +17,7 @@ import {
   TARGET_PROFILE_LABELS,
   TARGET_PROFILE_PERCENTS,
   type TargetProfile,
-} from "@/lib/portfolio-lists";
-import { unwrap } from "@jf/auth/action";
+} from "@jf/financer-portfolio";
 import { ActionModal, Button, TextInput, cn } from "@jf/ui";
 import { formatAmount, formatShare } from "@jf/ui/numbers";
 import { WarningIcon } from "@phosphor-icons/react";

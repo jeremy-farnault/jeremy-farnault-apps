@@ -11,9 +11,9 @@ import {
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
 import { parseHoldingValue, penceInPounds } from "@/lib/holdings";
 import type { HoldingPoint } from "@/lib/performance";
-import { NO_SPLITS, type Splits } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
+import { NO_SPLITS, type Splits } from "@jf/financer-portfolio";
 import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount } from "@jf/ui/numbers";

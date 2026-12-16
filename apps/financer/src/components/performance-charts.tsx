@@ -9,7 +9,7 @@ import type {
   HoldingPoint,
   RiskVsReturn,
 } from "@/lib/performance";
-import { ASSET_CLASSES, UNTAGGED } from "@/lib/portfolio-lists";
+import { ASSET_CLASSES, UNTAGGED } from "@jf/financer-portfolio";
 import { ChartTooltipBox, Select, SelectItem } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatMoney } from "@jf/ui/numbers";

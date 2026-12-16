@@ -7,14 +7,14 @@ import {
   FALLBACK_COLOR,
   REGION_COLORS,
 } from "@/lib/constants";
+import { unwrap } from "@jf/auth/action";
 import {
   type AllocationBucket,
   type HomeBias,
   PORTFOLIO_PICTURES,
   type Portfolio,
   type PortfolioPictureName,
-} from "@/lib/portfolio";
-import { unwrap } from "@jf/auth/action";
+} from "@jf/financer-portfolio";
 import { Button, TextInput, chartTooltipStyles, cn } from "@jf/ui";
 import { formatAmount, formatShare } from "@jf/ui/numbers";
 import { WarningIcon } from "@phosphor-icons/react";

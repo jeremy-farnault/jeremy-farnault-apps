@@ -1,26 +1,18 @@
 import { ActionError } from "@jf/auth/action";
-/**
- * What an asset source is: something owned with one value (`asset`), an account whose value is
- * the sum of what it holds (`holdings`), or something owed (`debt`).
- */
-export const ASSET_KINDS = ["asset", "holdings", "debt"] as const;
+import type { AssetKind } from "@jf/financer-portfolio";
 
-export type AssetKind = (typeof ASSET_KINDS)[number];
+export {
+  ASSET_KINDS,
+  type AssetKind,
+  isAssetKind,
+  toAssetKind,
+} from "@jf/financer-portfolio";
 
 export const ASSET_KIND_LABELS: Record<AssetKind, string> = {
   asset: "Asset",
   holdings: "Account with holdings",
   debt: "Debt",
 };
-
-export function isAssetKind(value: string): value is AssetKind {
-  return (ASSET_KINDS as readonly string[]).includes(value);
-}
-
-/** A source's kind as read from the database: anything unknown counts as an asset. */
-export function toAssetKind(value: string): AssetKind {
-  return isAssetKind(value) ? value : "asset";
-}
 
 /**
  * The value stored for an amount the user typed. Input is always positive; a debt is stored

@@ -1,5 +1,5 @@
 import type { SupportedCurrency } from "@jf/db";
-import type { AssetClass, Region } from "./portfolio-lists";
+import type { AssetClass, Region } from "@jf/financer-portfolio";
 
 /** The currencies Financer offers: the fleet's supported ones, in alphabetical order. */
 export const CURRENCIES = [

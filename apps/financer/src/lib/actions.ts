@@ -20,6 +20,18 @@ import {
   userSettings,
   withTransaction,
 } from "@jf/db";
+import {
+  ASSET_CLASSES,
+  MAX_LABELS,
+  MAX_LABEL_LENGTH,
+  SPLIT_DIMENSIONS,
+  type Splits,
+  type TargetProfile,
+  isAssetClass,
+  isBucket,
+  isTargetProfile,
+  normalizeLabels,
+} from "@jf/financer-portfolio";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
@@ -39,18 +51,6 @@ import {
 } from "./combine";
 import { CURRENCIES } from "./constants";
 import { accountValue } from "./holdings";
-import {
-  ASSET_CLASSES,
-  MAX_LABELS,
-  MAX_LABEL_LENGTH,
-  SPLIT_DIMENSIONS,
-  type Splits,
-  type TargetProfile,
-  isAssetClass,
-  isBucket,
-  isTargetProfile,
-  normalizeLabels,
-} from "./portfolio-lists";
 import { withUniqueName } from "./unique-name";
 
 export type SpendingEntryInput = { category: string; value: string; currency: string };
