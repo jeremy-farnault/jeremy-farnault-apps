@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MonthlyTotals } from "./queries";
 import {
+  buildAssetSeries,
   buildDetailSeries,
   colorsForSources,
   convertIncomeRows,
@@ -76,6 +77,43 @@ describe("buildDetailSeries", () => {
       { name: "Bonus", color: "colour-y", values: [null, 3] },
       { name: "Salary", color: "colour-x", values: [1, 2] },
     ]);
+  });
+});
+
+describe("buildAssetSeries", () => {
+  const month = (
+    m: string,
+    assets: Record<string, number>,
+    debts: Record<string, number> = {}
+  ): MonthlyTotals => ({
+    month: m,
+    spending: 0,
+    assets,
+    debts,
+    income: {},
+    spendingByCategory: {},
+  });
+  const names: Record<string, string> = { h: "House", l: "Loan" };
+
+  it("adds each debt after the owned sources, as a positive amount owed", () => {
+    const series = buildAssetSeries(
+      [month("2026-01", { h: 300 }, { l: -120 }), month("2026-02", { h: 310 }, { l: -100 })],
+      (id) => `colour-${id}`,
+      (id) => names[id] ?? id
+    );
+    expect(series).toEqual([
+      { name: "House", color: "colour-h", values: [300, 310] },
+      { name: "Loan (owed)", color: "colour-l", values: [120, 100] },
+    ]);
+  });
+
+  it("is the owned sources alone when there are no debts", () => {
+    const series = buildAssetSeries(
+      [month("2026-01", { h: 300 })],
+      (id) => `colour-${id}`,
+      (id) => names[id] ?? id
+    );
+    expect(series).toEqual([{ name: "House", color: "colour-h", values: [300] }]);
   });
 });
 

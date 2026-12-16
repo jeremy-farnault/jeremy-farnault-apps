@@ -9,6 +9,7 @@ import {
   getSpendingCategories,
 } from "@/lib/queries";
 import {
+  buildAssetSeries,
   buildDetailSeries,
   colorsForCategories,
   colorsForSources,
@@ -62,16 +63,25 @@ export async function TrendsTab({
     sub === "assets" ? ASSET_SOURCE_COLORS : INCOME_SOURCE_COLORS
   );
   const names = new Map(sources.map((s) => [s.id, s.name]));
+  const colorFor = (id: string) => colors[id] ?? FALLBACK_COLOR;
+  const nameFor = (id: string) => names.get(id) ?? id;
+
+  if (sub === "assets") {
+    const hasDebts = data.some((m) => Object.keys(m.debts).length > 0);
+    return (
+      <DetailChart
+        title={hasDebts ? "Assets and debts by source" : "Assets by source"}
+        months={data.map((m) => m.month)}
+        series={buildAssetSeries(data, colorFor, nameFor)}
+      />
+    );
+  }
+
   return (
     <DetailChart
-      title={sub === "assets" ? "Assets by source" : "Income by source"}
+      title="Income by source"
       months={data.map((m) => m.month)}
-      series={buildDetailSeries(
-        data,
-        (m) => (sub === "assets" ? m.assets : m.income),
-        (id) => colors[id] ?? FALLBACK_COLOR,
-        (id) => names.get(id) ?? id
-      )}
+      series={buildDetailSeries(data, (m) => m.income, colorFor, nameFor)}
     />
   );
 }
