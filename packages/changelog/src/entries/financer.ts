@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-gbx-pence",
+    date: "2026-12-16",
+    kind: "improved",
+    title: "Type London share values in pence",
+    description:
+      "London shares are quoted in pence. A holding in pounds now takes the value as your broker shows it, like 33020p, and saves it as £330.20, showing the pounds as you type.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-unique-names",
     date: "2026-12-14",
     kind: "fixed",

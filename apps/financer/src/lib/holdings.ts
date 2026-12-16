@@ -22,3 +22,26 @@ export function accountValue(
     return sum + (rateFrom && rateTo ? amount * (rateTo / rateFrom) : amount);
   }, 0);
 }
+
+const PENCE = /^(\d+(?:\.\d+)?)(?:p|gbx)$/i;
+
+/**
+ * A holding value as typed, read into the amount to save in the holding's currency, or null
+ * when it isn't one. London shares are quoted in pence, so a GBP holding also takes a value
+ * in pence as the broker shows it ("33020p" or "33 020 GBX" is £330.20). Spaces between
+ * digits are ignored, as brokers group thousands with them.
+ */
+export function parseHoldingValue(input: string, currency: string): string | null {
+  const compact = input.replace(/\s+/g, "");
+  if (!compact) return null;
+  const pence = currency === "GBP" ? PENCE.exec(compact) : null;
+  if (pence) return (Math.round(Number(pence[1])) / 100).toFixed(2);
+  const amount = Number(compact);
+  return Number.isNaN(amount) || amount < 0 ? null : compact;
+}
+
+/** The pounds a value typed in pence comes to ("£330.20"), or null when it isn't in pence. */
+export function penceInPounds(input: string, currency: string): string | null {
+  if (currency !== "GBP" || !PENCE.test(input.replace(/\s+/g, ""))) return null;
+  return `£${parseHoldingValue(input, currency)}`;
+}
