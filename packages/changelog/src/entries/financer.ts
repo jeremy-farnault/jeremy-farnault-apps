@@ -29,66 +29,21 @@ export const financerEntries: ChangelogEntry[] = [
     apps: ["financer"],
   },
   {
-    id: "financer-unique-names",
+    id: "financer-december-fixes",
     date: "2026-12-14",
     kind: "fixed",
-    title: "Two sources with the same name stay apart",
+    title: "Steadier saving, sturdier numbers",
     description:
-      "Totals and charts used to add up two income or asset sources that shared a name. Each source now counts on its own, and a new source, account or category can't take a name already in use.",
+      "Logging a month of income or assets saves every row or none. Two sources with the same name no longer add up together. A missing exchange rate no longer counts as 1. Financer follows the home currency you set in any app. The spending form stays on screen. The Portfolio checklist tells missing values from tags still to refine.",
     apps: ["financer"],
   },
   {
-    id: "financer-log-all-or-nothing",
-    date: "2026-12-14",
-    kind: "fixed",
-    title: "Logging income or assets saves every row, or none",
-    description:
-      "A failed save could keep some rows of a month and lose others, and trying again added the kept ones twice. Now the whole month saves at once or not at all. Each row shows its source's currency instead of a currency picker that was ignored.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-one-home-currency",
-    date: "2026-12-14",
-    kind: "fixed",
-    title: "One home currency everywhere",
-    description:
-      "Financer had its own home currency, so changing it from the account menu did nothing there. It now uses the same one as every other app, whichever menu you change it from, and Canadian dollars join the list.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-steady-exchange-rates",
-    date: "2026-12-12",
-    kind: "fixed",
-    title: "Currency conversions stay right when the rate service stumbles",
-    description:
-      "If the exchange-rate service left out a currency or failed, that currency could be counted at a rate of 1 and stay wrong for the month. Financer now keeps the last good rate instead.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-checklist-heading",
-    date: "2026-12-12",
-    kind: "fixed",
-    title: "The monthly checklist tells values from tags",
-    description:
-      "The Portfolio checklist now says how many values are missing and how many tags are left to refine, so a tagging gap no longer reads as missing values.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-spending-modal-fits",
-    date: "2026-12-12",
-    kind: "fixed",
-    title: "Logging spending stays on screen",
-    description:
-      "The spending form no longer grows past the bottom of the window as you add rows: the rows scroll and the Save button stays in view. On a phone it opens full screen.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-alphabetical-lists",
+    id: "financer-aud-and-a-to-z",
     date: "2026-12-10",
     kind: "improved",
-    title: "Everything listed A to Z",
+    title: "Australian dollars, and everything A to Z",
     description:
-      "Spending categories, income sources, accounts, holdings and the monthly checklist are now listed alphabetically everywhere, charts and legends included, and each keeps its colour.",
+      "Log anything in Australian dollars, converted at each month's rate, and find categories, sources, accounts and holdings listed alphabetically everywhere, charts included.",
     apps: ["financer"],
   },
   {
@@ -101,39 +56,12 @@ export const financerEntries: ChangelogEntry[] = [
     apps: ["financer"],
   },
   {
-    id: "financer-aud",
-    date: "2026-12-05",
-    kind: "improved",
-    title: "Australian dollars",
-    description:
-      "Financer now handles AUD: log spending, income, assets and holdings in Australian dollars, converted at each month's rate like the other currencies.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-checklist-investable-tags",
-    date: "2026-12-05",
-    kind: "improved",
-    title: "A monthly checklist you can actually finish",
-    description:
-      "The Portfolio checklist now asks for tags only on what you can invest, so a pension you can't steer no longer keeps the month incomplete. It still asks for every value. Assets you can't invest sit in their own collapsed group.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-portfolio-targets",
+    id: "financer-portfolio",
     date: "2026-12-05",
     kind: "new",
-    title: "Set a target mix and split your next contribution",
+    title: "A Portfolio tab: what you own, and where it should go",
     description:
-      "Pick a conservative, balanced or growth profile and adjust it to your taste. The Portfolio tab shows where each asset class stands against your target, and tells you how to split the money you're about to invest so your portfolio moves toward it, without selling anything.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-portfolio-allocation",
-    date: "2026-12-05",
-    kind: "new",
-    title: "See what your wealth is made of",
-    description:
-      "A new Portfolio tab breaks your broker accounts into the funds, shares and cash they hold, and shows everything you own by asset class, region and currency, for your whole wealth or just what you can invest. It warns you when too much of your equity sits close to home, and a monthly checklist tells you what's still missing.",
+      "Break your broker accounts into the funds, shares and cash they hold, and see everything by asset class, region and currency, for your whole wealth or just what you can invest. It warns when too much of your equity sits close to home, a monthly checklist says what's still missing, and a target mix tells you how to split your next contribution without selling anything.",
     apps: ["financer"],
   },
   {
@@ -146,84 +74,12 @@ export const financerEntries: ChangelogEntry[] = [
     apps: ["financer", "aider"],
   },
   {
-    id: "financer-insights-inflation",
+    id: "financer-insights",
     date: "2026-11-29",
     kind: "new",
-    title: "Your money after inflation",
+    title: "A new Insights tab: nine ways to read your money",
     description:
-      "Insights shows your net worth and spending in today's money, so you can tell real growth from rising prices.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-money-flow",
-    date: "2026-11-28",
-    kind: "new",
-    title: "Where your money went",
-    description:
-      "A money-flow chart follows your income from each source into spending categories and savings, over any range.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-currency-exposure",
-    date: "2026-11-28",
-    kind: "new",
-    title: "Your currency exposure",
-    description:
-      "See your assets split by currency over time, and how much exchange rates moved them each month.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-year-over-year",
-    date: "2026-11-28",
-    kind: "new",
-    title: "This year against last year",
-    description:
-      "Insights puts each month's spending beside the same month a year earlier, with the change over the months both years have.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-heatmap",
-    date: "2026-11-28",
-    kind: "new",
-    title: "A spending heatmap",
-    description:
-      "See every spending category month by month in one grid, each shaded against its own range, so seasonal patterns stand out.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-fi-progress",
-    date: "2026-11-28",
-    kind: "new",
-    title: "How far from financial independence",
-    description:
-      "Insights shows your FI number, the share of it you've reached and roughly how many years are left at today's pace, with the withdrawal rate and return you choose.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-category-trends",
-    date: "2026-11-28",
-    kind: "new",
-    title: "Spot where your spending drifts",
-    description:
-      "Insights compares each spending category with its own 12-month average and flags the months that ran well above it.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-net-worth",
-    date: "2026-11-28",
-    kind: "new",
-    title: "See what grew your net worth",
-    description:
-      "Insights now charts your net worth over time, and splits each month's change into what you saved and what markets and exchange rates did.",
-    apps: ["financer"],
-  },
-  {
-    id: "financer-insights-savings-runway",
-    date: "2026-11-28",
-    kind: "new",
-    title: "New Insights tab: your savings rate and runway",
-    description:
-      "See how much of your income you keep each month, with its 12-month average, and how many months the money you can use would last at your usual spending.",
+      "Insights charts how much of your income you keep and how long your money would last, what grew your net worth, which spending categories drift above their average, how close you are to financial independence, a month-by-month spending heatmap, this year against last, your currency exposure, where your income flows, and all of it in today's money after inflation.",
     apps: ["financer"],
   },
   {
