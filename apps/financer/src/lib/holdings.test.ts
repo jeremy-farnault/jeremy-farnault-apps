@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountValue } from "./holdings";
+import { accountValue, parseHoldingValue, penceInPounds } from "./holdings";
 
 // USD-based rates, as the month rates are stored.
 const rates = { USD: 1, SEK: 10, NZD: 2, EUR: 0.8 };
@@ -54,5 +54,40 @@ describe("accountValue", () => {
         {}
       )
     ).toBeCloseTo(110);
+  });
+});
+
+describe("parseHoldingValue", () => {
+  it("reads a GBP value typed in pence as pounds", () => {
+    expect(parseHoldingValue("33020p", "GBP")).toBe("330.20");
+    expect(parseHoldingValue("33 020 GBX", "GBP")).toBe("330.20");
+    expect(parseHoldingValue("16510.5P", "GBP")).toBe("165.11");
+  });
+
+  it("keeps a plain amount as it is, spaces between digits dropped", () => {
+    expect(parseHoldingValue("330.20", "GBP")).toBe("330.20");
+    expect(parseHoldingValue(" 12 500 ", "SEK")).toBe("12500");
+  });
+
+  it("takes pence only for GBP holdings", () => {
+    expect(parseHoldingValue("33020p", "SEK")).toBeNull();
+  });
+
+  it("refuses empty, negative and non-numeric input", () => {
+    expect(parseHoldingValue("", "GBP")).toBeNull();
+    expect(parseHoldingValue("-5", "GBP")).toBeNull();
+    expect(parseHoldingValue("abc", "GBP")).toBeNull();
+    expect(parseHoldingValue("p", "GBP")).toBeNull();
+  });
+});
+
+describe("penceInPounds", () => {
+  it("shows the pounds a pence value comes to", () => {
+    expect(penceInPounds("33020p", "GBP")).toBe("£330.20");
+  });
+
+  it("is null for a plain amount or another currency", () => {
+    expect(penceInPounds("330.20", "GBP")).toBeNull();
+    expect(penceInPounds("33020p", "USD")).toBeNull();
   });
 });

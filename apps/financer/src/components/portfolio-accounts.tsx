@@ -9,6 +9,7 @@ import {
   updateHolding,
 } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, CURRENCIES, FALLBACK_COLOR } from "@/lib/constants";
+import { parseHoldingValue, penceInPounds } from "@/lib/holdings";
 import type { HoldingPoint } from "@/lib/performance";
 import { NO_SPLITS, type Splits } from "@/lib/portfolio-lists";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
@@ -70,10 +71,12 @@ function HoldingRow({
   const [error, setError] = useState<string | undefined>();
   const [isPending, startTransition] = useTransition();
   const dirty = draft.trim() !== saved;
+  const inPounds = penceInPounds(draft, holding.currency);
 
   function save() {
     if (!dirty || isPending) return;
-    if (!isValidAmount(draft)) {
+    const value = parseHoldingValue(draft, holding.currency);
+    if (value === null) {
       setError("Enter a valid amount");
       return;
     }
@@ -81,7 +84,7 @@ function HoldingRow({
       try {
         await unwrap(
           setHoldingValue(holding.id, month, {
-            value: draft.trim(),
+            value,
             quantity: holding.quantity === null ? "" : String(holding.quantity),
           })
         );
@@ -125,7 +128,7 @@ function HoldingRow({
               setError(undefined);
             }}
             onKeyDown={(e) => e.key === "Enter" && save()}
-            placeholder="Value"
+            placeholder={holding.currency === "GBP" ? "£ or pence" : "Value"}
             disabled={isPending}
           />
         </div>
@@ -139,6 +142,9 @@ function HoldingRow({
         </button>
       </div>
       {error && <p className="pl-1 text-xs text-(--error)">{error}</p>}
+      {inPounds && !error && (
+        <p className="pl-1 text-right text-xs text-(--text-muted)">= {inPounds}</p>
+      )}
       <div className="flex items-center justify-between gap-2">
         <TagChips name={holding.name} splits={splits} onEdit={onTag} />
         {history.length > 0 && (
@@ -251,9 +257,10 @@ export function PortfolioAccounts({
       setEditError("Enter a name");
       return;
     }
-    const value = editValue.trim();
+    const typed = editValue.trim();
+    const value = typed ? (parseHoldingValue(typed, editCurrency) ?? "") : "";
     const quantity = editQuantity.trim();
-    if (value && !isValidAmount(value)) {
+    if (typed && !value) {
       setEditError("Enter a valid value");
       return;
     }
@@ -499,7 +506,9 @@ export function PortfolioAccounts({
                   setEditValue(v);
                   setEditError(undefined);
                 }}
-                placeholder={`Value (${editCurrency})`}
+                placeholder={
+                  editCurrency === "GBP" ? "Value (£ or pence)" : `Value (${editCurrency})`
+                }
                 className="flex-1"
               />
               <TextInput
@@ -512,6 +521,11 @@ export function PortfolioAccounts({
                 className="flex-1"
               />
             </div>
+            {penceInPounds(editValue, editCurrency) && !editError && (
+              <p className="text-xs text-(--text-muted)">
+                = {penceInPounds(editValue, editCurrency)}
+              </p>
+            )}
             {editError && <p className="text-xs text-(--error)">{editError}</p>}
             <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
               {editing?.value !== null && (
