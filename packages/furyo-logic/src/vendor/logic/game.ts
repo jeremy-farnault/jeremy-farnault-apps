@@ -31,7 +31,8 @@ export type GameEvent =
   | { type: 'vitalLow'; stat: VitalId; at: number }
   | { type: 'vitalEmptied'; stat: VitalId; at: number }
   /** `changes` are what it did to the stats after clamping (rent with no yen takes what's left). */
-  | { type: 'calendarEvent'; event: CalendarId; changes: Partial<Record<StatId, number>>; items: Partial<Record<ItemId, number>>; at: number }
+  /** `passed` for an event that checks him (the hygiene inspection). */
+  | { type: 'calendarEvent'; event: CalendarId; changes: Partial<Record<StatId, number>>; items: Partial<Record<ItemId, number>>; passed?: boolean; at: number }
   | { type: 'itemUsed'; item: ItemId; stat: StatId; amount: number; at: number }
   | { type: 'bought'; cart: Cart; total: number; at: number }
   | { type: 'stanceStarted'; stance: StanceId; duration: DurationId; at: number }
@@ -84,7 +85,7 @@ export type VisitorOutcome =
   /** Shared an onigiri with Obaachan, or not. */
   | { kind: 'shared' }
   | { kind: 'declined' }
-  | { kind: 'delivered'; item: ItemId }
+  | { kind: 'delivered'; items: ItemId[] }
 
 /** How many of each item to buy. Missing items count as 0. */
 export type Cart = Partial<Record<ItemId, number>>
@@ -185,10 +186,22 @@ export function nextCalendarEvent(state: FuryoState, now: number): { event: Cale
   return next
 }
 
-/** What a calendar event is set to do, from the balance file: the stat changes and the items it brings. */
-export function calendarPlan(event: CalendarId): { changes: Partial<Record<StatId, number>>; items: Partial<Record<ItemId, number>> } {
-  const { effects, items } = balance.calendar[event]
-  return { changes: { ...effects }, items: { ...items } }
+/**
+ * What a calendar event would do to him as he is, from the balance file: the
+ * stat changes and the items it brings, and for a check, whether he'd pass.
+ */
+export function calendarPlan(
+  event: CalendarId,
+  state: FuryoState,
+): { effects: Partial<Record<StatId, number>>; items: Partial<Record<ItemId, number>>; passed?: boolean } {
+  const entry = balance.calendar[event] as {
+    effects: Partial<Record<StatId, number>>
+    items: Partial<Record<ItemId, number>>
+    check?: { stat: StatId; atLeast: number; pass: Partial<Record<StatId, number>>; fail: Partial<Record<StatId, number>> }
+  }
+  if (!entry.check) return { effects: { ...entry.effects }, items: { ...entry.items } }
+  const passed = state.stats[entry.check.stat] >= entry.check.atLeast
+  return { effects: { ...entry.effects, ...(passed ? entry.check.pass : entry.check.fail) }, items: { ...entry.items }, passed }
 }
 
 /** His odds of beating the Rival, from his guts and power (the balance file's weights and bounds). */
@@ -358,12 +371,9 @@ function occurrence(state: FuryoState, event: CalendarId, after: number): number
 }
 
 function fireCalendar(state: FuryoState, event: CalendarId, at: number, events: GameEvent[]): FuryoState {
-  const { effects, items } = balance.calendar[event] as {
-    effects: Partial<Record<StatId, number>>
-    items: Partial<Record<ItemId, number>>
-  }
+  const { effects, items, passed } = calendarPlan(event, state)
   const changed = change(state, effects, items, at, events)
-  events.push({ type: 'calendarEvent', event, changes: changed.changes, items: { ...items }, at })
+  events.push({ type: 'calendarEvent', event, changes: changed.changes, items: { ...items }, ...(passed === undefined ? {} : { passed }), at })
   return changed.state
 }
 
@@ -423,7 +433,7 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
       return { outcome: { kind: 'fight', won, chance, roll: value }, effects: won ? win : lose, items: {}, seed }
     }
     case 'backOff':
-      return { ...none, outcome: { kind: 'backedOff' } }
+      return { ...none, outcome: { kind: 'backedOff' }, effects: kinds.rival.backOff }
     case 'lend': {
       const { amount, bonus, repayAfterHours } = kinds.friend.loan
       if (state.stats.yen < amount) return 'notEnoughYen'
@@ -434,7 +444,7 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
       return { ...none, outcome: { kind: 'refused' }, effects: kinds.friend.refuse }
     case 'comply': {
       const fined = state.stats.style < kinds.cop.styleBelow
-      return { ...none, outcome: { kind: 'checked', fined }, effects: fined ? kinds.cop.fine : {} }
+      return { ...none, outcome: { kind: 'checked', fined }, effects: fined ? kinds.cop.fine : kinds.cop.pass }
     }
     case 'share': {
       const food = kinds.obaachan.food
@@ -445,9 +455,16 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
       return { ...none, outcome: { kind: 'declined' } }
     case 'accept': {
       const list = kinds.delivery.items
-      const { value, seed } = roll(state.seed)
-      const item = list[Math.min(list.length - 1, Math.floor(value * list.length))]!
-      return { outcome: { kind: 'delivered', item }, effects: {}, items: { [item]: 1 }, seed }
+      const delivered: ItemId[] = []
+      let seed = state.seed
+      for (let i = 0; i < kinds.delivery.count; i++) {
+        const rolled = roll(seed)
+        seed = rolled.seed
+        delivered.push(list[Math.min(list.length - 1, Math.floor(rolled.value * list.length))]!)
+      }
+      const items: Partial<Record<ItemId, number>> = {}
+      for (const item of delivered) items[item] = (items[item] ?? 0) + 1
+      return { outcome: { kind: 'delivered', items: delivered }, effects: {}, items, seed }
     }
   }
 }
