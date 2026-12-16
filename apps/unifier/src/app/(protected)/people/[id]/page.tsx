@@ -21,6 +21,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       slots={detail.slots}
       values={detail.values}
       touches={detail.touches}
+      setAside={detail.setAside}
     />
   );
 }

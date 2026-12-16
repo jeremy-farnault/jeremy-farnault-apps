@@ -8,6 +8,7 @@ import {
   createSlotAction,
   deletePersonAction,
   deleteSlotAction,
+  discardSetAsideValueAction,
   logTouchAction,
   moveSlotAction,
   setPersonImportantAction,
@@ -17,7 +18,8 @@ import {
   updateSlotAction,
 } from "@/lib/actions";
 import { formatDrift, lastTouchAt } from "@/lib/drift";
-import type { ArcRow, PersonRow, SlotRow, TouchRow } from "@/lib/queries";
+import type { ArcRow, PersonRow, SetAsideRow, SlotRow, TouchRow } from "@/lib/queries";
+import { normaliseLabel } from "@/lib/rebase";
 import { useTimeZone } from "@/lib/time-zone";
 import { unwrap } from "@jf/auth/action";
 import { TextInput, Textarea } from "@jf/ui";
@@ -28,6 +30,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CriticalFlag } from "./critical-flag";
+import { SetAsideValues } from "./set-aside-values";
 import { TouchFeed } from "./touch-feed";
 
 type Props = {
@@ -36,6 +39,7 @@ type Props = {
   slots: SlotRow[];
   values: Record<string, string | null>;
   touches: TouchRow[];
+  setAside: SetAsideRow[];
 };
 
 export function PersonDetailClient({
@@ -44,6 +48,7 @@ export function PersonDetailClient({
   slots: initialSlots,
   values: initialValues,
   touches: initialTouches,
+  setAside: initialSetAside,
 }: Props) {
   const router = useRouter();
   const [values, setValues] = useState<Record<string, string | null>>(initialValues);
@@ -53,6 +58,7 @@ export function PersonDetailClient({
   const [slotsOpen, setSlotsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [touches, setTouches] = useState<TouchRow[]>(initialTouches);
+  const [setAside, setSetAside] = useState<SetAsideRow[]>(initialSetAside);
   const [person, setPerson] = useState<PersonRow>(initialPerson);
   const [note, setNote] = useState(initialPerson.note ?? "");
   const [savedNote, setSavedNote] = useState(initialPerson.note ?? "");
@@ -104,9 +110,36 @@ export function PersonDetailClient({
     router.push("/");
   }
 
+  /**
+   * Mirrors the server after a slot is added or renamed: the newest set-aside value with
+   * its label fills it, unless the slot already holds a value.
+   */
+  function takeBackSetAside(slotId: string, label: string) {
+    if (values[slotId]) return;
+    // Oldest first, so the last match is the newest, as on the server.
+    const match = [...setAside]
+      .reverse()
+      .find((v) => normaliseLabel(v.label) === normaliseLabel(label));
+    if (!match) return;
+    setValues((prev) => ({ ...prev, [slotId]: match.value }));
+    setSetAside((prev) => prev.filter((v) => v.id !== match.id));
+  }
+
   async function handleAddSlot(label: string) {
     const created = await unwrap(createSlotAction({ arcId: arc.id, label }));
     setSlots((prev) => [...prev, created]);
+    takeBackSetAside(created.id, created.label);
+  }
+
+  async function handleDiscardSetAside(id: string) {
+    const snapshot = setAside;
+    setSetAside((prev) => prev.filter((v) => v.id !== id));
+    try {
+      await unwrap(discardSetAsideValueAction({ setAsideId: id }));
+    } catch (err) {
+      setSetAside(snapshot);
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
+    }
   }
 
   async function handleRenameSlot(slotId: string, label: string) {
@@ -114,6 +147,7 @@ export function PersonDetailClient({
     setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, label } : s)));
     try {
       await unwrap(updateSlotAction({ slotId, label }));
+      takeBackSetAside(slotId, label);
     } catch (err) {
       setSlots(snapshot);
       throw err;
@@ -269,7 +303,8 @@ export function PersonDetailClient({
                 </dt>
                 <dd className="flex-1">
                   <SlotValueInput
-                    key={slot.id}
+                    // Keyed on the value too, so a value restored from aside shows up.
+                    key={`${slot.id}:${values[slot.id] ?? ""}`}
                     initial={values[slot.id] ?? ""}
                     label={slot.label}
                     onSave={(value) => handleSaveValue(slot.id, value)}
@@ -280,6 +315,8 @@ export function PersonDetailClient({
           </dl>
         )}
       </section>
+
+      <SetAsideValues values={setAside} onDiscard={(id) => void handleDiscardSetAside(id)} />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-xs font-medium text-(--text-muted)">Note</h2>

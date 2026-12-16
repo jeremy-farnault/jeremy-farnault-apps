@@ -2,6 +2,7 @@ import {
   db,
   unifierArcs,
   unifierPersons,
+  unifierSetAsideValues,
   unifierSlotValues,
   unifierSlots,
   unifierTouches,
@@ -138,6 +139,15 @@ export type PersonDetail = {
   values: Record<string, string | null>;
   /** Reverse-chronological, most recent first. Drift is derived from this. */
   touches: TouchRow[];
+  /** Values left behind by moves, oldest first; shown grouped by the arc they came from. */
+  setAside: SetAsideRow[];
+};
+
+export type SetAsideRow = {
+  id: string;
+  label: string;
+  value: string;
+  fromArcName: string;
 };
 
 /**
@@ -159,7 +169,7 @@ export async function getPersonDetail(
   if (!row) return null;
   const person = withAvatarUrl(row);
 
-  const [arcs, slots, valueRows, touches] = await Promise.all([
+  const [arcs, slots, valueRows, touches, setAside] = await Promise.all([
     db
       .select({
         id: unifierArcs.id,
@@ -193,6 +203,18 @@ export async function getPersonDetail(
       .from(unifierTouches)
       .where(and(eq(unifierTouches.personId, personId), eq(unifierTouches.userId, userId)))
       .orderBy(desc(unifierTouches.occurredAt), desc(unifierTouches.id)),
+    db
+      .select({
+        id: unifierSetAsideValues.id,
+        label: unifierSetAsideValues.label,
+        value: unifierSetAsideValues.value,
+        fromArcName: unifierSetAsideValues.fromArcName,
+      })
+      .from(unifierSetAsideValues)
+      .where(
+        and(eq(unifierSetAsideValues.personId, personId), eq(unifierSetAsideValues.userId, userId))
+      )
+      .orderBy(asc(unifierSetAsideValues.createdAt), asc(unifierSetAsideValues.id)),
   ]);
 
   const arc = arcs[0];
@@ -201,7 +223,7 @@ export async function getPersonDetail(
   const values: Record<string, string | null> = {};
   for (const row of valueRows) values[row.slotId] = row.value;
 
-  return { person, arc, slots, values, touches };
+  return { person, arc, slots, values, touches, setAside };
 }
 
 export type PersonSearchRow = {
