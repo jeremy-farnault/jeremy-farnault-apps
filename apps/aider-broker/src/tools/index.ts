@@ -1,4 +1,5 @@
 import type { RegisteredTool, ToolDefinition } from "../types";
+import { financerAllocationTool } from "./allocation";
 import { classerTopItemsTool } from "./classer";
 import { financerAssetsTool } from "./financer";
 import { gainerExercisesTool, gainerWorkoutsTool } from "./gainer";
@@ -14,6 +15,7 @@ const REGISTERED_TOOLS: RegisteredTool[] = [
   gainerExercisesTool,
   classerTopItemsTool,
   financerAssetsTool,
+  financerAllocationTool,
   journalerMediaTool,
   routinerLogCountTool,
 ];

@@ -16,6 +16,15 @@ describe("selectToolsForMessage", () => {
     expect(names("what is the value of my current assets")).toEqual(["get_current_assets"]);
   });
 
+  it("offers only the allocation tool for an allocation question", () => {
+    expect(names("how much of my money is in equity")).toEqual(["get_allocation"]);
+    expect(names("am I too home-biased?")).toEqual(["get_allocation"]);
+  });
+
+  it("offers both Financer tools for a portfolio question", () => {
+    expect(names("how is my portfolio doing")).toEqual(["get_current_assets", "get_allocation"]);
+  });
+
   it("offers only the Journaler tool for a media question", () => {
     expect(names("which movies did I watch this month")).toEqual(["get_media_in_range"]);
   });

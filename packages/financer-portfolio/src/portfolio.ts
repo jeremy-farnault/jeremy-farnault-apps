@@ -216,6 +216,9 @@ type Position = {
   investable: boolean;
 };
 
+/** The home-bias threshold until the user sets their own: 30% of investable equity. */
+export const HOME_BIAS_DEFAULT = 0.3;
+
 /** The Nordics: home, for home bias. */
 const HOME_REGION = "nordics";
 

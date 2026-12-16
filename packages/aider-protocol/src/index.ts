@@ -15,6 +15,7 @@ export const TOOLS = {
   exercises: { name: "get_exercises_on_day", label: "Looked up your exercises" },
   topItems: { name: "get_top_items_in_list", label: "Checked your rankings" },
   assets: { name: "get_current_assets", label: "Checked your assets" },
+  allocation: { name: "get_allocation", label: "Checked your allocation" },
   media: { name: "get_media_in_range", label: "Looked up your journal" },
   habitLogCount: { name: "get_habit_log_count", label: "Checked your habits" },
 } as const;

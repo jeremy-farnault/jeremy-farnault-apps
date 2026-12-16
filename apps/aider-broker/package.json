@@ -17,6 +17,7 @@
   "dependencies": {
     "@jf/aider-protocol": "workspace:*",
     "@jf/db": "workspace:*",
+    "@jf/financer-portfolio": "workspace:*",
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {
