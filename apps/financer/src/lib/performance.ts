@@ -485,6 +485,8 @@ function allocationOverTime(input: PerformanceInput, months: string[]): Allocati
       value: holdingValues.get(`${h.id}:${month}`) ?? null,
       quantity: null,
       splits: h.splits,
+      // Allocation over time doesn't read labels.
+      labels: [],
     }));
     const sources: SnapshotSource[] = input.sources.map((s) => {
       const value = sourceValues.get(`${s.id}:${month}`) ?? null;
@@ -501,6 +503,7 @@ function allocationOverTime(input: PerformanceInput, months: string[]): Allocati
         value,
         flow: null,
         splits: typedOnly ? [] : (s.splits ?? []),
+        labels: [],
       };
     });
     const snapshot: PortfolioSnapshot = {

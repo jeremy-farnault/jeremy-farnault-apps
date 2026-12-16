@@ -11,7 +11,7 @@ import {
   getPortfolioSnapshot,
   getRatesForMonth,
 } from "@/lib/queries";
-import { holdingSplits, portfolioAssets } from "@/lib/view-data";
+import { holdingLabels, holdingSplits, portfolioAssets } from "@/lib/view-data";
 import { requireUserId } from "@jf/auth";
 
 /** Portfolio › Allocation: the checklist, the allocation, the accounts and the single assets. */
@@ -29,6 +29,7 @@ export async function PortfolioTab({ month }: { month: string }) {
   ]);
   const portfolio = buildPortfolio(snapshot);
   const splits = holdingSplits(snapshot);
+  const labels = holdingLabels(snapshot);
   const assets = portfolioAssets(snapshot);
 
   return (
@@ -37,6 +38,7 @@ export async function PortfolioTab({ month }: { month: string }) {
         items={portfolio.checklist}
         month={month}
         splitsById={{ ...splits, ...Object.fromEntries(assets.map((a) => [a.id, a.splits])) }}
+        labelsById={{ ...labels, ...Object.fromEntries(assets.map((a) => [a.id, a.labels])) }}
       />
       <PortfolioAllocation portfolio={portfolio} homeCurrency={home} />
       <PortfolioAccounts
@@ -44,6 +46,7 @@ export async function PortfolioTab({ month }: { month: string }) {
         month={month}
         homeCurrency={home}
         holdingSplits={splits}
+        holdingLabels={labels}
         holdingHistory={holdingHistory}
       />
       <PortfolioAssets assets={assets} month={month} homeCurrency={home} />

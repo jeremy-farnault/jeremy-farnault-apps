@@ -69,6 +69,9 @@ export const financerAssetSources = pgTable(
     // Counts in the Portfolio tab's investable picture (what can be steered): land and a home
     // aren't. Starts true, so a forgotten flag shows rather than hides. Never set on a debt.
     investable: boolean("investable").notNull().default(true),
+    // Free labels ("kids", "emergency") to group single-value assets your way: lower case,
+    // shown as totals on the Portfolio tab, never used in the allocation maths.
+    labels: text("labels").array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -144,6 +147,8 @@ export const financerHoldings = pgTable(
     currency: text("currency").notNull(),
     // A ticker or ISIN, so a future import can recognise it.
     ticker: text("ticker"),
+    // Free labels, as on single-value assets.
+    labels: text("labels").array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [

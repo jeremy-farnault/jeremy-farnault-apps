@@ -30,6 +30,7 @@ function source(partial: Partial<SnapshotSource> & Pick<SnapshotSource, "id">): 
     // A recorded zero, so tests about something else don't flag a missing flow.
     flow: 0,
     splits: [],
+    labels: [],
     ...partial,
   };
 }
@@ -43,6 +44,7 @@ function holding(
     value: null,
     quantity: null,
     splits: [],
+    labels: [],
     ...partial,
   };
 }
@@ -905,5 +907,49 @@ describe("checklistHeading", () => {
 
   it("leaves tags out when none are left", () => {
     expect(checklistHeading([item("accountWithoutValues", "a")])).toBe("1 value missing");
+  });
+});
+
+describe("buildPortfolio, totals by label", () => {
+  it("totals each label, counts a doubly labelled position in both, and keeps the unlabelled rest", () => {
+    const { total } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({ id: "acc", kind: "holdings" }),
+          source({ id: "savings", value: 3000, labels: ["emergency"] }),
+          source({ id: "gold", value: 1000 }),
+        ],
+        holdings: [
+          holding({ id: "fund", accountId: "acc", value: 6000, labels: ["kids", "ethical"] }),
+        ],
+      })
+    );
+    expect(byBucket(total.labels)).toEqual({
+      kids: { amount: 6000, share: 0.6 },
+      ethical: { amount: 6000, share: 0.6 },
+      emergency: { amount: 3000, share: 0.3 },
+    });
+    expect(total.labels[2]?.bucket).toBe("emergency");
+    expect(total.unlabelled).toBe(1000);
+  });
+
+  it("has no labels and nothing unlabelled when nothing is labelled", () => {
+    const { total } = buildPortfolio(
+      snapshot({ sources: [source({ id: "gold", value: 1000, splits: tag("commodities") })] })
+    );
+    expect(total.labels).toEqual([]);
+    expect(total.unlabelled).toBe(0);
+  });
+
+  it("follows the investable picture", () => {
+    const { investable } = buildPortfolio(
+      snapshot({
+        sources: [
+          source({ id: "house", value: 5000, investable: false, labels: ["home"] }),
+          source({ id: "fund", value: 2000, labels: ["kids"] }),
+        ],
+      })
+    );
+    expect(byBucket(investable.labels)).toEqual({ kids: { amount: 2000, share: 1 } });
   });
 });

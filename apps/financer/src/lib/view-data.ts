@@ -141,6 +141,11 @@ export function holdingSplits(snapshot: PortfolioSnapshot): Record<string, Split
   return Object.fromEntries(snapshot.holdings.map((h) => [h.id, splitsOf(h.splits)]));
 }
 
+/** Each holding's free labels, by holding id. */
+export function holdingLabels(snapshot: PortfolioSnapshot): Record<string, string[]> {
+  return Object.fromEntries(snapshot.holdings.map((h) => [h.id, h.labels]));
+}
+
 /** The Portfolio tab's single-value assets, from the month snapshot. */
 export function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
   const convert = monthConverter({ [snapshot.month]: snapshot.rates }, snapshot.homeCurrency);
@@ -155,6 +160,7 @@ export function portfolioAssets(snapshot: PortfolioSnapshot): PortfolioAsset[] {
       investable: s.investable,
       flow: s.flow,
       splits: splitsOf(s.splits),
+      labels: s.labels,
     }));
 }
 

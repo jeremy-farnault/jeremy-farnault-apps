@@ -1,6 +1,6 @@
 "use client";
 
-import { type TagOwner, setSplits } from "@/lib/actions";
+import { type TagOwner, setLabels, setSplits } from "@/lib/actions";
 import {
   ASSET_CLASSES,
   ASSET_CLASS_LABELS,
@@ -16,6 +16,7 @@ import {
   UNTAGGED,
   UNTAGGED_LABEL,
   isCompleteSplit,
+  parseLabels,
   splitSum,
 } from "@/lib/portfolio-lists";
 import { unwrap } from "@jf/auth/action";
@@ -80,10 +81,13 @@ function chipText(dimension: SplitDimension, parts: SplitPart[]): string {
 export function TagChips({
   name,
   splits,
+  labels,
   onEdit,
 }: {
   name: string;
   splits: Splits;
+  /** Its free labels, shown after the tags. */
+  labels: string[];
   onEdit: () => void;
 }) {
   const chip = "rounded-full px-2 py-0.5 text-[11px]";
@@ -122,12 +126,20 @@ export function TagChips({
           </span>
         );
       })}
+      {labels.map((label) => (
+        <span
+          key={label}
+          className={`${chip} border border-(--border-strong) text-(--text-secondary)`}
+        >
+          {label}
+        </span>
+      ))}
     </button>
   );
 }
 
 /** What the tag modal is open for. */
-export type TagTarget = { owner: TagOwner; name: string; splits: Splits };
+export type TagTarget = { owner: TagOwner; name: string; splits: Splits; labels: string[] };
 
 const TagModalContext = createContext<(target: TagTarget) => void>(() => {});
 
@@ -197,6 +209,7 @@ function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () =
     assetClass: draftOf([]),
     region: draftOf([]),
   });
+  const [labelText, setLabelText] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [openFor, setOpenFor] = useState<TagTarget | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -208,6 +221,7 @@ function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () =
       assetClass: draftOf(target?.splits.assetClass ?? []),
       region: draftOf(target?.splits.region ?? []),
     });
+    setLabelText(target?.labels.join(", ") ?? "");
     setError(undefined);
   }
 
@@ -227,9 +241,12 @@ function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () =
       }
       splits[dimension] = parts;
     }
+    const labels = parseLabels(labelText);
+    const labelsChanged = labels.join(",") !== target.labels.join(",");
     startTransition(async () => {
       try {
         await unwrap(setSplits(target.owner, splits));
+        if (labelsChanged) await unwrap(setLabels(target.owner, labels));
         toast.success(`${target.name} tagged`);
         onClose();
       } catch (err) {
@@ -255,6 +272,21 @@ function TagModal({ target, onClose }: { target: TagTarget | null; onClose: () =
               onChange={(draft) => update(dimension, draft)}
             />
           ))}
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-medium text-(--text-secondary)">Labels</p>
+            <TextInput
+              value={labelText}
+              onChange={(text) => {
+                setLabelText(text);
+                setError(undefined);
+              }}
+              placeholder="e.g. kids, emergency"
+            />
+            <p className="text-xs text-(--text-muted)">
+              Separated by commas. Your own groups, totalled on this tab; they never change the
+              allocation.
+            </p>
+          </div>
           {error && <p className="text-xs text-(--error)">{error}</p>}
         </div>
       }

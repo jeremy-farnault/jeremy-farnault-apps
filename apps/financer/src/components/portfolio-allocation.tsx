@@ -116,6 +116,13 @@ export function PortfolioAllocation({
           ))}
         </div>
       )}
+      {shown.labels.length > 0 && (
+        <LabelTotals
+          labels={shown.labels}
+          unlabelled={shown.unlabelled}
+          homeCurrency={homeCurrency}
+        />
+      )}
       <HomeBiasLine homeBias={portfolio.homeBias} />
       {picture === "investable" ? (
         <PortfolioTarget comparison={portfolio.target} homeCurrency={homeCurrency} />
@@ -195,6 +202,67 @@ function AllocationChart({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Each free label's total and share of the picture, largest first, then what carries no
+ * label. Labels overlap, so the shares can add up past 100%.
+ */
+function LabelTotals({
+  labels,
+  unlabelled,
+  homeCurrency,
+}: {
+  labels: AllocationBucket[];
+  unlabelled: number;
+  homeCurrency: string;
+}) {
+  const largest = Math.max(...labels.map((l) => l.share), 0);
+  const rows = [
+    ...labels.map((l) => ({ key: l.bucket, name: l.bucket, amount: l.amount, share: l.share })),
+    ...(unlabelled > 0 ? [{ key: "", name: "Unlabelled", amount: unlabelled, share: 0 }] : []),
+  ];
+  return (
+    <section className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3">
+      <h2 className="text-sm font-medium text-(--text)">By label</h2>
+      <ul className="flex flex-col gap-2">
+        {rows.map((row) => (
+          <li key={row.key} className="flex flex-col gap-1 text-sm">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate",
+                  row.key ? "text-(--text)" : "text-(--text-muted)"
+                )}
+              >
+                {row.name}
+              </span>
+              <span className="shrink-0 text-(--text-secondary)">
+                {homeCurrency} {formatAmount(row.amount, 0)}
+              </span>
+              {row.key && (
+                <span className="w-14 shrink-0 text-right font-medium text-(--text)">
+                  {formatShare(row.share)}
+                </span>
+              )}
+            </div>
+            {row.key && (
+              <div className="h-1.5 rounded-full bg-(--surface-200)">
+                <div
+                  className="h-1.5 rounded-full bg-(--primary)"
+                  style={{ width: `${largest === 0 ? 0 : (row.share / largest) * 100}%` }}
+                />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-(--text-muted)">
+        Shares of the picture. Something with several labels counts in each, so they can add up past
+        100%.
+      </p>
     </section>
   );
 }

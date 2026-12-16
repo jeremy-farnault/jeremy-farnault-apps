@@ -171,6 +171,7 @@ const getAssetSourceRecords = cache(async (userId: string) =>
       kind: financerAssetSources.kind,
       locked: financerAssetSources.locked,
       investable: financerAssetSources.investable,
+      labels: financerAssetSources.labels,
       createdAt: financerAssetSources.createdAt,
     })
     .from(financerAssetSources)
@@ -185,6 +186,7 @@ const getHoldingRecords = cache(async (userId: string) =>
       name: financerHoldings.name,
       currency: financerHoldings.currency,
       ticker: financerHoldings.ticker,
+      labels: financerHoldings.labels,
       createdAt: financerHoldings.createdAt,
     })
     .from(financerHoldings)
@@ -485,7 +487,7 @@ export async function getPortfolioSnapshot(
     homeBiasThreshold,
     target,
     // A→Z, so the checklist and the Assets list read in the same order as everywhere else.
-    sources: [...sources].sort(byName).map(({ id, name, kind, currency, investable }) => ({
+    sources: [...sources].sort(byName).map(({ id, name, kind, currency, investable, labels }) => ({
       id,
       name,
       kind: toAssetKind(kind),
@@ -494,8 +496,9 @@ export async function getPortfolioSnapshot(
       value: sourceValues.get(id) ?? null,
       flow: flows.get(id) ?? null,
       splits: splitsFor(splits, "sourceId", id),
+      labels,
     })),
-    holdings: [...holdings].sort(byName).map(({ id, accountId, name, currency }) => {
+    holdings: [...holdings].sort(byName).map(({ id, accountId, name, currency, labels }) => {
       const v = valueByHolding.get(id);
       return {
         id,
@@ -505,6 +508,7 @@ export async function getPortfolioSnapshot(
         value: v ? Number(v.value) : null,
         quantity: v?.quantity != null ? Number(v.quantity) : null,
         splits: splitsFor(splits, "holdingId", id),
+        labels,
       };
     }),
   };

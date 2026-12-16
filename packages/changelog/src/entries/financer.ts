@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-free-labels",
+    date: "2026-12-16",
+    kind: "new",
+    title: "Group your wealth with your own labels",
+    description:
+      'Label holdings and assets your way, like "kids" or "emergency", from their tags. The Portfolio tab totals each label, so you see at a glance how big each group is, without changing the allocation.',
+    apps: ["financer"],
+  },
+  {
     id: "financer-debt-trend-lines",
     date: "2026-12-16",
     kind: "improved",

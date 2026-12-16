@@ -1,0 +1,2 @@
+ALTER TABLE "financer_asset_sources" ADD COLUMN "labels" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "financer_holdings" ADD COLUMN "labels" text[] DEFAULT '{}'::text[] NOT NULL;
