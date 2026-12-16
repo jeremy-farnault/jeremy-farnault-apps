@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-debt-trend-lines",
+    date: "2026-12-16",
+    kind: "improved",
+    title: "Follow a loan month by month",
+    description:
+      "Trends › Assets now draws each debt as its own line, showing what you still owe, so you can watch it shrink as you pay it down.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-gbx-pence",
     date: "2026-12-16",
     kind: "improved",

@@ -183,3 +183,23 @@ export function buildDetailSeries(
     values: totals.map((m) => pick(m)[key] ?? null),
   }));
 }
+
+/**
+ * Trends › Assets: one series per owned source, then one per debt. A debt is drawn as the
+ * amount owed, positive (the totals keep it negative), and named "(owed)", so its line falls
+ * as it's paid down and the tooltip never shows a minus.
+ */
+export function buildAssetSeries(
+  totals: MonthlyTotals[],
+  colorFor: (sourceId: string, index: number) => string,
+  nameFor: (sourceId: string) => string
+): DetailSeries[] {
+  const owned = buildDetailSeries(totals, (m) => m.assets, colorFor, nameFor);
+  const owed = buildDetailSeries(
+    totals,
+    (m) => Object.fromEntries(Object.entries(m.debts).map(([id, v]) => [id, Math.abs(v)])),
+    colorFor,
+    (id) => `${nameFor(id)} (owed)`
+  );
+  return [...owned, ...owed];
+}
