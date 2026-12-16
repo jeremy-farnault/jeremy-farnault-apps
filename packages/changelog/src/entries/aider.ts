@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const aiderEntries: ChangelogEntry[] = [
   {
+    id: "aider-allocation",
+    date: "2026-12-16",
+    kind: "new",
+    title: "Ask how your wealth is spread",
+    description:
+      "Ask Aider how much of your money is in equity, whether you lean too much on home markets, or what you're short of against your target mix. It reads the same allocation as Financer's Portfolio tab.",
+    apps: ["aider"],
+  },
+  {
     id: "aider-local-today",
     date: "2026-12-15",
     kind: "fixed",
