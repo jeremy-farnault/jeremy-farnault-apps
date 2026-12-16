@@ -1,6 +1,7 @@
 "use client";
 
 import { type TagOwner, setLabels, setSplits } from "@/lib/actions";
+import { unwrap } from "@jf/auth/action";
 import {
   ASSET_CLASSES,
   ASSET_CLASS_LABELS,
@@ -18,8 +19,7 @@ import {
   isCompleteSplit,
   parseLabels,
   splitSum,
-} from "@/lib/portfolio-lists";
-import { unwrap } from "@jf/auth/action";
+} from "@jf/financer-portfolio";
 import { ActionModal, Select, SelectItem, TextInput, cn } from "@jf/ui";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { type ReactNode, createContext, useContext, useState, useTransition } from "react";

@@ -1,7 +1,7 @@
+import { type Rates, monthConverter } from "@jf/financer-portfolio";
 import { addMonths, formatMonth } from "@jf/ui/dates";
 import type { AssetKind } from "./asset-kinds";
 import { DRIFT_THRESHOLDS, FI_DEFAULTS } from "./constants";
-import { type Rates, monthConverter } from "./month-rates";
 
 /**
  * The Insights tab's maths: pure, no database, React or Next. The page's query reads the raw

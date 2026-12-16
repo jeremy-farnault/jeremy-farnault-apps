@@ -1,6 +1,4 @@
-import type { AssetKind } from "./asset-kinds";
-import { type InsightsRange, type Waiting, addMonths, rangeMonths } from "./insights";
-import { type Rates, monthConverter } from "./month-rates";
+import { type Rates, monthConverter } from "@jf/financer-portfolio";
 import {
   type AllocationBucket,
   type PortfolioSnapshot,
@@ -8,7 +6,9 @@ import {
   type SnapshotSource,
   type SplitRow,
   buildPortfolio,
-} from "./portfolio";
+} from "@jf/financer-portfolio";
+import type { AssetKind } from "./asset-kinds";
+import { type InsightsRange, type Waiting, addMonths, rangeMonths } from "./insights";
 
 /**
  * Returns and performance: pure, with no database or framework access. Given every source's

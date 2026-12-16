@@ -3,12 +3,12 @@
 import type { CombinePreview } from "@/components/combine-button";
 import type { DetailSeries } from "@/components/detail-chart";
 import type { PortfolioAsset } from "@/components/portfolio-assets";
+import { monthConverter } from "@jf/financer-portfolio";
+import type { PortfolioSnapshot } from "@jf/financer-portfolio";
+import { type Splits, splitsOf } from "@jf/financer-portfolio";
 import { addMonths } from "@jf/ui/dates";
 import { planSourceCombine, planSpendingCombine } from "./combine";
 import { CATEGORY_COLORS, FALLBACK_COLOR, SPENDING_CATEGORY_COLORS } from "./constants";
-import { monthConverter } from "./month-rates";
-import type { PortfolioSnapshot } from "./portfolio";
-import { type Splits, splitsOf } from "./portfolio-lists";
 import type {
   AssetEntryRow,
   AssetRow,
