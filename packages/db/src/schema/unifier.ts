@@ -99,6 +99,32 @@ export const unifierSlotValues = pgTable(
   ]
 );
 
+/**
+ * A slot value set aside when its person moved to an arc with no slot of that label.
+ * Keeps the label and the arc it came from by name (the arc may be deleted later). It
+ * becomes a slot value again when the person's arc has, or gains, a slot with that label.
+ */
+export const unifierSetAsideValues = pgTable(
+  "unifier_set_aside_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => unifierPersons.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    value: text("value").notNull(),
+    fromArcName: text("from_arc_name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("unifier_set_aside_values_person_id_idx").on(table.personId),
+    index("unifier_set_aside_values_user_id_idx").on(table.userId),
+  ]
+);
+
 /** A logged contact with a person; touches reset drift. */
 export const unifierTouches = pgTable(
   "unifier_touches",

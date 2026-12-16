@@ -6,6 +6,7 @@ import {
   db,
   unifierArcs,
   unifierPersons,
+  unifierSetAsideValues,
   unifierSlotValues,
   unifierSlots,
   unifierTouches,
@@ -31,6 +32,7 @@ import {
   type TouchRow,
   searchPeople,
 } from "./queries";
+import { pickSetAside, planRebase } from "./rebase";
 
 // Refuses signed-out users and users below Unifier's gate (it stores photos).
 const getUserId = () => requireAppAccess("unifier");
@@ -166,19 +168,10 @@ export const moveArcAction = action(async function moveArcAction(input: {
   refresh();
 });
 
-/** Slot labels are compared case-insensitively on their trimmed text. */
-function normaliseLabel(label: string): string {
-  return label.trim().toLowerCase();
-}
-
 /**
- * Re-bases a person's slot values from their current arc onto `targetArcId`'s template.
- *
- * Slots are per-arc rows, so a source slot and a destination slot are always different
- * rows — the only meaningful notion of a "counterpart" is the label. Values whose label
- * exists in the destination are repointed at the destination's slot; values with no
- * counterpart are dropped (the feature doc: standing context worth keeping belongs in
- * the free note, not a slot).
+ * Re-bases a person's slot values from their current arc onto `targetArcId`'s template,
+ * following `planRebase`: matching values move across, the rest are set aside with their
+ * label and old arc's name, and set-aside values matching a free destination slot return.
  */
 async function rebaseSlotValues(
   tx: Tx,
@@ -186,51 +179,125 @@ async function rebaseSlotValues(
   personId: string,
   targetArcId: string
 ): Promise<void> {
-  // The person's current values, with the label of the slot each one hangs off.
-  const current = await tx
-    .select({ valueId: unifierSlotValues.id, label: unifierSlots.label })
-    .from(unifierSlotValues)
-    .innerJoin(unifierSlots, eq(unifierSlotValues.slotId, unifierSlots.id))
-    .where(and(eq(unifierSlotValues.personId, personId), eq(unifierSlotValues.userId, userId)));
+  const [current, setAside, targetSlots, sourceArcs] = await Promise.all([
+    tx
+      .select({
+        valueId: unifierSlotValues.id,
+        label: unifierSlots.label,
+        value: unifierSlotValues.value,
+      })
+      .from(unifierSlotValues)
+      .innerJoin(unifierSlots, eq(unifierSlotValues.slotId, unifierSlots.id))
+      .where(and(eq(unifierSlotValues.personId, personId), eq(unifierSlotValues.userId, userId))),
+    tx
+      .select({
+        id: unifierSetAsideValues.id,
+        label: unifierSetAsideValues.label,
+        value: unifierSetAsideValues.value,
+        createdAt: unifierSetAsideValues.createdAt,
+      })
+      .from(unifierSetAsideValues)
+      .where(
+        and(eq(unifierSetAsideValues.personId, personId), eq(unifierSetAsideValues.userId, userId))
+      ),
+    tx
+      .select({ id: unifierSlots.id, label: unifierSlots.label })
+      .from(unifierSlots)
+      .where(and(eq(unifierSlots.arcId, targetArcId), eq(unifierSlots.userId, userId)))
+      .orderBy(asc(unifierSlots.position), asc(unifierSlots.id)),
+    tx
+      .select({ name: unifierArcs.name })
+      .from(unifierPersons)
+      .innerJoin(unifierArcs, eq(unifierPersons.arcId, unifierArcs.id))
+      .where(and(eq(unifierPersons.id, personId), eq(unifierPersons.userId, userId)))
+      .limit(1),
+  ]);
 
-  if (current.length === 0) return;
+  const plan = planRebase(current, setAside, targetSlots);
 
-  const targetSlots = await tx
-    .select({ id: unifierSlots.id, label: unifierSlots.label })
-    .from(unifierSlots)
-    .where(and(eq(unifierSlots.arcId, targetArcId), eq(unifierSlots.userId, userId)))
-    .orderBy(asc(unifierSlots.position));
-
-  const byLabel = new Map<string, string>();
-  for (const slot of targetSlots) {
-    // First slot wins if the destination itself holds two labels that normalise alike.
-    if (!byLabel.has(normaliseLabel(slot.label))) {
-      byLabel.set(normaliseLabel(slot.label), slot.id);
-    }
+  if (plan.setAside.length > 0) {
+    const fromArcName = sourceArcs[0]?.name ?? "";
+    const byId = new Map(current.map((v) => [v.valueId, v]));
+    await tx.insert(unifierSetAsideValues).values(
+      plan.setAside.map((valueId) => {
+        const v = byId.get(valueId);
+        return { userId, personId, label: v?.label ?? "", value: v?.value ?? "", fromArcName };
+      })
+    );
   }
 
-  const drop: string[] = [];
-  const claimed = new Set<string>();
-
-  for (const value of current) {
-    const targetSlotId = byLabel.get(normaliseLabel(value.label));
-    // Two source labels can normalise onto one destination slot; only the first may
-    // take it, or the unique (personId, slotId) constraint would reject the update.
-    if (!targetSlotId || claimed.has(targetSlotId)) {
-      drop.push(value.valueId);
-      continue;
-    }
-    claimed.add(targetSlotId);
-    await tx
-      .update(unifierSlotValues)
-      .set({ slotId: targetSlotId })
-      .where(and(eq(unifierSlotValues.id, value.valueId), eq(unifierSlotValues.userId, userId)));
-  }
-
-  if (drop.length > 0) {
+  const leaving = [...plan.setAside, ...plan.drop];
+  if (leaving.length > 0) {
     await tx
       .delete(unifierSlotValues)
-      .where(and(inArray(unifierSlotValues.id, drop), eq(unifierSlotValues.userId, userId)));
+      .where(and(inArray(unifierSlotValues.id, leaving), eq(unifierSlotValues.userId, userId)));
+  }
+
+  for (const { valueId, slotId } of plan.repoint) {
+    await tx
+      .update(unifierSlotValues)
+      .set({ slotId })
+      .where(and(eq(unifierSlotValues.id, valueId), eq(unifierSlotValues.userId, userId)));
+  }
+
+  const asideById = new Map(setAside.map((v) => [v.id, v]));
+  for (const { setAsideId, slotId } of plan.restore) {
+    await restoreSetAside(tx, userId, personId, setAsideId, slotId, asideById.get(setAsideId));
+  }
+}
+
+/** Turns one set-aside value back into a slot value. */
+async function restoreSetAside(
+  tx: Tx,
+  userId: string,
+  personId: string,
+  setAsideId: string,
+  slotId: string,
+  setAside: { value: string } | undefined
+): Promise<void> {
+  if (!setAside) return;
+  await tx.insert(unifierSlotValues).values({ userId, personId, slotId, value: setAside.value });
+  await tx
+    .delete(unifierSetAsideValues)
+    .where(and(eq(unifierSetAsideValues.id, setAsideId), eq(unifierSetAsideValues.userId, userId)));
+}
+
+/**
+ * After a slot is added or renamed: every person in its arc with no value for it gets
+ * back their newest set-aside value with that label, if they have one.
+ */
+async function restoreIntoSlot(
+  tx: Tx,
+  userId: string,
+  slot: { id: string; arcId: string; label: string }
+): Promise<void> {
+  const [setAside, filled] = await Promise.all([
+    tx
+      .select({
+        id: unifierSetAsideValues.id,
+        personId: unifierSetAsideValues.personId,
+        label: unifierSetAsideValues.label,
+        value: unifierSetAsideValues.value,
+        createdAt: unifierSetAsideValues.createdAt,
+      })
+      .from(unifierSetAsideValues)
+      .innerJoin(unifierPersons, eq(unifierSetAsideValues.personId, unifierPersons.id))
+      .where(and(eq(unifierPersons.arcId, slot.arcId), eq(unifierSetAsideValues.userId, userId))),
+    tx
+      .select({ personId: unifierSlotValues.personId })
+      .from(unifierSlotValues)
+      .where(and(eq(unifierSlotValues.slotId, slot.id), eq(unifierSlotValues.userId, userId))),
+  ]);
+  const hasValue = new Set(filled.map((r) => r.personId));
+
+  const byPerson = new Map<string, typeof setAside>();
+  for (const row of setAside) {
+    if (hasValue.has(row.personId)) continue;
+    byPerson.set(row.personId, [...(byPerson.get(row.personId) ?? []), row]);
+  }
+  for (const [personId, rows] of byPerson) {
+    const match = pickSetAside(rows, slot.label);
+    if (match) await restoreSetAside(tx, userId, personId, match.id, slot.id, match);
   }
 }
 
@@ -358,7 +425,9 @@ export const movePersonAction = action(async function movePersonAction(input: {
   if (!arcs[0]) throw new ActionError("Arc not found");
 
   const row = await withTransaction(async (tx) => {
-    await rebaseSlotValues(tx, userId, person.id, input.targetArcId);
+    if (person.arcId !== input.targetArcId) {
+      await rebaseSlotValues(tx, userId, person.id, input.targetArcId);
+    }
     const updated = await tx
       .update(unifierPersons)
       .set({ arcId: input.targetArcId, updatedAt: new Date() })
@@ -473,18 +542,22 @@ export const createSlotAction = action(async function createSlotAction(input: {
     .orderBy(desc(unifierSlots.position))
     .limit(1);
 
-  const inserted = await db
-    .insert(unifierSlots)
-    .values({ userId, arcId: input.arcId, label, position: keyAfter(last[0]?.position ?? null) })
-    .returning({
-      id: unifierSlots.id,
-      arcId: unifierSlots.arcId,
-      label: unifierSlots.label,
-      position: unifierSlots.position,
-    });
-
-  const slot = inserted[0];
-  if (!slot) throw new ActionError("Failed to create slot");
+  // A new slot takes back the set-aside values with its label, in the same transaction.
+  const slot = await withTransaction(async (tx) => {
+    const inserted = await tx
+      .insert(unifierSlots)
+      .values({ userId, arcId: input.arcId, label, position: keyAfter(last[0]?.position ?? null) })
+      .returning({
+        id: unifierSlots.id,
+        arcId: unifierSlots.arcId,
+        label: unifierSlots.label,
+        position: unifierSlots.position,
+      });
+    const created = inserted[0];
+    if (!created) throw new ActionError("Failed to create slot");
+    await restoreIntoSlot(tx, userId, created);
+    return created;
+  });
   refresh();
   return slot;
 });
@@ -498,10 +571,28 @@ export const updateSlotAction = action(async function updateSlotAction(input: {
   if (!label) throw new ActionError("Label is required");
 
   const userId = await getUserId();
+  // A renamed slot takes back the set-aside values with its new label.
+  await withTransaction(async (tx) => {
+    const updated = await tx
+      .update(unifierSlots)
+      .set({ label, updatedAt: new Date() })
+      .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)))
+      .returning({ id: unifierSlots.id, arcId: unifierSlots.arcId, label: unifierSlots.label });
+    if (updated[0]) await restoreIntoSlot(tx, userId, updated[0]);
+  });
+  refresh();
+});
+
+/** Deletes a set-aside value the user no longer wants. The only way one is ever lost. */
+export const discardSetAsideValueAction = action(async function discardSetAsideValueAction(input: {
+  setAsideId: string;
+}): Promise<void> {
+  const userId = await getUserId();
   await db
-    .update(unifierSlots)
-    .set({ label, updatedAt: new Date() })
-    .where(and(eq(unifierSlots.id, input.slotId), eq(unifierSlots.userId, userId)));
+    .delete(unifierSetAsideValues)
+    .where(
+      and(eq(unifierSetAsideValues.id, input.setAsideId), eq(unifierSetAsideValues.userId, userId))
+    );
   refresh();
 });
 
