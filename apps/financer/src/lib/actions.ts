@@ -41,12 +41,15 @@ import { CURRENCIES } from "./constants";
 import { accountValue } from "./holdings";
 import {
   ASSET_CLASSES,
+  MAX_LABELS,
+  MAX_LABEL_LENGTH,
   SPLIT_DIMENSIONS,
   type Splits,
   type TargetProfile,
   isAssetClass,
   isBucket,
   isTargetProfile,
+  normalizeLabels,
 } from "./portfolio-lists";
 import { withUniqueName } from "./unique-name";
 
@@ -914,6 +917,48 @@ export const setSplits = action(async function setSplits(
       }
     }
   });
+  revalidatePath("/", "layout");
+});
+
+/**
+ * Sets a holding's or a single-value asset's free labels, replacing the ones it had. They're
+ * stored normalised (lower case, no repeats) and never enter the allocation maths. Debts and
+ * accounts with holdings carry none.
+ */
+export const setLabels = action(async function setLabels(
+  owner: TagOwner,
+  labels: string[]
+): Promise<void> {
+  const clean = normalizeLabels(labels);
+  if (clean.length > MAX_LABELS) throw new ActionError(`At most ${MAX_LABELS} labels`);
+  if (clean.some((l) => l.length > MAX_LABEL_LENGTH)) {
+    throw new ActionError(`A label can be at most ${MAX_LABEL_LENGTH} characters`);
+  }
+  const userId = await requireAppAccess("financer");
+  if ("holdingId" in owner) {
+    await getHolding(userId, owner.holdingId);
+    await db
+      .update(financerHoldings)
+      .set({ labels: clean })
+      .where(and(eq(financerHoldings.id, owner.holdingId), eq(financerHoldings.userId, userId)));
+  } else {
+    const ownerFilter = and(
+      eq(financerAssetSources.id, owner.sourceId),
+      eq(financerAssetSources.userId, userId)
+    );
+    const [source] = await db
+      .select({ kind: financerAssetSources.kind })
+      .from(financerAssetSources)
+      .where(ownerFilter);
+    if (!source) throw new ActionError("Source not found");
+    if (toAssetKind(source.kind) !== "asset") {
+      throw new ActionError("Only single-value assets and holdings can be labelled");
+    }
+    await db
+      .update(financerAssetSources)
+      .set({ labels: clean, updatedAt: new Date() })
+      .where(ownerFilter);
+  }
   revalidatePath("/", "layout");
 });
 

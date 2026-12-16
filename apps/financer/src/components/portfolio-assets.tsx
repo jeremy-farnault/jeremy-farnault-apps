@@ -20,6 +20,7 @@ export type PortfolioAsset = {
   /** Its net flow for the month in its currency; null when none is recorded. */
   flow: number | null;
   splits: Splits;
+  labels: string[];
 };
 
 /** The id of an asset's card, so the checklist can scroll to it. */
@@ -113,11 +114,13 @@ function AssetGrid({
           <TagChips
             name={asset.name}
             splits={asset.splits}
+            labels={asset.labels}
             onEdit={() =>
               openTags({
                 owner: { sourceId: asset.id },
                 name: asset.name,
                 splits: asset.splits,
+                labels: asset.labels,
               })
             }
           />

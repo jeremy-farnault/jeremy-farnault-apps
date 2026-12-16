@@ -43,11 +43,14 @@ export function PortfolioChecklist({
   items,
   month,
   splitsById,
+  labelsById,
 }: {
   items: ChecklistItem[];
   month: string;
   /** Each holding's and single-value asset's splits, by id, for the tag modal. */
   splitsById: Record<string, Splits>;
+  /** Each holding's and single-value asset's free labels, by id. */
+  labelsById: Record<string, string[]>;
 }) {
   const openTags = useTagModal();
 
@@ -122,6 +125,7 @@ export function PortfolioChecklist({
                           : { sourceId: item.about.id },
                       name: item.about.name,
                       splits,
+                      labels: labelsById[item.about.id] ?? [],
                     });
           return (
             <li key={key}>

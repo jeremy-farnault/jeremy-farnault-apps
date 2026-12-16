@@ -146,3 +146,25 @@ export const TARGET_PROFILE_PERCENTS: Record<TargetProfile, Partial<Record<Asset
 export function isTargetProfile(value: string): value is TargetProfile {
   return (TARGET_PROFILES as readonly string[]).includes(value);
 }
+
+/** At most this many labels on one holding or asset, each at most `MAX_LABEL_LENGTH` long. */
+export const MAX_LABELS = 10;
+export const MAX_LABEL_LENGTH = 30;
+
+/**
+ * Free labels as they're stored: trimmed, inner spaces collapsed, lower case, empty ones and
+ * repeats dropped, in the order given. Labels never enter the allocation maths.
+ */
+export function normalizeLabels(labels: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const label of labels) {
+    const clean = label.trim().replace(/\s+/g, " ").toLowerCase();
+    if (clean) seen.add(clean);
+  }
+  return [...seen];
+}
+
+/** Labels typed as one comma-separated line ("kids, emergency"), normalised. */
+export function parseLabels(text: string): string[] {
+  return normalizeLabels(text.split(","));
+}

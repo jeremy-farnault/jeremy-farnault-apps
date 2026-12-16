@@ -30,6 +30,8 @@ export type SnapshotSource = {
   /** Its net flow for the month in its currency; null when none is recorded (0 is a recorded zero). */
   flow: number | null;
   splits: SplitRow[];
+  /** Its free labels, normalised; only single-value assets carry any. */
+  labels: string[];
 };
 
 /** A holding as the month snapshot sees it. */
@@ -43,6 +45,8 @@ export type SnapshotHolding = {
   value: number | null;
   quantity: number | null;
   splits: SplitRow[];
+  /** Its free labels, normalised. */
+  labels: string[];
 };
 
 /** Everything the Portfolio tab computes from, for one month. */
@@ -75,6 +79,13 @@ export type PortfolioPicture = {
   region: AllocationBucket[];
   /** By each holding's own currency, or the single-value source's; largest first. */
   currency: AllocationBucket[];
+  /**
+   * By free label, largest first: a position with several labels counts in each, so the
+   * shares can add up past 100%. Empty when nothing in the picture is labelled.
+   */
+  labels: AllocationBucket[];
+  /** What carries no label, in the home currency. */
+  unlabelled: number;
 };
 
 /** How much of the investable equity sits in the Nordics, where home is. */
@@ -197,7 +208,13 @@ export type PortfolioPictureName = (typeof PORTFOLIO_PICTURES)[number];
  * A piece of the portfolio: what it's worth in the home currency, its own currency, how it
  * splits, and whether it counts in the investable picture.
  */
-type Position = { amount: number; currency: string; splits: SplitRow[]; investable: boolean };
+type Position = {
+  amount: number;
+  currency: string;
+  splits: SplitRow[];
+  labels: string[];
+  investable: boolean;
+};
 
 /** The Nordics: home, for home bias. */
 const HOME_REGION = "nordics";
@@ -221,6 +238,7 @@ export function buildPortfolio(snapshot: PortfolioSnapshot): Portfolio {
               amount: convert(s.value, s.currency),
               currency: s.currency,
               splits: s.splits,
+              labels: s.labels,
               investable: s.investable,
             },
           ]
@@ -234,6 +252,7 @@ export function buildPortfolio(snapshot: PortfolioSnapshot): Portfolio {
               amount: convert(h.value, h.currency),
               currency: h.currency,
               splits: h.splits,
+              labels: h.labels,
               investable: account.investable,
             },
           ]
@@ -345,8 +364,13 @@ function checklist(snapshot: PortfolioSnapshot): ChecklistItem[] {
 function picture(positions: Position[]): PortfolioPicture {
   const amount = positions.reduce((sum, p) => sum + p.amount, 0);
   const byCurrency = new Map<string, number>();
-  for (const p of positions)
+  const byLabel = new Map<string, number>();
+  let unlabelled = 0;
+  for (const p of positions) {
     byCurrency.set(p.currency, (byCurrency.get(p.currency) ?? 0) + p.amount);
+    if (p.labels.length === 0) unlabelled += p.amount;
+    for (const label of p.labels) byLabel.set(label, (byLabel.get(label) ?? 0) + p.amount);
+  }
   return {
     amount,
     assetClass: allocate(positions, "assetClass", ASSET_CLASSES, amount),
@@ -354,6 +378,8 @@ function picture(positions: Position[]): PortfolioPicture {
     currency: buckets(byCurrency, [...byCurrency.keys()], amount).sort(
       (a, b) => b.amount - a.amount
     ),
+    labels: buckets(byLabel, [...byLabel.keys()], amount).sort((a, b) => b.amount - a.amount),
+    unlabelled: byLabel.size === 0 ? 0 : unlabelled,
   };
 }
 

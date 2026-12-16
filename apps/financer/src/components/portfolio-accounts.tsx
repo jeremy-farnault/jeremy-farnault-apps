@@ -52,6 +52,7 @@ function HoldingRow({
   month,
   homeCurrency,
   splits,
+  labels,
   history,
   onEdit,
   onTag,
@@ -60,6 +61,7 @@ function HoldingRow({
   month: string;
   homeCurrency: string;
   splits: Splits;
+  labels: string[];
   /** Its value over time; empty before its first value. */
   history: HoldingPoint[];
   onEdit: () => void;
@@ -146,7 +148,7 @@ function HoldingRow({
         <p className="pl-1 text-right text-xs text-(--text-muted)">= {inPounds}</p>
       )}
       <div className="flex items-center justify-between gap-2">
-        <TagChips name={holding.name} splits={splits} onEdit={onTag} />
+        <TagChips name={holding.name} splits={splits} labels={labels} onEdit={onTag} />
         {history.length > 0 && (
           <button
             type="button"
@@ -179,6 +181,8 @@ interface PortfolioAccountsProps {
   homeCurrency: string;
   /** Each holding's splits, by holding id. */
   holdingSplits: Record<string, Splits>;
+  /** Each holding's free labels, by holding id. */
+  holdingLabels: Record<string, string[]>;
   /** Each holding's value over time, by holding id. */
   holdingHistory: Record<string, HoldingPoint[]>;
 }
@@ -191,6 +195,7 @@ export function PortfolioAccounts({
   month,
   homeCurrency,
   holdingSplits,
+  holdingLabels,
   holdingHistory,
 }: PortfolioAccountsProps) {
   const openTags = useTagModal();
@@ -403,6 +408,7 @@ export function PortfolioAccounts({
                 <ul className="flex flex-col gap-1">
                   {account.holdings.map((holding) => {
                     const splits = holdingSplits[holding.id] ?? NO_SPLITS;
+                    const labels = holdingLabels[holding.id] ?? [];
                     return (
                       <HoldingRow
                         // Reset the input when the month or the saved value changes.
@@ -411,6 +417,7 @@ export function PortfolioAccounts({
                         month={month}
                         homeCurrency={homeCurrency}
                         splits={splits}
+                        labels={labels}
                         history={holdingHistory[holding.id] ?? []}
                         onEdit={() => openEdit(holding)}
                         onTag={() =>
@@ -418,6 +425,7 @@ export function PortfolioAccounts({
                             owner: { holdingId: holding.id },
                             name: holding.name,
                             splits,
+                            labels,
                           })
                         }
                       />
