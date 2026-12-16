@@ -129,8 +129,10 @@ export const balance = {
    * so every month has them. `effects` change stats, `items` add to the
    * inventory. Morning training was at 11:12 in the POC (its comment said
    * 6:00, which is inside the default sleep window): 07:30 here, just after
-   * the default wake-up. It gives +4 power (the POC's +2), which balances the
-   * two daily Cooks' cost.
+   * the default wake-up. It gives +10 power and +5 guts: events should be
+   * worth noticing next to a stance (refinements ticket 06). The hygiene
+   * inspection is a `check`: `pass` when the stat is at least `atLeast`,
+   * else `fail`.
    *
    * The economy: the weekly allowance (¥1,000) pays for his lunches (seven
    * Onigiri, ¥700) and a share of the monthly rent (¥1,000), leaving a few
@@ -141,8 +143,14 @@ export const balance = {
     rent: { when: { every: 'month', day: 1, time: 0 }, effects: { yen: -1000 }, items: {} },
     allowance: { when: { every: 'week', weekday: 1, time: 8 * 60 }, effects: { yen: 1000 }, items: {} },
     welcomeGift: { when: { once: 'afterBirth', minutes: 48 * 60 }, effects: { yen: 100 }, items: { onigiri: 2, energyDrink: 1 } },
-    hygieneInspection: { when: { every: 'month', day: 15, time: 12 * 60 }, effects: { style: -10 }, items: {} },
-    morningTraining: { when: { every: 'day', time: 7 * 60 + 30 }, effects: { power: 4, guts: 1 }, items: {} },
+    /** A check (refinements ticket 06): with `stat` at `atLeast` or more he passes, else he fails. */
+    hygieneInspection: {
+      when: { every: 'month', day: 15, time: 12 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'style', atLeast: 60, pass: { rep: 15 }, fail: { yen: -500, rep: -10 } },
+    },
+    morningTraining: { when: { every: 'day', time: 7 * 60 + 30 }, effects: { power: 10, guts: 5 }, items: {} },
   },
 
   /**
@@ -186,16 +194,17 @@ export const balance = {
        */
       rival: {
         weight: 3,
-        fight: { gutsWeight: 0.5, powerWeight: 0.5, minChance: 0.1, maxChance: 0.9, win: { rep: 10 }, lose: { stamina: -20 } },
+        fight: { gutsWeight: 0.5, powerWeight: 0.5, minChance: 0.1, maxChance: 0.9, win: { rep: 25, guts: 5 }, lose: { stamina: -30, rep: -10 } },
+        backOff: { rep: -5 },
       },
       /** Lends `amount`, repaid with `bonus` on top `repayAfterHours` later, even while the game is closed. */
-      friend: { weight: 2, loan: { amount: 200, bonus: 100, repayAfterHours: 24 }, refuse: { rep: -3 } },
-      /** Checks his style: under `styleBelow`, a fine (it takes only what's left). */
-      cop: { weight: 2, styleBelow: 30, fine: { yen: -300 } },
+      friend: { weight: 2, loan: { amount: 500, bonus: 300, repayAfterHours: 24 }, refuse: { rep: -10 } },
+      /** Checks his style: under `styleBelow`, a fine (it takes only what's left); otherwise `pass`, for looking sharp. */
+      cop: { weight: 2, styleBelow: 50, fine: { yen: -500, rep: -5 }, pass: { rep: 5 } },
       /** Obaachan forgot her lunch: sharing one of `food` with her gives him `effects`. */
-      obaachan: { weight: 2, food: 'onigiri', effects: { guts: 10 } },
-      /** Drops one free item, picked from `items` by the seed. */
-      delivery: { weight: 1, items: ['onigiri', 'energyDrink', 'wetWipes', 'manga', 'proteinShake'] },
+      obaachan: { weight: 2, food: 'onigiri', effects: { guts: 25, rep: 5 } },
+      /** Drops `count` free items, each picked from `items` by the seed. */
+      delivery: { weight: 1, count: 2, items: ['onigiri', 'energyDrink', 'wetWipes', 'manga', 'proteinShake'] },
     },
   },
 
