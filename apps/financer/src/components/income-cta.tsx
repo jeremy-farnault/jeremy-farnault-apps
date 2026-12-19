@@ -5,18 +5,15 @@ import { CURRENCIES } from "@/lib/constants";
 import type { IncomeSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, FloatingActions, Select, SelectItem, TextInput } from "@jf/ui";
-import { formatMonth } from "@jf/ui/dates";
-import { HandCoinsIcon, MinusIcon, PlusCircleIcon, PlusIcon } from "@phosphor-icons/react";
+import { HandCoinsIcon, PlusCircleIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { SourceLogFields, useSourceLogForm } from "./source-log-form";
 
 interface IncomeCtaProps {
   viewedMonth: string;
   sources: IncomeSourceRow[];
 }
-
-// An entry is always in its source's currency, so a row has none of its own.
-type IncomeLogRow = { sourceId: string; value: string };
 
 export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
   // Add source modal state
@@ -27,9 +24,13 @@ export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
 
   // Bulk log modal state
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [rows, setRows] = useState<IncomeLogRow[]>([{ sourceId: "", value: "" }]);
-  const [rowErrors, setRowErrors] = useState<(string | undefined)[]>([undefined]);
-  const [isBulkPending, startBulkTransition] = useTransition();
+  const logForm = useSourceLogForm({
+    month: viewedMonth,
+    valueError: (value) =>
+      !value.trim() || Number.isNaN(Number(value)) ? "Enter a valid number" : undefined,
+    save: addIncomeEntries,
+    onDone: handleBulkClose,
+  });
 
   // Add source handlers
   function handleAddSourceClose() {
@@ -58,67 +59,10 @@ export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
 
   function handleBulkClose() {
     setBulkOpen(false);
-    setRows([{ sourceId: "", value: "" }]);
-    setRowErrors([undefined]);
+    logForm.reset();
   }
 
-  function addRow() {
-    setRows((prev) => [...prev, { sourceId: "", value: "" }]);
-    setRowErrors((prev) => [...prev, undefined]);
-  }
-
-  function removeRow(idx: number) {
-    setRows((prev) => prev.filter((_, i) => i !== idx));
-    setRowErrors((prev) => prev.filter((_, i) => i !== idx));
-  }
-
-  function updateSource(idx: number, sourceId: string) {
-    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, sourceId } : r)));
-    setRowErrors((prev) => prev.map((e, i) => (i === idx ? undefined : e)));
-  }
-
-  function updateRow(idx: number, field: keyof IncomeLogRow, val: string) {
-    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: val } : r)));
-    setRowErrors((prev) => prev.map((e, i) => (i === idx ? undefined : e)));
-  }
-
-  function handleBulkSave() {
-    const nonBlank = rows
-      .map((row, idx) => ({ row, idx }))
-      .filter(({ row }) => row.sourceId || row.value.trim());
-
-    if (nonBlank.length === 0) {
-      handleBulkClose();
-      return;
-    }
-
-    const newErrors: (string | undefined)[] = rows.map(() => undefined);
-    let hasErrors = false;
-    for (const { row, idx } of nonBlank) {
-      if (!row.sourceId) {
-        newErrors[idx] = "Select a source";
-        hasErrors = true;
-      } else if (!row.value.trim() || Number.isNaN(Number(row.value))) {
-        newErrors[idx] = "Enter a valid number";
-        hasErrors = true;
-      }
-    }
-    if (hasErrors) {
-      setRowErrors(newErrors);
-      return;
-    }
-
-    const validRows = nonBlank.map(({ row }) => row);
-    startBulkTransition(async () => {
-      try {
-        await unwrap(addIncomeEntries(viewedMonth, validRows));
-        toast.success("Entries saved");
-        handleBulkClose();
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Something went wrong");
-      }
-    });
-  }
+  const logSources = sources.map((s) => ({ id: s.id, label: s.name, currency: s.currency }));
 
   return (
     <>
@@ -167,66 +111,11 @@ export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
         onClose={handleBulkClose}
         size="large"
         title="Log income"
-        content={
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-(--text-secondary)">For: {formatMonth(viewedMonth)}</p>
-            <div className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
-              {rows.map((row, idx) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: rows are transient form entries with no stable ID
-                <div key={idx} className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <Select
-                        value={row.sourceId}
-                        onValueChange={(v) => updateSource(idx, v)}
-                        placeholder="Source"
-                      >
-                        {sources.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </Select>
-                    </div>
-                    <span className="w-10 shrink-0 text-center text-xs text-(--text-muted)">
-                      {sources.find((s) => s.id === row.sourceId)?.currency}
-                    </span>
-                    <div className="w-24 shrink-0">
-                      <TextInput
-                        value={row.value}
-                        onChange={(v) => updateRow(idx, "value", v)}
-                        placeholder="Amount"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeRow(idx)}
-                      aria-label="Remove row"
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) ${idx === 0 ? "invisible" : ""}`}
-                    >
-                      <MinusIcon size={16} />
-                    </button>
-                  </div>
-                  {rowErrors[idx] && (
-                    <p className="pl-1 text-xs text-(--error)">{rowErrors[idx]}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={addRow}
-              className="flex items-center gap-1 self-start text-sm text-(--text-secondary) hover:text-(--text)"
-            >
-              <PlusIcon size={14} />
-              Add row
-            </button>
-          </div>
-        }
-        primaryButton={{ label: "Save", loading: isBulkPending, onClick: handleBulkSave }}
+        content={<SourceLogFields form={logForm} sources={logSources} />}
+        primaryButton={{ label: "Save", loading: logForm.isPending, onClick: logForm.submit }}
         secondaryButton={{ label: "Cancel", onClick: handleBulkClose }}
         closeOnBackdropClick={false}
-        closeOnEscapeKeyDown={!isBulkPending}
+        closeOnEscapeKeyDown={!logForm.isPending}
       />
     </>
   );
