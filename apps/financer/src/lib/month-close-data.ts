@@ -2,6 +2,7 @@ import { buildPortfolio } from "@jf/financer-portfolio";
 import { addMonths } from "@jf/ui/dates";
 import { type MonthClose, buildMonthClose, defaultMonth, monthsToCheck } from "./month-close";
 import {
+  getAssetEntriesForMonth,
   getAssetSources,
   getHomeCurrency,
   getIncomeEntriesForMonth,
@@ -20,6 +21,8 @@ export async function getMonthClose(userId: string, month: string): Promise<Mont
     incomeNow,
     incomeBefore,
     assetSources,
+    assetsNow,
+    assetsBefore,
     rates,
     home,
   ] = await Promise.all([
@@ -29,6 +32,8 @@ export async function getMonthClose(userId: string, month: string): Promise<Mont
     getIncomeEntriesForMonth(userId, month),
     getIncomeEntriesForMonth(userId, addMonths(month, -1)),
     getAssetSources(userId),
+    getAssetEntriesForMonth(userId, month),
+    getAssetEntriesForMonth(userId, addMonths(month, -1)),
     getRatesForMonth(month),
     getHomeCurrency(userId),
   ]);
@@ -40,6 +45,7 @@ export async function getMonthClose(userId: string, month: string): Promise<Mont
     spendingLastMonth: spendingBefore,
     income: { sources: incomeSources, thisMonth: incomeNow, lastMonth: incomeBefore },
     assetSources,
+    assetEntries: { thisMonth: assetsNow, lastMonth: assetsBefore },
     checklist: buildPortfolio(snapshot).checklist,
   });
 }
