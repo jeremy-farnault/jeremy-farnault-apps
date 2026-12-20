@@ -12,6 +12,7 @@ function input(overrides: Partial<MonthCloseInput> = {}): MonthCloseInput {
   return {
     month: "2026-11",
     spending: [{ category: "Groceries", currency: "SEK", value: 500 }],
+    spendingLastMonth: [],
     income: { sources: [], thisMonth: [], lastMonth: [] },
     assetSources: [],
     checklist: [],
@@ -70,17 +71,20 @@ describe("buildMonthClose", () => {
     ]);
   });
 
+  const incomeSource = (id: string, hasEntries = true) => ({
+    id,
+    name: id,
+    currency: "SEK",
+    hasEntries,
+  });
+
   it("expects the income sources paid last month, and new ones never paid", () => {
     const close = buildMonthClose(
       input({
         income: {
-          sources: [
-            { id: "salary", name: "Salary", hasEntries: true },
-            { id: "bonus", name: "Bonus", hasEntries: true },
-            { id: "new-job", name: "New job", hasEntries: false },
-          ],
+          sources: [incomeSource("salary"), incomeSource("bonus"), incomeSource("new-job", false)],
           thisMonth: [],
-          lastMonth: ["salary"],
+          lastMonth: [{ sourceId: "salary", value: 30000 }],
         },
       })
     );
@@ -88,22 +92,58 @@ describe("buildMonthClose", () => {
     expect(stepOf(close, "income").missing.map((i) => i.id)).toEqual(["salary", "new-job"]);
   });
 
-  it("folds the income already entered into done: a second sitting sees only the rest", () => {
+  it("folds the income already entered into done, with its entries to correct", () => {
     const close = buildMonthClose(
       input({
         income: {
-          sources: [
-            { id: "mine", name: "Mine", hasEntries: true },
-            { id: "hers", name: "Hers", hasEntries: true },
+          sources: [incomeSource("mine"), incomeSource("hers")],
+          thisMonth: [{ id: "e1", sourceId: "mine", value: 30000 }],
+          lastMonth: [
+            { sourceId: "mine", value: 29000 },
+            { sourceId: "hers", value: 25000 },
           ],
-          thisMonth: ["mine"],
-          lastMonth: ["mine", "hers"],
         },
       })
     );
     const income = stepOf(close, "income");
     expect(income.missing.map((i) => i.id)).toEqual(["hers"]);
-    expect(income.done.map((i) => i.id)).toEqual(["mine"]);
+    expect(income.done).toEqual([
+      { id: "mine", name: "mine", currency: "SEK", entries: [{ id: "e1", value: 30000 }] },
+    ]);
+  });
+
+  it("gives last month's income per source, summing its entries", () => {
+    const close = buildMonthClose(
+      input({
+        income: {
+          sources: [incomeSource("salary"), incomeSource("rent-out")],
+          thisMonth: [],
+          lastMonth: [
+            { sourceId: "salary", value: 30000 },
+            { sourceId: "salary", value: 1500 },
+          ],
+        },
+      })
+    );
+    expect(close.lastMonth.income).toEqual({ salary: 31500 });
+    // No value last month: no placeholder.
+    expect(close.lastMonth.income["rent-out"]).toBeUndefined();
+  });
+
+  it("gives last month's spending per category and currency", () => {
+    const close = buildMonthClose(
+      input({
+        spendingLastMonth: [
+          { category: "Rent", currency: "SEK", value: 9000 },
+          { category: "Groceries", currency: "SEK", value: 400 },
+          { category: "Groceries", currency: "SEK", value: 600 },
+        ],
+      })
+    );
+    expect(close.lastMonth.spending).toEqual([
+      { category: "Groceries", currency: "SEK", total: 1000 },
+      { category: "Rent", currency: "SEK", total: 9000 },
+    ]);
   });
 
   it("lists single-value assets and debts without a value, and the filled ones as done", () => {

@@ -17,11 +17,13 @@ export function MonthCloseSpending({
   homeCurrency,
   categories,
   logged,
+  lastMonth,
 }: {
   month: string;
   homeCurrency: string;
   categories: string[];
   logged: MonthClose["spending"];
+  lastMonth: MonthClose["lastMonth"]["spending"];
 }) {
   const router = useRouter();
   const next = monthCloseHref(month, "spending", "next");
@@ -58,7 +60,44 @@ export function MonthCloseSpending({
         )}
       </section>
 
-      <SpendingLogFields form={form} showMonth={false} />
+      {lastMonth.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-[16px] bg-(--surface-100) px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-medium text-(--text-muted)">Last month</h2>
+            {/* Spending adds up, so copying last month into a month that already has some
+                would count it twice: offered only while nothing is logged yet. */}
+            {logged.rows === 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  form.addRows(
+                    lastMonth.map((t) => ({
+                      category: t.category,
+                      currency: t.currency,
+                      value: String(Math.round(t.total * 100) / 100),
+                    }))
+                  )
+                }
+                className="text-sm text-(--text-secondary) hover:text-(--text)"
+              >
+                Same as last month for all
+              </button>
+            )}
+          </div>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {lastMonth.map((t) => (
+              <li key={`${t.category}-${t.currency}`}>
+                <span className="text-(--text-secondary)">{t.category}</span>{" "}
+                <span className="tabular-nums text-(--text-secondary)">
+                  {formatAmount(t.total)} {t.currency}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <SpendingLogFields form={form} showMonth={false} lastMonth={lastMonth} />
 
       <div className="flex items-center justify-end gap-2">
         <Button variant="ghost" onClick={() => router.push(next)} disabled={form.isPending}>

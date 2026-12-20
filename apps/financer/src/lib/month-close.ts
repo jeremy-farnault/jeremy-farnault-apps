@@ -1,7 +1,9 @@
 import type { ChecklistItem, ChecklistKind } from "@jf/financer-portfolio";
 import { addMonths } from "@jf/ui/dates";
 import type { AssetKind } from "./asset-kinds";
-import { categoryTotals } from "./quick-entry";
+import { type CategoryTotal, categoryTotals } from "./quick-entry";
+
+export type { CategoryTotal };
 
 /**
  * The Month Wizard's view of a month: each step's status and what's still missing.
@@ -24,7 +26,14 @@ export const STEP_TITLES: Record<MonthCloseStepId, string> = {
 };
 
 /** Something a step lists: a source, an account or a holding, with what's missing about it. */
-export type MonthCloseItem = { id: string; name: string; detail?: string };
+export type MonthCloseItem = {
+  id: string;
+  name: string;
+  detail?: string;
+  currency?: string;
+  /** This month's entries for it, on items already filled in: to correct them. */
+  entries?: { id: string; value: number }[];
+};
 
 export type MonthCloseStep = {
   id: MonthCloseStepId;
@@ -43,25 +52,42 @@ export type MonthClose = {
     /** Spending rows logged this month. */
     rows: number;
     /** What's already logged, per category and currency: shown beside the form. */
-    totals: { category: string; currency: string; total: number }[];
+    totals: CategoryTotal[];
+  };
+  /** Last month's values, shown as placeholders and copied by "Same as last month". */
+  lastMonth: {
+    /** Income source id → last month's total. */
+    income: Record<string, number>;
+    /** Last month's spending per category and currency. */
+    spending: CategoryTotal[];
   };
 };
 
 export type MonthCloseInput = {
   month: string;
   /** The month's spending entries. */
-  spending: { category: string; currency: string; value: number }[];
+  spending: SpendingValue[];
+  /** The month before's spending entries. */
+  spendingLastMonth: SpendingValue[];
   income: {
-    sources: { id: string; name: string; hasEntries: boolean }[];
-    /** Sources with an entry this month. */
-    thisMonth: string[];
-    /** Sources with an entry the month before. */
-    lastMonth: string[];
+    sources: { id: string; name: string; currency: string; hasEntries: boolean }[];
+    /** This month's entries. */
+    thisMonth: { id: string; sourceId: string; value: number }[];
+    /** The month before's entries. */
+    lastMonth: { sourceId: string; value: number }[];
   };
   assetSources: { id: string; name: string; kind: AssetKind }[];
   /** The Portfolio checklist for the month. */
   checklist: ChecklistItem[];
 };
+
+type SpendingValue = { category: string; currency: string; value: number };
+
+function spendingTotals(entries: SpendingValue[]): CategoryTotal[] {
+  return categoryTotals(
+    entries.map((e) => ({ category: e.category, currency: e.currency, value: String(e.value) }))
+  );
+}
 
 const VALUE_DETAIL: Partial<Record<ChecklistKind, string>> = {
   accountWithoutValues: "No holding values",
@@ -94,13 +120,27 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
   );
 
   // Income: a source paid last month, or never paid yet (just added), is expected this month.
-  const paid = new Set(input.income.thisMonth);
-  const paidBefore = new Set(input.income.lastMonth);
-  const expected = input.income.sources.filter((s) => paidBefore.has(s.id) || !s.hasEntries);
+  const lastIncome: Record<string, number> = {};
+  for (const e of input.income.lastMonth) {
+    lastIncome[e.sourceId] = (lastIncome[e.sourceId] ?? 0) + e.value;
+  }
+  const entriesBySource = new Map<string, { id: string; value: number }[]>();
+  for (const e of input.income.thisMonth) {
+    entriesBySource.set(e.sourceId, [
+      ...(entriesBySource.get(e.sourceId) ?? []),
+      { id: e.id, value: e.value },
+    ]);
+  }
+  const expected = input.income.sources.filter((s) => s.id in lastIncome || !s.hasEntries);
   const income = step(
     "income",
-    expected.filter((s) => !paid.has(s.id)).map((s) => ({ id: s.id, name: s.name })),
-    input.income.sources.filter((s) => paid.has(s.id)).map((s) => ({ id: s.id, name: s.name }))
+    expected
+      .filter((s) => !entriesBySource.has(s.id))
+      .map((s) => ({ id: s.id, name: s.name, currency: s.currency })),
+    input.income.sources.flatMap((s) => {
+      const entries = entriesBySource.get(s.id);
+      return entries ? [{ id: s.id, name: s.name, currency: s.currency, entries }] : [];
+    })
   );
 
   const byKind = (kinds: ChecklistKind[]) =>
@@ -140,16 +180,8 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
     month: input.month,
     steps,
     complete: steps.every((s) => s.status === "done"),
-    spending: {
-      rows: input.spending.length,
-      totals: categoryTotals(
-        input.spending.map((e) => ({
-          category: e.category,
-          currency: e.currency,
-          value: String(e.value),
-        }))
-      ),
-    },
+    spending: { rows: input.spending.length, totals: spendingTotals(input.spending) },
+    lastMonth: { income: lastIncome, spending: spendingTotals(input.spendingLastMonth) },
   };
 }
 

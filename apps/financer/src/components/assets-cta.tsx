@@ -3,6 +3,7 @@
 import { addAssetEntries, createAssetSource } from "@/lib/actions";
 import { ASSET_KINDS, ASSET_KIND_LABELS, type AssetKind, isAssetKind } from "@/lib/asset-kinds";
 import { CURRENCIES } from "@/lib/constants";
+import { assetValueError } from "@/lib/log-values";
 import type { AssetSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, FloatingActions, Select, SelectItem, Switch, TextInput } from "@jf/ui";
@@ -29,10 +30,7 @@ export function AssetsCta({ viewedMonth, sources }: AssetsCtaProps) {
   const [bulkOpen, setBulkOpen] = useState(false);
   const logForm = useSourceLogForm({
     month: viewedMonth,
-    valueError: (value) =>
-      !value.trim() || Number.isNaN(Number(value)) || Number(value) < 0
-        ? "Enter a valid amount"
-        : undefined,
+    valueError: assetValueError,
     save: addAssetEntries,
     onDone: handleBulkClose,
   });
