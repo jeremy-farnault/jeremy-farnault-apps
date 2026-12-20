@@ -48,6 +48,8 @@ export type MonthClose = {
   steps: MonthCloseStep[];
   /** Every step done: the month needs nothing more. */
   complete: boolean;
+  /** Everything still missing, with its step: the report lists them, each linking back. */
+  gaps: (MonthCloseItem & { step: MonthCloseStepId })[];
   spending: {
     /** Spending rows logged this month. */
     rows: number;
@@ -212,6 +214,7 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
     month: input.month,
     steps,
     complete: steps.every((s) => s.status === "done"),
+    gaps: steps.flatMap((s) => s.missing.map((item) => ({ ...item, step: s.id }))),
     spending: { rows: input.spending.length, totals: spendingTotals(input.spending) },
     lastMonth: {
       income: lastIncome,

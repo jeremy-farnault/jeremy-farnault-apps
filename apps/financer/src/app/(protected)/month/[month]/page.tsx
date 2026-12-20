@@ -2,14 +2,17 @@ import { MonthCloseStart, MonthCloseStepFrame, monthCloseHref } from "@/componen
 import { MonthCloseAssets } from "@/components/month-close-assets";
 import { MonthCloseHoldings } from "@/components/month-close-holdings";
 import { MonthCloseIncome } from "@/components/month-close-income";
+import { MonthCloseReport } from "@/components/month-close-report";
 import { MonthCloseSpending } from "@/components/month-close-spending";
 import { MonthCloseTags } from "@/components/month-close-tags";
 import { SPENDING_CATEGORIES } from "@/lib/constants";
 import { isStepId } from "@/lib/month-close";
 import { getMonthClose } from "@/lib/month-close-data";
+import { buildMonthReport } from "@/lib/month-report";
 import {
   getAssetSources,
   getHomeCurrency,
+  getInsightsInput,
   getPortfolioAccounts,
   getPortfolioSnapshot,
   getRatesForMonth,
@@ -40,6 +43,19 @@ export default async function MonthClosePage({
 
   const userId = await requireUserId("financer");
   const close = await getMonthClose(userId, month);
+
+  if (step === "report") {
+    const [input, sources] = await Promise.all([
+      getInsightsInput(userId, "12m", month),
+      getAssetSources(userId),
+    ]);
+    const report = buildMonthReport(
+      input,
+      month,
+      Object.fromEntries(sources.map((s) => [s.id, s.name]))
+    );
+    return <MonthCloseReport report={report} close={close} />;
+  }
 
   if (!isStepId(step)) return <MonthCloseStart close={close} />;
 

@@ -224,6 +224,24 @@ describe("buildMonthClose", () => {
   });
 });
 
+describe("gaps", () => {
+  it("lists everything still missing with its step, in step order", () => {
+    const close = buildMonthClose(
+      input({
+        spending: [],
+        assetSources: [source("loan", "debt")],
+        checklist: [missing("sourceWithoutValue", "loan"), missing("untagged", "fund", "region")],
+      })
+    );
+    expect(close.gaps.map((g) => [g.step, g.id])).toEqual([
+      ["spending", "spending"],
+      ["assets", "loan"],
+      ["tags", "fund"],
+    ]);
+    expect(buildMonthClose(input()).gaps).toEqual([]);
+  });
+});
+
 describe("defaultMonth", () => {
   it("opens on the oldest incomplete month", () => {
     expect(defaultMonth({ "2026-09": true, "2026-10": false, "2026-11": false }, "2026-12")).toBe(
