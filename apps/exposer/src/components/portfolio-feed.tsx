@@ -6,7 +6,7 @@ import { fetchFeedPageAction } from "@/lib/actions";
 import type { FeedCursor, FeedFilters, FeedItem as FeedItemData, FeedTag } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { FloatingCTA } from "@jf/ui";
-import { ImagesIcon } from "@phosphor-icons/react";
+import { CircleNotchIcon, ImagesIcon } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -67,6 +67,8 @@ export function PortfolioFeed({
   const [cursor, setCursor] = useState<FeedCursor | null>(initialCursor);
   const [filters, setFilters] = useState<FeedFilters>(NO_FILTERS);
   const [loading, setLoading] = useState(false);
+  // Fetching the next page at the bottom (not a filter change, which replaces the list).
+  const [loadingMore, setLoadingMore] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -106,12 +108,16 @@ export function PortfolioFeed({
   const loadMore = useCallback(() => {
     if (!cursor || loading) return;
     setLoading(true);
+    setLoadingMore(true);
     unwrap(fetchFeedPageAction(handle, cursor, filtersRef.current))
       .then(({ items: next, nextCursor }) => {
         setItems((prev) => [...prev, ...next]);
         setCursor(nextCursor);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoading(false);
+        setLoadingMore(false);
+      });
   }, [cursor, loading, handle]);
 
   useEffect(() => {
@@ -184,7 +190,20 @@ export function PortfolioFeed({
                 </div>
               </section>
             ))}
-            {cursor && <div ref={sentinelRef} className="h-px w-full" />}
+            {/* The sentinel keeps its height whether or not the spinner shows, so posts arriving
+                never make the page jump. Gone at the real end of the feed. */}
+            {cursor && (
+              <div ref={sentinelRef} className="flex h-10 w-full items-center justify-center">
+                <output aria-live="polite">
+                  {loadingMore && (
+                    <>
+                      <CircleNotchIcon size={22} className="animate-spin text-(--text-subtle)" />
+                      <span className="sr-only">Loading more posts</span>
+                    </>
+                  )}
+                </output>
+              </div>
+            )}
           </div>
         )}
       </main>

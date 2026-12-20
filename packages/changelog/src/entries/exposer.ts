@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const exposerEntries: ChangelogEntry[] = [
   {
+    id: "exposer-feed-loading-more",
+    date: "2026-12-20",
+    kind: "improved",
+    title: "See when more posts are on their way",
+    description:
+      "Scrolling to the bottom of a portfolio shows a spinner while the next posts load, so the end of what's loaded no longer looks like the end of the portfolio.",
+    apps: ["exposer"],
+  },
+  {
     id: "exposer-lighter-portfolio",
     date: "2026-12-15",
     kind: "improved",
