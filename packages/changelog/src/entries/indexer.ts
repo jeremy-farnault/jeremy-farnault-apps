@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const indexerEntries: ChangelogEntry[] = [
   {
+    id: "indexer-furyodachi-refresh",
+    date: "2026-12-20",
+    kind: "improved",
+    title: "Furyodachi's new look, and a link to play it",
+    description:
+      "The Furyodachi card shows the game's painted streets and shop, and links to the live game.",
+    apps: ["indexer"],
+  },
+  {
     id: "indexer-beyond-monorepo",
     date: "2026-11-18",
     kind: "new",
