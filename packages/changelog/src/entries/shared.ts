@@ -3,6 +3,30 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-furyo-graduation",
+    date: "2026-12-20",
+    kind: "new",
+    title: "Your furyo graduates",
+    description:
+      "After four weeks, your furyo graduates, and how you raised them decides what they become: one of seven endings, from salaryman to yakuza. The badge lights up when it happens. Keep playing with them, or start a new furyo and find another ending.",
+    apps: [
+      "aider",
+      "classer",
+      "doser",
+      "exposer",
+      "financer",
+      "gainer",
+      "indexer",
+      "journaler",
+      "noter",
+      "organiser",
+      "placer",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "classer-journaler-steady-forms",
     date: "2026-12-14",
     kind: "improved",
