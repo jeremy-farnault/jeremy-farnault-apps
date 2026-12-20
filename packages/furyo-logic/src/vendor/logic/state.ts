@@ -228,6 +228,18 @@ export function retire(state: FuryoState, now: number): PastFuryo[] {
   ]
 }
 
+/**
+ * The careers found so far (careers ticket 04), in `CAREERS` order: every
+ * graduated furyo in the record, and this one if he has graduated. They
+ * live in the save with the record, so they follow the account.
+ */
+export function endingsFound(state: FuryoState | null): CareerId[] {
+  if (!state) return []
+  const found = new Set<CareerId>(state.history.flatMap((p) => (p.career ? [p.career] : [])))
+  if (state.graduation.career) found.add(state.graduation.career)
+  return CAREERS.filter((c) => found.has(c))
+}
+
 /** Sleep settings for a window, asleep if `t` falls inside it. */
 export function sleepSettings(window: SleepWindow, timeZone: string, t: number): SleepSettings {
   const night = nightAt(t, window, timeZone)

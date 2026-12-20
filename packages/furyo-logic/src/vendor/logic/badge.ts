@@ -11,7 +11,7 @@ export type BadgeStatus =
 
 /**
  * Catches the stored furyo up to `now` (without saving it) and says whether he needs you:
- * a vital below `balance.lowVital`, or his game over. Takes the save as stored, so a
+ * a vital below `balance.lowVital`, his game over, or a graduation not seen yet. Takes the save as stored, so a
  * caller with an older copy of the logic gets `unknown` rather than an error.
  */
 export function badgeStatus(stored: unknown, now: number): BadgeStatus {
@@ -20,5 +20,7 @@ export function badgeStatus(stored: unknown, now: number): BadgeStatus {
   const caughtUp = advance(state, Math.max(now, state.lastUpdated)).state
   const low = VITALS.some((v) => caughtUp.stats[v] < balance.lowVital)
   const over = caughtUp.over !== null
-  return { status: 'furyo', name: caughtUp.name, gender: caughtUp.gender, needsYou: low || over, over }
+  // He graduated and the player hasn't seen it yet (careers ticket 05).
+  const graduated = !over && caughtUp.graduation.career !== null && !caughtUp.graduation.seen
+  return { status: 'furyo', name: caughtUp.name, gender: caughtUp.gender, needsYou: low || over || graduated, over }
 }
