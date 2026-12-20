@@ -89,9 +89,20 @@ export function PortfolioChecklist({
       id={CHECKLIST_ANCHOR}
       className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3"
     >
-      <h2 className="text-sm font-medium text-(--text)">
-        {title ?? `This month: ${checklistHeading(items)}`}
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="text-sm font-medium text-(--text)">
+          {title ?? `This month: ${checklistHeading(items)}`}
+        </h2>
+        {/* Inside the wizard (a title given) the link would point at the page itself. */}
+        {!title && (
+          <Link
+            href={`/month/${month}`}
+            className="text-xs text-(--text-secondary) hover:text-(--text)"
+          >
+            Close {formatMonth(month)} step by step
+          </Link>
+        )}
+      </div>
       <ul className="flex flex-col">
         {items.map((item) => {
           const key = `${item.kind}:${item.about.id}:${item.dimension ?? ""}`;
