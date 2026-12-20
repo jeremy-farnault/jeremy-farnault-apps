@@ -50,10 +50,14 @@ export const portfolio: PortfolioEntry[] = [
     id: "furyodachi",
     name: "Furyodachi",
     description:
-      "A Tamagotchi where the pet is a Japanese delinquent. He lives in real time, even with the game closed: send him to cram, cook or train, keep him fed and stylish, and deal with rivals, friends and the odd cop who show up at his door. Neglect him and it's game over. Being rebuilt.",
+      "A Tamagotchi where the pet is a Japanese delinquent. He lives in real time, even with the game closed: send him to cram, cook or train, keep him fed and stylish, and deal with rivals, friends and the odd cop who show up at his door. Neglect him and it's game over.",
     stack: ["Phaser 3", "TypeScript", "Vite"],
     accentColor: "--yellow-400",
     icon: EggIcon,
+    link: {
+      label: "Play it",
+      href: "https://furyodachi.jeremyfarnault.com",
+    },
   },
   {
     id: "manga-pipeline",
