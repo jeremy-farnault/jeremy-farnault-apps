@@ -58,6 +58,8 @@ export type MonthClose = {
   lastMonth: {
     /** Income source id → last month's total. */
     income: Record<string, number>;
+    /** Asset or debt source id → last month's value, as typed (a debt's is positive). */
+    assets: Record<string, number>;
     /** Last month's spending per category and currency. */
     spending: CategoryTotal[];
   };
@@ -76,7 +78,12 @@ export type MonthCloseInput = {
     /** The month before's entries. */
     lastMonth: { sourceId: string; value: number }[];
   };
-  assetSources: { id: string; name: string; kind: AssetKind }[];
+  assetSources: { id: string; name: string; currency: string; kind: AssetKind }[];
+  /** Single-value asset and debt entries, signed as stored (a debt's is negative). */
+  assetEntries: {
+    thisMonth: { id: string; sourceId: string; value: number }[];
+    lastMonth: { sourceId: string; value: number }[];
+  };
   /** The Portfolio checklist for the month. */
   checklist: ChecklistItem[];
 };
@@ -151,15 +158,40 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
     detail: VALUE_DETAIL[item.kind] ?? tagDetail(item),
   });
 
-  // Assets: single-value assets and debts without a value.
+  // Assets: single-value assets and debts without a value. Values are shown as typed: a
+  // debt's stored negative value reads positive, its kind giving the sign.
+  const sourcesById = new Map(input.assetSources.map((s) => [s.id, s]));
+  const assetLabel = (id: string, name: string) =>
+    sourcesById.get(id)?.kind === "debt" ? `${name} (owed)` : name;
+  const lastAssets: Record<string, number> = {};
+  for (const e of input.assetEntries.lastMonth) {
+    lastAssets[e.sourceId] = (lastAssets[e.sourceId] ?? 0) + e.value;
+  }
+  for (const id of Object.keys(lastAssets)) lastAssets[id] = Math.abs(lastAssets[id] ?? 0);
+  const assetEntries = new Map<string, { id: string; value: number }[]>();
+  for (const e of input.assetEntries.thisMonth) {
+    assetEntries.set(e.sourceId, [
+      ...(assetEntries.get(e.sourceId) ?? []),
+      { id: e.id, value: Math.abs(e.value) },
+    ]);
+  }
   const missingValue = byKind(["sourceWithoutValue"]);
   const valueIds = new Set(missingValue.map((i) => i.about.id));
   const assets = step(
     "assets",
-    missingValue.map(asItem),
+    missingValue.map((item) => ({
+      ...asItem(item),
+      name: assetLabel(item.about.id, item.about.name),
+      currency: sourcesById.get(item.about.id)?.currency ?? "",
+    })),
     input.assetSources
       .filter((s) => s.kind !== "holdings" && !valueIds.has(s.id))
-      .map((s) => ({ id: s.id, name: s.name }))
+      .map((s) => ({
+        id: s.id,
+        name: assetLabel(s.id, s.name),
+        currency: s.currency,
+        entries: assetEntries.get(s.id) ?? [],
+      }))
   );
 
   // Holdings: accounts without holding values, and any investable source without its flow.
@@ -181,7 +213,11 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
     steps,
     complete: steps.every((s) => s.status === "done"),
     spending: { rows: input.spending.length, totals: spendingTotals(input.spending) },
-    lastMonth: { income: lastIncome, spending: spendingTotals(input.spendingLastMonth) },
+    lastMonth: {
+      income: lastIncome,
+      assets: lastAssets,
+      spending: spendingTotals(input.spendingLastMonth),
+    },
   };
 }
 

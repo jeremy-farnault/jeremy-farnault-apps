@@ -15,6 +15,7 @@ function input(overrides: Partial<MonthCloseInput> = {}): MonthCloseInput {
     spendingLastMonth: [],
     income: { sources: [], thisMonth: [], lastMonth: [] },
     assetSources: [],
+    assetEntries: { thisMonth: [], lastMonth: [] },
     checklist: [],
     ...overrides,
   };
@@ -23,6 +24,7 @@ function input(overrides: Partial<MonthCloseInput> = {}): MonthCloseInput {
 const source = (id: string, kind: "asset" | "debt" | "holdings" = "asset") => ({
   id,
   name: id,
+  currency: "SEK",
   kind,
 });
 const missing = (
@@ -155,9 +157,36 @@ describe("buildMonthClose", () => {
     );
     const assets = stepOf(close, "assets");
     expect(assets.status).toBe("missing");
-    expect(assets.missing).toEqual([{ id: "loan", name: "loan", detail: "No value" }]);
+    expect(assets.missing).toEqual([
+      { id: "loan", name: "loan (owed)", detail: "No value", currency: "SEK" },
+    ]);
     // An account with holdings belongs to the holdings step.
     expect(assets.done.map((i) => i.id)).toEqual(["savings"]);
+  });
+
+  it("shows debts as typed: last month's value and this month's entries read positive", () => {
+    const close = buildMonthClose(
+      input({
+        assetSources: [source("savings"), source("loan", "debt")],
+        assetEntries: {
+          thisMonth: [{ id: "e1", sourceId: "loan", value: -120000 }],
+          lastMonth: [
+            { sourceId: "savings", value: 50000 },
+            { sourceId: "loan", value: -125000 },
+          ],
+        },
+        checklist: [missing("sourceWithoutValue", "savings")],
+      })
+    );
+    expect(close.lastMonth.assets).toEqual({ savings: 50000, loan: 125000 });
+    expect(stepOf(close, "assets").done).toEqual([
+      {
+        id: "loan",
+        name: "loan (owed)",
+        currency: "SEK",
+        entries: [{ id: "e1", value: 120000 }],
+      },
+    ]);
   });
 
   it("lists accounts without holding values and sources without their flow", () => {

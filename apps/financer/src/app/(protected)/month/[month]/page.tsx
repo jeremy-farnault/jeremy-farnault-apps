@@ -1,4 +1,5 @@
 import { MonthCloseStart, MonthCloseStepFrame, monthCloseHref } from "@/components/month-close";
+import { MonthCloseAssets } from "@/components/month-close-assets";
 import { MonthCloseIncome } from "@/components/month-close-income";
 import { MonthCloseSpending } from "@/components/month-close-spending";
 import { SPENDING_CATEGORIES } from "@/lib/constants";
@@ -52,14 +53,11 @@ export default async function MonthClosePage({
     );
   }
 
-  if (step === "income") {
+  if (step === "income" || step === "assets") {
+    const Step = step === "income" ? MonthCloseIncome : MonthCloseAssets;
     return (
       <MonthCloseStepFrame month={month} step={step}>
-        <MonthCloseIncome
-          month={month}
-          close={close}
-          nextHref={monthCloseHref(month, step, "next")}
-        />
+        <Step month={month} close={close} nextHref={monthCloseHref(month, step, "next")} />
       </MonthCloseStepFrame>
     );
   }
