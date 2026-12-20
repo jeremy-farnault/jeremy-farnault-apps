@@ -3,8 +3,9 @@ import { MonthCloseAssets } from "@/components/month-close-assets";
 import { MonthCloseHoldings } from "@/components/month-close-holdings";
 import { MonthCloseIncome } from "@/components/month-close-income";
 import { MonthCloseSpending } from "@/components/month-close-spending";
+import { MonthCloseTags } from "@/components/month-close-tags";
 import { SPENDING_CATEGORIES } from "@/lib/constants";
-import { STEP_TITLES, isStepId } from "@/lib/month-close";
+import { isStepId } from "@/lib/month-close";
 import { getMonthClose } from "@/lib/month-close-data";
 import {
   getAssetSources,
@@ -14,10 +15,10 @@ import {
   getRatesForMonth,
   getSpendingCategories,
 } from "@/lib/queries";
-import { holdingLabels, holdingSplits } from "@/lib/view-data";
+import { holdingLabels, holdingSplits, portfolioAssets } from "@/lib/view-data";
 import { requireUserId } from "@jf/auth";
+import { buildPortfolio } from "@jf/financer-portfolio";
 import { addMonths } from "@jf/ui/dates";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -112,18 +113,26 @@ export default async function MonthClosePage({
     );
   }
 
-  // The other steps come in later tickets: their status shows, the step itself can be skipped.
+  // Tags: the checklist's tag items only, with each one's splits and labels for the modal.
+  const [home, rates] = await Promise.all([getHomeCurrency(userId), getRatesForMonth(month)]);
+  const snapshot = await getPortfolioSnapshot(userId, month, rates, home);
+  const assets = portfolioAssets(snapshot);
+  const tagKinds = ["untagged", "splitNotComplete", "regionUnsplit"];
   return (
     <MonthCloseStepFrame month={month} step={step}>
-      <p className="text-sm text-(--text-secondary)">
-        {STEP_TITLES[step]} in the wizard is coming soon. Use its tab for now.
-      </p>
-      <Link
-        href={monthCloseHref(month, step, "next")}
-        className="self-end text-sm font-medium text-(--text-secondary) hover:text-(--text)"
-      >
-        Skip
-      </Link>
+      <MonthCloseTags
+        month={month}
+        items={buildPortfolio(snapshot).checklist.filter((i) => tagKinds.includes(i.kind))}
+        splitsById={{
+          ...holdingSplits(snapshot),
+          ...Object.fromEntries(assets.map((a) => [a.id, a.splits])),
+        }}
+        labelsById={{
+          ...holdingLabels(snapshot),
+          ...Object.fromEntries(assets.map((a) => [a.id, a.labels])),
+        }}
+        nextHref={monthCloseHref(month, step, "next")}
+      />
     </MonthCloseStepFrame>
   );
 }
