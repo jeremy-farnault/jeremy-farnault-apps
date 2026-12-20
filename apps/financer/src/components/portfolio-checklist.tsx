@@ -44,8 +44,11 @@ export function PortfolioChecklist({
   month,
   splitsById,
   labelsById,
+  title,
 }: {
   items: ChecklistItem[];
+  /** Replaces the "This month: …" heading (the Month Wizard's tags step). */
+  title?: string;
   month: string;
   /** Each holding's and single-value asset's splits, by id, for the tag modal. */
   splitsById: Record<string, Splits>;
@@ -86,7 +89,9 @@ export function PortfolioChecklist({
       id={CHECKLIST_ANCHOR}
       className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3"
     >
-      <h2 className="text-sm font-medium text-(--text)">This month: {checklistHeading(items)}</h2>
+      <h2 className="text-sm font-medium text-(--text)">
+        {title ?? `This month: ${checklistHeading(items)}`}
+      </h2>
       <ul className="flex flex-col">
         {items.map((item) => {
           const key = `${item.kind}:${item.about.id}:${item.dimension ?? ""}`;
