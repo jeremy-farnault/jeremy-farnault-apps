@@ -1,12 +1,22 @@
 import { MonthCloseStart, MonthCloseStepFrame, monthCloseHref } from "@/components/month-close";
 import { MonthCloseAssets } from "@/components/month-close-assets";
+import { MonthCloseHoldings } from "@/components/month-close-holdings";
 import { MonthCloseIncome } from "@/components/month-close-income";
 import { MonthCloseSpending } from "@/components/month-close-spending";
 import { SPENDING_CATEGORIES } from "@/lib/constants";
 import { STEP_TITLES, isStepId } from "@/lib/month-close";
 import { getMonthClose } from "@/lib/month-close-data";
-import { getHomeCurrency, getSpendingCategories } from "@/lib/queries";
+import {
+  getAssetSources,
+  getHomeCurrency,
+  getPortfolioAccounts,
+  getPortfolioSnapshot,
+  getRatesForMonth,
+  getSpendingCategories,
+} from "@/lib/queries";
+import { holdingLabels, holdingSplits } from "@/lib/view-data";
 import { requireUserId } from "@jf/auth";
+import { addMonths } from "@jf/ui/dates";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -58,6 +68,46 @@ export default async function MonthClosePage({
     return (
       <MonthCloseStepFrame month={month} step={step}>
         <Step month={month} close={close} nextHref={monthCloseHref(month, step, "next")} />
+      </MonthCloseStepFrame>
+    );
+  }
+
+  if (step === "holdings") {
+    const lastMonth = addMonths(month, -1);
+    const [home, rates, lastRates, sources] = await Promise.all([
+      getHomeCurrency(userId),
+      getRatesForMonth(month),
+      getRatesForMonth(lastMonth),
+      getAssetSources(userId),
+    ]);
+    const [accounts, lastAccounts, snapshot] = await Promise.all([
+      getPortfolioAccounts(userId, month, rates, home),
+      getPortfolioAccounts(userId, lastMonth, lastRates, home),
+      getPortfolioSnapshot(userId, month, rates, home),
+    ]);
+    const missingIds = new Set(
+      close.steps.find((s) => s.id === "holdings")?.missing.map((i) => i.id) ?? []
+    );
+    const accountIds = new Set(accounts.map((a) => a.id));
+    const lastMonthValues: Record<string, number> = {};
+    for (const holding of lastAccounts.flatMap((a) => a.holdings)) {
+      if (holding.value !== null) lastMonthValues[holding.id] = holding.value;
+    }
+    return (
+      <MonthCloseStepFrame month={month} step={step}>
+        <MonthCloseHoldings
+          month={month}
+          homeCurrency={home}
+          missingAccounts={accounts.filter((a) => missingIds.has(a.id))}
+          doneAccounts={accounts.filter((a) => !missingIds.has(a.id))}
+          flowSources={sources
+            .filter((s) => missingIds.has(s.id) && !accountIds.has(s.id))
+            .map((s) => ({ id: s.id, name: s.name, currency: s.currency }))}
+          holdingSplits={holdingSplits(snapshot)}
+          holdingLabels={holdingLabels(snapshot)}
+          lastMonthValues={lastMonthValues}
+          nextHref={monthCloseHref(month, step, "next")}
+        />
       </MonthCloseStepFrame>
     );
   }
