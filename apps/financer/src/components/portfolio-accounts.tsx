@@ -54,10 +54,13 @@ function HoldingRow({
   splits,
   labels,
   history,
+  lastMonth,
   onEdit,
   onTag,
 }: {
   holding: PortfolioHolding;
+  /** Last month's value, shown as the placeholder (the Month Wizard). */
+  lastMonth?: number | undefined;
   month: string;
   homeCurrency: string;
   splits: Splits;
@@ -130,7 +133,13 @@ function HoldingRow({
               setError(undefined);
             }}
             onKeyDown={(e) => e.key === "Enter" && save()}
-            placeholder={holding.currency === "GBP" ? "£ or pence" : "Value"}
+            placeholder={
+              lastMonth !== undefined
+                ? formatAmount(lastMonth)
+                : holding.currency === "GBP"
+                  ? "£ or pence"
+                  : "Value"
+            }
             disabled={isPending}
           />
         </div>
@@ -185,6 +194,8 @@ interface PortfolioAccountsProps {
   holdingLabels: Record<string, string[]>;
   /** Each holding's value over time, by holding id. */
   holdingHistory: Record<string, HoldingPoint[]>;
+  /** Last month's value per holding id, as placeholders (the Month Wizard). */
+  lastMonthValues?: Record<string, number>;
 }
 
 // The edit modal's steps: the form, then a confirmation to remove or delete.
@@ -197,6 +208,7 @@ export function PortfolioAccounts({
   holdingSplits,
   holdingLabels,
   holdingHistory,
+  lastMonthValues,
 }: PortfolioAccountsProps) {
   const openTags = useTagModal();
   const [addingTo, setAddingTo] = useState<PortfolioAccount | null>(null);
@@ -419,6 +431,7 @@ export function PortfolioAccounts({
                         splits={splits}
                         labels={labels}
                         history={holdingHistory[holding.id] ?? []}
+                        lastMonth={lastMonthValues?.[holding.id]}
                         onEdit={() => openEdit(holding)}
                         onTag={() =>
                           openTags({
