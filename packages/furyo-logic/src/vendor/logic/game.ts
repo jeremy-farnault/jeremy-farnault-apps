@@ -5,6 +5,8 @@ import { isTimeZone, isValidWindow, nextNight, nightAt, type SleepWindow } from 
 import {
   CALENDAR,
   clampStat,
+  GROWTH_STATS,
+  type CareerId,
   SETBACKS,
   VISITOR_RESPONSES,
   type Loan,
@@ -54,6 +56,8 @@ export type GameEvent =
   | { type: 'visitorLeft'; visitor: VisitorId; reason: 'timeUp' | 'asleep'; at: number }
   /** The Friend paid a loan back, with its bonus. */
   | { type: 'loanRepaid'; amount: number; repaid: number; at: number }
+  /** He graduated: what he became (careers ticket 01). */
+  | { type: 'graduated'; career: CareerId; at: number }
   | { type: 'commandRefused'; command: Command; reason: RefusalReason; at: number }
 
 export type RefusalReason =
@@ -72,6 +76,8 @@ export type RefusalReason =
   | 'tooLate'
   /** Not something this visitor can be answered with. */
   | 'badResponse'
+  /** Keep going or retire before he graduated. */
+  | 'notGraduated'
 
 /** How an answer to a visitor turned out. */
 export type VisitorOutcome =
@@ -110,6 +116,10 @@ export type Command =
   | { type: 'visitorArrives'; visitor: VisitorId }
   /** Answers the waiting visitor. Refused with `tooLate` once his time is up. */
   | { type: 'answerVisitor'; response: VisitorResponse }
+  /** After graduation: play on with him (the graduation is seen; there's no second one). */
+  | { type: 'keepGoing' }
+  /** After graduation: he retires into the record with his career (his game ends; the client starts a new one). */
+  | { type: 'retireGraduate' }
 
 export interface Outcome {
   state: FuryoState
@@ -122,7 +132,7 @@ export interface Outcome {
  * A `now` earlier than `lastUpdated` (the clock went back) changes nothing.
  *
  * The step is split at every change inside it, in time order: a stance
- * ending, sleep ending, calendar events, a loan repaid, a visitor leaving
+ * ending, sleep ending, calendar events, graduation, a loan repaid, a visitor leaving
  * unanswered, sleep starting (which stops a running stance and sends a
  * visitor away). Changes at the same moment happen together, in that
  * order. Each piece runs with what was true during it, so several nights in
@@ -204,6 +214,24 @@ export function calendarPlan(
   return { effects: { ...entry.effects, ...(passed ? entry.check.pass : entry.check.fail) }, items: { ...entry.items }, passed }
 }
 
+/**
+ * What he'd become with these stats and this many care mistakes, by the
+ * balance file's rule: Dropout first, then the first career whose stats are
+ * the ones leading, else the balanced ending.
+ */
+export function careerFor(stats: Record<StatId, number>, careMistakes: number): CareerId {
+  const { leadMargin, dropoutMistakes, leads } = balance.careers
+  if (careMistakes >= dropoutMistakes) return 'dropout'
+  const ranked = [...GROWTH_STATS].sort((a, b) => stats[b] - stats[a])
+  const [first, second, third] = ranked.map((s) => stats[s]) as [number, number, number]
+  const leading = first - second >= leadMargin ? ranked.slice(0, 1) : second - third >= leadMargin ? ranked.slice(0, 2) : []
+  if (leading.length === 0) return 'ramenShop'
+  for (const [career, needs] of Object.entries(leads) as [keyof typeof leads, readonly StatId[]][]) {
+    if (needs.length === leading.length && needs.every((s) => (leading as StatId[]).includes(s))) return career
+  }
+  return 'ramenShop'
+}
+
 /** His odds of beating the Rival, from his guts and power (the balance file's weights and bounds). */
 export function fightChance(state: FuryoState): number {
   const { gutsWeight, powerWeight, minChance, maxChance } = balance.visitors.kinds.rival.fight
@@ -241,6 +269,7 @@ function nextChangeAt(state: FuryoState): number {
   if (stance) times.push(stance.endsAt)
   if (visitor) times.push(visitor.leavesAt)
   for (const loan of loans) times.push(loan.repayAt)
+  if (state.graduation.career === null) times.push(state.graduation.at)
   for (const event of CALENDAR) {
     const at = occurrence(state, event, lastUpdated)
     if (at !== null) times.push(at)
@@ -256,6 +285,7 @@ function changesAt(state: FuryoState, from: number, at: number, events: GameEven
   for (const event of CALENDAR) {
     if (occurrence(s, event, from) === at) s = fireCalendar(s, event, at, events)
   }
+  if (s.graduation.career === null && s.graduation.at <= at) s = graduate(s, at, events)
   s = repayLoans(s, at, events)
   if (s.visitor?.leavesAt === at) s = sendAway(s, 'timeUp', at, events)
   if (!s.sleep.asleep) {
@@ -358,6 +388,13 @@ function checkNeglect(state: FuryoState, at: number, events: GameEvent[]): Furyo
     if (stretch && stretch.since + gameOverAtZeroHours * MS_PER_HOUR === at) return gameOver(s, { reason: 'neglected', stat: vital }, at, events)
   }
   return s
+}
+
+/** He graduates at `at`: his career is decided from his stats and care mistakes as they are now. */
+function graduate(state: FuryoState, at: number, events: GameEvent[]): FuryoState {
+  const career = careerFor(state.stats, state.neglect.mistakes.length)
+  events.push({ type: 'graduated', career, at })
+  return { ...state, graduation: { ...state.graduation, career } }
 }
 
 function gameOver(state: FuryoState, ending: Ending, at: number, events: GameEvent[]): FuryoState {
@@ -671,6 +708,17 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
       const loans = result.loan ? [...state.loans, result.loan] : state.loans
       events.push({ type: 'visitorAnswered', visitor: visitor.id, response: command.response, outcome: result.outcome, changes: changed.changes, items: result.items, at: now })
       return { state: { ...changed.state, visitor: null, loans }, events }
+    }
+
+    case 'keepGoing': {
+      if (state.graduation.career === null) return refuse('notGraduated')
+      return { state: { ...state, graduation: { ...state.graduation, seen: true } }, events: [] }
+    }
+
+    case 'retireGraduate': {
+      if (state.graduation.career === null) return refuse('notGraduated')
+      // His game ends here, quietly: the client goes straight to a new furyo, with him in the record.
+      return { state: { ...state, graduation: { ...state.graduation, seen: true }, over: { at: now, ending: { reason: 'retired' } } }, events: [] }
     }
   }
 }
