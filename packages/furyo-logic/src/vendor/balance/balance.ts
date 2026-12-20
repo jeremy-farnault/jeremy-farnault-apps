@@ -208,6 +208,30 @@ export const balance = {
     },
   },
 
+  /**
+   * Careers (careers ticket 01): he graduates `afterDays` days after the day
+   * he was born, at `time` (minutes after local midnight, his time zone),
+   * and how he was raised decides what he becomes. Checked in order: 4+ care
+   * mistakes (`dropoutMistakes`) make a Dropout; then the first career in
+   * `leads` whose stats are the ones leading (a single stat leads when it's
+   * `leadMargin` above the next; two lead together when both are that far
+   * above the third); with no lead, the balanced ending. Numbers to retune
+   * in the later balance pass.
+   */
+  careers: {
+    afterDays: 28,
+    time: 10 * 60,
+    leadMargin: 10,
+    dropoutMistakes: 4,
+    leads: {
+      yakuza: ['power', 'rep'],
+      salaryman: ['smarts'],
+      gangBoss: ['rep'],
+      bosozoku: ['guts'],
+      proFighter: ['power'],
+    },
+  },
+
   /** A vital crossing below this reports `vitalLow` (the badge's red dot uses the same line). */
   lowVital: 25,
 

@@ -1,8 +1,9 @@
 import { balance } from '../balance/balance'
+import { localDay, moment, MS_PER_DAY, MS_PER_MINUTE } from './localTime'
 import { nightAt, type SleepWindow } from './sleep'
 
 /** Bumped whenever the saved shape changes; `migrate` brings older saves up to date. */
-export const STATE_VERSION = 10
+export const STATE_VERSION = 11
 
 export type Gender = 'male' | 'female'
 
@@ -23,6 +24,9 @@ export type DurationId = keyof typeof balance.durations
 export const DURATIONS = Object.keys(balance.durations) as DurationId[]
 export type CalendarId = keyof typeof balance.calendar
 export const CALENDAR = Object.keys(balance.calendar) as CalendarId[]
+/** What he can become at graduation, in the order they're checked: Dropout first, the balanced ending last. */
+export type CareerId = 'dropout' | keyof typeof balance.careers.leads | 'ramenShop'
+export const CAREERS = ['dropout', ...(Object.keys(balance.careers.leads) as (keyof typeof balance.careers.leads)[]), 'ramenShop'] as const satisfies readonly CareerId[]
 export type VisitorId = keyof typeof balance.visitors.kinds
 export const VISITORS = Object.keys(balance.visitors.kinds) as VisitorId[]
 
@@ -89,6 +93,8 @@ export type Ending =
   | { reason: 'neglected'; stat: VitalId }
   /** A new game was started while he was alive. */
   | { reason: 'leftBehind' }
+  /** Retired at graduation, into the record with his career (careers ticket 01). */
+  | { reason: 'retired' }
 
 export interface GameOver {
   at: number
@@ -103,6 +109,18 @@ export interface PastFuryo {
   endedAt: number
   ending: Ending
   careMistakes: number
+  /** What he became, if he graduated (records from before careers have none). */
+  career?: CareerId
+}
+
+/**
+ * Graduation: when it's due, and once it happened, the career and whether
+ * the player has seen it (the graduation screen shows until then).
+ */
+export interface Graduation {
+  at: number
+  career: CareerId | null
+  seen: boolean
 }
 
 /**
@@ -133,6 +151,7 @@ export interface FuryoState {
   over: GameOver | null
   /** The furyos before this one, oldest first. Carried into each new game. */
   history: PastFuryo[]
+  graduation: Graduation
   /** The visitor waiting for an answer, if any. Only the client brings them, while the game is open. */
   visitor: PendingVisitor | null
   /** Loans to the Friend not repaid yet, in the order they were made. */
@@ -170,12 +189,19 @@ export function createFuryo({ name, gender, timeZone = balance.sleep.defaultTime
     neglect: noNeglect(),
     over: null,
     history: [...history],
+    graduation: { at: graduationAt(now, timeZone), career: null, seen: false },
     visitor: null,
     loans: [],
     lastVisitorAt: null,
     seed: (seed ?? now) >>> 0,
     lastUpdated: now,
   }
+}
+
+/** When a furyo counted from `from` graduates: `afterDays` days after that local day, at the balance file's time. */
+export function graduationAt(from: number, timeZone: string): number {
+  const { afterDays, time } = balance.careers
+  return moment(localDay(from, timeZone) + afterDays * MS_PER_DAY + time * MS_PER_MINUTE, timeZone)
 }
 
 function noNeglect(): Neglect {
@@ -197,8 +223,21 @@ export function retire(state: FuryoState, now: number): PastFuryo[] {
       endedAt: ended.at,
       ending: ended.ending,
       careMistakes: state.neglect.mistakes.length,
+      ...(state.graduation.career ? { career: state.graduation.career } : {}),
     },
   ]
+}
+
+/**
+ * The careers found so far (careers ticket 04), in `CAREERS` order: every
+ * graduated furyo in the record, and this one if he has graduated. They
+ * live in the save with the record, so they follow the account.
+ */
+export function endingsFound(state: FuryoState | null): CareerId[] {
+  if (!state) return []
+  const found = new Set<CareerId>(state.history.flatMap((p) => (p.career ? [p.career] : [])))
+  if (state.graduation.career) found.add(state.graduation.career)
+  return CAREERS.filter((c) => found.has(c))
 }
 
 /** Sleep settings for a window, asleep if `t` falls inside it. */
@@ -236,6 +275,9 @@ export function clampStat(stat: StatId, value: number): number {
  * - v8 (look-and-feel ticket 07) had a stray dog: Obaachan takes his place.
  * - v9 (refinements ticket 05) didn't keep when the last visitor came: the
  *   one waiting at the door, else none.
+ * - v10 (careers ticket 01) had no graduation: it's due 4 weeks after the
+ *   save's last update (an old furyo gets a fair run, not a graduation at
+ *   once).
  */
 export function migrate(stored: unknown): FuryoState | null {
   if (typeof stored !== 'object' || stored === null) return null
@@ -274,6 +316,10 @@ export function migrate(stored: unknown): FuryoState | null {
   if (s.version === 9) {
     const visitor = s.visitor as { arrivedAt: number } | null
     s = { ...s, version: 10, lastVisitorAt: visitor?.arrivedAt ?? null }
+  }
+  if (s.version === 10) {
+    const sleep = s.sleep as SleepSettings
+    s = { ...s, version: 11, graduation: { at: graduationAt(s.lastUpdated as number, sleep.timeZone), career: null, seen: false } }
   }
 
   return s.version === STATE_VERSION ? (s as unknown as FuryoState) : null
