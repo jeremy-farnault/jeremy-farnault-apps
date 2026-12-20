@@ -13,26 +13,32 @@ import {
 
 /** Reads one month's data and works out where the Month Wizard stands on it. */
 export async function getMonthClose(userId: string, month: string): Promise<MonthClose> {
-  const [spending, incomeSources, incomeNow, incomeBefore, assetSources, rates, home] =
-    await Promise.all([
-      getSpendingEntriesForMonth(userId, month),
-      getIncomeSources(userId),
-      getIncomeEntriesForMonth(userId, month),
-      getIncomeEntriesForMonth(userId, addMonths(month, -1)),
-      getAssetSources(userId),
-      getRatesForMonth(month),
-      getHomeCurrency(userId),
-    ]);
+  const [
+    spending,
+    spendingBefore,
+    incomeSources,
+    incomeNow,
+    incomeBefore,
+    assetSources,
+    rates,
+    home,
+  ] = await Promise.all([
+    getSpendingEntriesForMonth(userId, month),
+    getSpendingEntriesForMonth(userId, addMonths(month, -1)),
+    getIncomeSources(userId),
+    getIncomeEntriesForMonth(userId, month),
+    getIncomeEntriesForMonth(userId, addMonths(month, -1)),
+    getAssetSources(userId),
+    getRatesForMonth(month),
+    getHomeCurrency(userId),
+  ]);
   const snapshot = await getPortfolioSnapshot(userId, month, rates, home);
 
   return buildMonthClose({
     month,
     spending,
-    income: {
-      sources: incomeSources,
-      thisMonth: incomeNow.map((e) => e.sourceId),
-      lastMonth: incomeBefore.map((e) => e.sourceId),
-    },
+    spendingLastMonth: spendingBefore,
+    income: { sources: incomeSources, thisMonth: incomeNow, lastMonth: incomeBefore },
     assetSources,
     checklist: buildPortfolio(snapshot).checklist,
   });

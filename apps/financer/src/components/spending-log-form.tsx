@@ -19,6 +19,12 @@ import { toast } from "sonner";
 
 type SpendingLogRow = { value: string; category: string; currency: string };
 
+/** A total for one category in one currency (last month's, for placeholders). */
+type CategoryTotal = { category: string; currency: string; total: number };
+
+/** A value as typed into an input: two decimals at most, no grouping. */
+const asInput = (value: number) => String(Math.round(value * 100) / 100);
+
 export function useSpendingLogForm({
   month,
   homeCurrency,
@@ -77,6 +83,12 @@ export function useSpendingLogForm({
     setRows((prev) => [...prev, quickEntry.row]);
     setErrors((prev) => [...prev, undefined]);
     setQuickLine("");
+  }
+
+  /** Appends rows, e.g. last month's totals for "Same as last month". */
+  function addRows(added: SpendingLogRow[]) {
+    setRows((prev) => [...prev, ...added]);
+    setErrors((prev) => [...prev, ...added.map(() => undefined)]);
   }
 
   function removeRow(idx: number) {
@@ -144,6 +156,7 @@ export function useSpendingLogForm({
     isPending,
     reset,
     addRow,
+    addRows,
     removeRow,
     updateRow,
     submit,
@@ -155,11 +168,17 @@ export type SpendingLogForm = ReturnType<typeof useSpendingLogForm>;
 export function SpendingLogFields({
   form,
   showMonth = true,
+  lastMonth,
 }: {
   form: SpendingLogForm;
   /** The "For: <month>" line; a page that names the month itself turns it off. */
   showMonth?: boolean;
+  /** Last month's totals: a row's amount placeholder, and its "Same" button. */
+  lastMonth?: CategoryTotal[];
 }) {
+  const lastFor = (row: SpendingLogRow) =>
+    lastMonth?.find((t) => t.category === row.category && t.currency === row.currency)?.total;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
@@ -208,7 +227,9 @@ export function SpendingLogFields({
                 <TextInput
                   value={row.value}
                   onChange={(v) => form.updateRow(idx, "value", v)}
-                  placeholder="Amount"
+                  placeholder={
+                    lastFor(row) !== undefined ? formatAmount(lastFor(row) ?? 0) : "Amount"
+                  }
                 />
               </div>
               <div className="flex-1">
@@ -237,6 +258,20 @@ export function SpendingLogFields({
                   ))}
                 </Select>
               </div>
+              {lastMonth && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const last = lastFor(row);
+                    if (last !== undefined) form.updateRow(idx, "value", asInput(last));
+                  }}
+                  disabled={lastFor(row) === undefined}
+                  aria-label="Same as last month"
+                  className="w-12 shrink-0 rounded-lg px-1 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) disabled:invisible"
+                >
+                  Same
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => form.removeRow(idx)}

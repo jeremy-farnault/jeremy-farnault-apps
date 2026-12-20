@@ -2,6 +2,7 @@
 
 import { addIncomeEntries, createIncomeSource } from "@/lib/actions";
 import { CURRENCIES } from "@/lib/constants";
+import { incomeValueError } from "@/lib/log-values";
 import type { IncomeSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, FloatingActions, Select, SelectItem, TextInput } from "@jf/ui";
@@ -26,8 +27,7 @@ export function IncomeCta({ viewedMonth, sources }: IncomeCtaProps) {
   const [bulkOpen, setBulkOpen] = useState(false);
   const logForm = useSourceLogForm({
     month: viewedMonth,
-    valueError: (value) =>
-      !value.trim() || Number.isNaN(Number(value)) ? "Enter a valid number" : undefined,
+    valueError: incomeValueError,
     save: addIncomeEntries,
     onDone: handleBulkClose,
   });
