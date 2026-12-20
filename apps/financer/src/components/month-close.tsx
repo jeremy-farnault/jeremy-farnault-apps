@@ -26,8 +26,13 @@ export function monthCloseHref(
   if (!step) return `/month/${month}`;
   if (which === "here") return `/month/${month}?step=${step}`;
   const next = MONTH_CLOSE_STEPS[MONTH_CLOSE_STEPS.indexOf(step) + 1];
-  // After the last step, back to the start screen (the report comes in a later ticket).
-  return next ? `/month/${month}?step=${next}` : `/month/${month}`;
+  // After the last step, every sitting ends on the report.
+  return next ? `/month/${month}?step=${next}` : monthReportHref(month);
+}
+
+/** The URL of the month's report. */
+export function monthReportHref(month: string): string {
+  return `/month/${month}?step=report`;
 }
 
 /** What the start screen says about a step. */
@@ -106,18 +111,26 @@ export function MonthCloseStart({ close }: { close: MonthClose }) {
         ))}
       </ol>
 
-      {next ? (
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
         <Link
-          href={monthCloseHref(close.month, next)}
-          className="self-end rounded-[12px] bg-(--text)/90 px-4 py-2.5 text-sm font-medium text-(--text-inverse) transition-colors hover:bg-(--text)"
+          href={monthReportHref(close.month)}
+          className="text-sm text-(--text-secondary) hover:text-(--text)"
         >
-          Continue: {STEP_TITLES[next]}
+          See the report
         </Link>
-      ) : (
-        <p className="self-end text-sm text-(--text-secondary)">
-          Nothing missing for {formatMonth(close.month)}.
-        </p>
-      )}
+        {next ? (
+          <Link
+            href={monthCloseHref(close.month, next)}
+            className="rounded-[12px] bg-(--text)/90 px-4 py-2.5 text-sm font-medium text-(--text-inverse) transition-colors hover:bg-(--text)"
+          >
+            Continue: {STEP_TITLES[next]}
+          </Link>
+        ) : (
+          <p className="text-sm text-(--text-secondary)">
+            Nothing missing for {formatMonth(close.month)}.
+          </p>
+        )}
+      </div>
     </main>
   );
 }

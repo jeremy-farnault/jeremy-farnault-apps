@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-month-wizard",
+    date: "2026-12-20",
+    kind: "new",
+    title: "Close a month step by step",
+    description:
+      "A guided month-end: spending, income, assets and debts, holdings and tags in order, with last month's values to copy, ending on a report of the month and anything still missing. Come back later and it shows only what's left, so a second person can add their part without going through yours.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-free-labels",
     date: "2026-12-16",
     kind: "new",
