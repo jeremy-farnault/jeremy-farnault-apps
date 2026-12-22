@@ -1,19 +1,13 @@
 "use client";
 
-import { DEFAULT_COLOR } from "@/lib/note-utils";
+import { DEFAULT_COLOR, noteFillStyle } from "@/lib/note-utils";
 import type { Folder, Note } from "@/lib/queries";
 import { cn, isDarkSurface } from "@jf/ui";
 import { extractPlainText, renderToHtml } from "@jf/ui/rich-text";
 import { FolderIcon, PushPinIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NoteActionsMenu } from "./note-actions-menu";
-
-function getBorderColor(color: string): string {
-  if (color.includes("-200)")) return color.replace("-200)", "-100)");
-  if (color.includes("-600)")) return color.replace("-600)", "-800)");
-  return color.replace("-400)", "-600)");
-}
 
 type Props = {
   note: Note;
@@ -36,9 +30,8 @@ export function NoteCard({
   // instead of reserving the full card height, so the notes around it stay visible.
   const hasBody = extractPlainText(note.body).trim().length > 0;
   const bgColor = note.backgroundColor ?? DEFAULT_COLOR;
-  const borderColor = getBorderColor(bgColor);
   // A strong (`-600` Blue, Purple or Red Dark) fill is dark in light mode. In dark mode every
-  // card is dark (see `.note-fill`), and the `--strong-fill-*` tokens fall back to the roles.
+  // card takes a deep wash of its colour (see `.note-fill`), and the `--strong-fill-*` tokens fall back to the roles.
   const strongFill = isDarkSurface(bgColor);
   const textStrong = strongFill ? "var(--strong-fill-text)" : "var(--text)";
   const textSoft = strongFill ? "var(--strong-fill-text-soft)" : "var(--text-secondary)";
@@ -61,7 +54,7 @@ export function NoteCard({
         "hover:brightness-95 transition-[filter] duration-300 ease-in-out",
         note.pinned ? "shadow-(--shadow-modal)" : "shadow-sm"
       )}
-      style={{ "--note-fill": bgColor, "--note-border": borderColor } as CSSProperties}
+      style={noteFillStyle(bgColor)}
       onMouseEnter={() => setMenuVisible(true)}
       onMouseLeave={() => {
         if (!isTouchDevice.current) setMenuVisible(false);

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-dark-colours",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "Note colours in dark mode",
+    description:
+      "In dark mode notes and folders are filled with a deep shade of their colour instead of all looking the same dark grey, so you can find them by colour as in light mode.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-search-accents-and-quiet-reminders",
     date: "2026-12-14",
     kind: "fixed",

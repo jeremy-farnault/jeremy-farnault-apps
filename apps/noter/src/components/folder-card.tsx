@@ -1,19 +1,13 @@
 "use client";
 
-import { DEFAULT_COLOR } from "@/lib/note-utils";
+import { DEFAULT_COLOR, noteFillStyle } from "@/lib/note-utils";
 import type { Folder as FolderRow } from "@/lib/queries";
 import { isDarkSurface } from "@jf/ui";
 import { FolderIcon } from "@phosphor-icons/react/dist/ssr";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { FolderActionsMenu } from "./folder-actions-menu";
-
-function getBorderColor(color: string): string {
-  if (color.includes("-200)")) return color.replace("-200)", "-100)");
-  if (color.includes("-600)")) return color.replace("-600)", "-800)");
-  return color.replace("-400)", "-600)");
-}
 
 type Props = {
   folder: FolderRow;
@@ -26,9 +20,8 @@ export function FolderCard({ folder, allFolders }: Props) {
   const [menuVisible, setMenuVisible] = useState(false);
 
   const bgColor = folder.color ?? DEFAULT_COLOR;
-  const borderColor = getBorderColor(bgColor);
   // A strong (`-600` Blue, Purple or Red Dark) fill is dark in light mode. In dark mode every
-  // card is dark (see `.note-fill`), and the `--strong-fill-*` tokens fall back to the roles.
+  // card takes a deep wash of its colour (see `.note-fill`), and the `--strong-fill-*` tokens fall back to the roles.
   const strongFill = isDarkSurface(bgColor);
   const textStrong = strongFill ? "var(--strong-fill-text)" : "var(--text)";
   const textSoft = strongFill ? "var(--strong-fill-text-soft)" : "var(--text-secondary)";
@@ -40,7 +33,7 @@ export function FolderCard({ folder, allFolders }: Props) {
   return (
     <div
       className="note-fill group relative flex h-[150px] w-full flex-col rounded-[22px] border p-4 shadow-sm hover:brightness-95 transition-[filter] duration-300 ease-in-out"
-      style={{ "--note-fill": bgColor, "--note-border": borderColor } as CSSProperties}
+      style={noteFillStyle(bgColor)}
       onMouseEnter={() => setMenuVisible(true)}
       onMouseLeave={() => setMenuVisible(false)}
     >
