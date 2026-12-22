@@ -30,7 +30,7 @@ export function ItemListRow({ item, homeCurrency, checking = false }: Props) {
   return (
     <Link
       href={`/items/${item.id}`}
-      className="card-raised flex h-[96px] overflow-hidden rounded-2xl bg-(--lift-100) surface-blur transition-transform hover:-translate-y-0.5"
+      className="card-raised flex h-[96px] overflow-hidden rounded-card bg-(--lift-100) surface-blur transition-transform hover:-translate-y-0.5"
     >
       <ItemImage url={item.imageUrl} size="card" />
 
@@ -49,7 +49,7 @@ export function ItemListRow({ item, homeCurrency, checking = false }: Props) {
                 </span>
               )}
               {!muted && check?.discountPercent ? (
-                <span className="vivid shrink-0 self-center rounded-md bg-(--primary) px-1.5 py-0.5 text-xs font-semibold text-(--primary-foreground)">
+                <span className="vivid shrink-0 self-center rounded-control bg-(--primary) px-1.5 py-0.5 text-xs font-semibold text-(--primary-foreground)">
                   −{check.discountPercent}%
                 </span>
               ) : null}

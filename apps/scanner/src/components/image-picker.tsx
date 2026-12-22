@@ -59,7 +59,7 @@ export function ImagePicker({ foundUrl, choice, file, onChoice, onFile }: Props)
 
   return (
     <div className="flex items-center gap-4">
-      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-(--surface-sunken) text-(--text-subtle)">
+      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-card bg-(--surface-sunken) text-(--text-subtle)">
         {shown ? (
           <img
             src={shown}

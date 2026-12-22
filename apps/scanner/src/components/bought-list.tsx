@@ -52,7 +52,7 @@ export function BoughtList({ items }: { items: BoughtRow[] }) {
           {items.map((item) => (
             <li
               key={item.id}
-              className="card-raised flex items-center gap-4 rounded-2xl bg-(--lift-100) p-3 surface-blur"
+              className="card-raised flex items-center gap-4 rounded-card bg-(--lift-100) p-3 surface-blur"
             >
               <Link href={`/items/${item.id}`} className="flex min-w-0 flex-1 items-center gap-4">
                 <ItemImage url={item.imageUrl} size="sm" />
@@ -75,7 +75,7 @@ export function BoughtList({ items }: { items: BoughtRow[] }) {
                   onClick={() => void moveBack(item)}
                   disabled={moving === item.id}
                   aria-label={`Move ${item.name} back to wishlist`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150) hover:text-(--text) disabled:opacity-50"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150) hover:text-(--text) disabled:opacity-50"
                 >
                   <ArrowCounterClockwiseIcon size={16} />
                 </button>
