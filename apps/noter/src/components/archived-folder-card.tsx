@@ -45,12 +45,12 @@ export function ArchivedFolderCard({ folder }: Props) {
   }
 
   const iconBtnClass =
-    "flex h-7 w-7 items-center justify-center rounded-lg bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)";
+    "flex h-7 w-7 items-center justify-center rounded-control bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)";
 
   return (
     <>
       <div
-        className="relative flex h-[150px] flex-col rounded-[22px] border border-(--border) bg-(--lift-150) surface-blur p-4 shadow-sm hover:bg-(--surface-200)"
+        className="relative flex h-[150px] flex-col rounded-card border border-(--border) bg-(--lift-150) surface-blur p-4 shadow-sm hover:bg-(--surface-200)"
         style={{ opacity: isPending ? 0.5 : 1 }}
       >
         <div className="flex flex-1 flex-col">
@@ -69,7 +69,7 @@ export function ArchivedFolderCard({ folder }: Props) {
                 setMenuOpen((o) => !o);
               }}
               aria-label="Folder actions"
-              className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-(--surface-200) text-(--text-secondary)"
+              className="flex h-7 w-7 items-center justify-center rounded-control hover:bg-(--surface-200) text-(--text-secondary)"
             >
               <DotsThreeVerticalIcon size={16} />
             </button>

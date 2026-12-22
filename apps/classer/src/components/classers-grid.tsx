@@ -190,6 +190,7 @@ export function ClassersGrid({ initialClassers, initialNextCursor, sort }: Props
       </div>
 
       <FloatingCTA
+        label="New classer"
         icon={<ListNumbersIcon size={22} />}
         onClick={() => {
           setEditingClasser(undefined);

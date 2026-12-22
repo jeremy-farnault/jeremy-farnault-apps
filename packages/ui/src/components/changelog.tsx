@@ -79,7 +79,7 @@ export function ChangelogList<E extends ChangelogListEntry>({
             {entries.map((entry) => (
               <li
                 key={entry.id}
-                className="flex flex-col gap-1.5 rounded-[18px] bg-(--lift-150) surface-blur px-5 py-4"
+                className="flex flex-col gap-1.5 rounded-card bg-(--lift-150) surface-blur px-5 py-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span
@@ -128,7 +128,7 @@ export function PublicChangelogPage({
     <div className="relative flex flex-col items-center w-full max-w-[1024px] min-h-screen">
       {background && <AppBackground src={background} />}
       <header className="flex h-14 items-center w-full px-4 pt-3">
-        <div className="flex items-center gap-2 text-l font-semibold text-(--primary-foreground) vivid bg-(--primary) px-4 py-1 rounded-xl">
+        <div className="flex items-center gap-2 text-l font-semibold text-(--primary-foreground) vivid bg-(--primary) px-4 py-1 rounded-card">
           {appIcon}
           {appName}
         </div>

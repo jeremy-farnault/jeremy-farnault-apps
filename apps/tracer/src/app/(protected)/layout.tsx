@@ -21,7 +21,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
           <div className="flex items-center gap-2">
             <a
               href="/"
-              className="flex items-center gap-2 text-l font-semibold text-(--primary-foreground) hover:opacity-80 transition-opacity bg-(--primary) px-4 py-1 rounded-xl"
+              className="flex items-center gap-2 text-l font-semibold text-(--primary-foreground) hover:opacity-80 transition-opacity bg-(--primary) px-4 py-1 rounded-card"
             >
               <MapTrifoldIcon size={32} />
               Tracer
@@ -30,7 +30,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
               side="bottom"
               content="Tracer is a work in progress: expect rough edges and missing pieces. Your progress is saved in this browser only."
             >
-              <span className="rounded-lg bg-(--hud-glass)/90 px-2.5 py-1 text-xs font-medium text-(--hud-text) backdrop-blur-sm border border-(--hud-glass-strong)">
+              <span className="rounded-control bg-(--hud-glass)/90 px-2.5 py-1 text-xs font-medium text-(--hud-text) backdrop-blur-sm border border-(--hud-glass-strong)">
                 Early build
               </span>
             </Tooltip>

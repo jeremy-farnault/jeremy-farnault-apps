@@ -81,7 +81,7 @@ export function NoteActionsMenu({
   }
 
   const iconBtnClass = cn(
-    "flex h-7 w-7 items-center justify-center rounded-lg",
+    "flex h-7 w-7 items-center justify-center rounded-control",
     strongFill
       ? "bg-(--strong-fill-chip) hover:bg-(--strong-fill-chip-hover) text-(--strong-fill-text)"
       : "bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)"

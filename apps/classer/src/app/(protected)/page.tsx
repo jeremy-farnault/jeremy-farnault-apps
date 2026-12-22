@@ -26,7 +26,7 @@ export default async function ClasserPage({
   }));
 
   return (
-    <main className="w-full px-4 pt-6 pb-24">
+    <main className="w-full px-4 pt-6 pb-floating">
       {/* Keyed by the sort: a new sort starts the list over from its first page. */}
       <ClassersGrid
         key={sort}

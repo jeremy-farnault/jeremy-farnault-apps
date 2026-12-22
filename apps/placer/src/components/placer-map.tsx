@@ -22,7 +22,7 @@ function SpotHoverBubble({ spot, x, y }: { spot: SpotRow; x: number; y: number }
       style={{ left: x + 20, top: y, transform: "translateY(-50%)" }}
     >
       <div
-        className="w-[180px] overflow-hidden rounded-[12px] bg-(--card) shadow-[0_8px_24px_0_rgba(0,0,0,0.2)]"
+        className="w-[180px] overflow-hidden rounded-card bg-(--card) shadow-[0_8px_24px_0_rgba(0,0,0,0.2)]"
         style={spot.category?.color ? { border: `2px solid ${spot.category.color}` } : undefined}
       >
         <div className="px-3 py-2">
@@ -301,7 +301,7 @@ export function PlacerMap({
   return (
     <>
       <div className="relative h-full w-full">
-        <div className="h-full w-full isolate overflow-hidden rounded-[22px]">
+        <div className="h-full w-full isolate overflow-hidden rounded-card">
           <MapContainer
             center={[20, 0]}
             zoom={2}

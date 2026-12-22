@@ -71,7 +71,7 @@ const SlashList = forwardRef<ListHandle, ListProps>(({ items, command, query }, 
     <div
       className={cn(
         "flex max-h-[18rem] w-56 max-w-[calc(100vw-2rem)] flex-col gap-0.5 overflow-y-auto",
-        "rounded-[16px] bg-(--card) p-2 outline-none",
+        "rounded-card bg-(--card) p-2 outline-none",
         "shadow-(--shadow-modal)"
       )}
     >
@@ -91,7 +91,7 @@ const SlashList = forwardRef<ListHandle, ListProps>(({ items, command, query }, 
               onClick={() => command(item)}
               className={cn(
                 // `min-h-9` keeps every row a comfortable tap target on a phone.
-                "flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left",
+                "flex min-h-9 cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left",
                 "text-sm text-(--text) outline-none",
                 i === selected && "bg-(--surface-150)"
               )}

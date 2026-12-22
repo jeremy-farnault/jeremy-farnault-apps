@@ -80,7 +80,7 @@ export function UserMenu({
           align="end"
           sideOffset={8}
           className={cn(
-            "z-50 rounded-[22px] bg-(--card) p-2",
+            "z-50 rounded-card bg-(--card) p-2",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]",
             "outline-none min-w-[140px]"
@@ -103,7 +103,7 @@ export function UserMenu({
               href={settingsHref}
               onClick={() => setOpen(false)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-[14px] px-4 py-2.5 text-left text-sm text-(--text)",
+                "flex w-full items-center gap-2 rounded-control px-4 py-2.5 text-left text-sm text-(--text)",
                 "hover:bg-(--surface-150)"
               )}
             >
@@ -115,7 +115,7 @@ export function UserMenu({
             href={INDEXER_URL}
             onClick={() => setOpen(false)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-[14px] px-4 py-2.5 text-left text-sm text-(--text)",
+              "flex w-full items-center gap-2 rounded-control px-4 py-2.5 text-left text-sm text-(--text)",
               "hover:bg-(--surface-150)"
             )}
           >
@@ -127,7 +127,7 @@ export function UserMenu({
               href="/changelog"
               onClick={() => setOpen(false)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-[14px] px-4 py-2.5 text-left text-sm text-(--text)",
+                "flex w-full items-center gap-2 rounded-control px-4 py-2.5 text-left text-sm text-(--text)",
                 "hover:bg-(--surface-150)"
               )}
             >
@@ -139,7 +139,7 @@ export function UserMenu({
               href="/changelog"
               onClick={() => setOpen(false)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-[14px] px-4 py-2.5 text-left text-sm text-(--text)",
+                "flex w-full items-center gap-2 rounded-control px-4 py-2.5 text-left text-sm text-(--text)",
                 "hover:bg-(--surface-150)"
               )}
             >
@@ -153,7 +153,7 @@ export function UserMenu({
               onLogout();
             }}
             className={cn(
-              "w-full rounded-[14px] px-4 py-2.5 text-left text-sm text-(--text)",
+              "w-full rounded-control px-4 py-2.5 text-left text-sm text-(--text)",
               "hover:bg-(--surface-150)"
             )}
             type="button"

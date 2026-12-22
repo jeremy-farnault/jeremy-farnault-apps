@@ -3,6 +3,35 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "corners-three-sizes",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "One corner shape per kind of thing",
+    description:
+      "Buttons and fields, cards and menus, and dialogs each have one corner roundness of their own across every app, instead of a dozen slightly different ones.",
+    apps: "all",
+  },
+  {
+    id: "floating-buttons-room",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "Floating buttons never hide the last row",
+    description:
+      "Scrolled to the end, every page now leaves room for the buttons at the bottom, also above an iPhone's home bar. Scanner's add buttons match the other apps' square icons.",
+    apps: [
+      "classer",
+      "doser",
+      "exposer",
+      "financer",
+      "gainer",
+      "journaler",
+      "noter",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "lists-shared-toolbar",
     date: "2026-12-22",
     kind: "improved",

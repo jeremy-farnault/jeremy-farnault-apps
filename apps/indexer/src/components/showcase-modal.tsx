@@ -24,8 +24,8 @@ export function ShowcaseModal({ app }: { app: ShowcaseApp }) {
           aria-describedby={undefined}
           className={cn(
             "fixed z-[5001] overflow-hidden bg-(--card) shadow-[0_25px_60px_0_rgba(0,0,0,0.35)] outline-none",
-            "inset-x-0 bottom-0 max-h-[90vh] rounded-t-[24px]",
-            "md:inset-auto md:left-1/2 md:top-1/2 md:h-[600px] md:max-h-[85vh] md:w-[92vw] md:max-w-[860px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px]",
+            "inset-x-0 bottom-0 max-h-[90vh] rounded-t-sheet",
+            "md:inset-auto md:left-1/2 md:top-1/2 md:h-[600px] md:max-h-[85vh] md:w-[92vw] md:max-w-[860px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-sheet",
             "animate-[modal-in_0.25s_ease-in-out]"
           )}
         >

@@ -150,7 +150,7 @@ export function PersonFormModal({ arcs, person, isOpen, onClose, onSubmit, onDel
                 disabled={submitting}
                 onChange={avatar.pick}
                 aria-label="Choose a photo"
-                className="text-xs text-(--text-muted) file:mr-2 file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-2 file:py-1 file:text-xs file:text-(--text-secondary)"
+                className="text-xs text-(--text-muted) file:mr-2 file:rounded-control file:border-0 file:bg-(--surface-150) file:px-2 file:py-1 file:text-xs file:text-(--text-secondary)"
               />
             </div>
           </div>
@@ -200,8 +200,8 @@ export function PersonFormModal({ arcs, person, isOpen, onClose, onSubmit, onDel
               disabled={submitting}
               className={
                 confirmingDelete
-                  ? "flex min-h-11 items-center gap-2 self-start rounded-[10px] bg-(--red-500) px-3 text-sm font-medium text-(--text-on-strong-hue) active:scale-95 disabled:opacity-50"
-                  : "flex min-h-11 items-center gap-2 self-start rounded-[10px] px-3 text-sm text-(--text-muted) transition-colors hover:bg-(--surface-150) hover:text-(--red-500) disabled:opacity-50"
+                  ? "flex min-h-11 items-center gap-2 self-start rounded-control bg-(--red-500) px-3 text-sm font-medium text-(--text-on-strong-hue) active:scale-95 disabled:opacity-50"
+                  : "flex min-h-11 items-center gap-2 self-start rounded-control px-3 text-sm text-(--text-muted) transition-colors hover:bg-(--surface-150) hover:text-(--red-500) disabled:opacity-50"
               }
             >
               <TrashIcon size={16} />

@@ -81,7 +81,8 @@ export function MarkBoughtModal({
     }
   }
 
-  const field = "rounded-[10px] bg-(--surface-sunken) px-2 py-2 text-sm text-(--text) outline-none";
+  const field =
+    "rounded-control bg-(--surface-sunken) px-2 py-2 text-sm text-(--text) outline-none";
 
   return (
     <ActionModal

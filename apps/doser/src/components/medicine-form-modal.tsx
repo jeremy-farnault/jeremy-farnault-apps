@@ -32,7 +32,7 @@ type FormErrors = {
 };
 
 const numberInputClass =
-  "h-11 w-full rounded-[10px] bg-(--lift-150) lift-edge px-3 text-sm outline-none placeholder:text-(--text-subtle)";
+  "h-11 w-full rounded-control bg-(--lift-150) lift-edge px-3 text-sm outline-none placeholder:text-(--text-subtle)";
 
 function makeEmptyType(): TypeRow {
   return { key: crypto.randomUUID(), name: "", color: DEFAULT_PILL_TYPE_COLOR, days: "" };
@@ -170,7 +170,7 @@ export function MedicineFormModal({ isOpen, onClose, medicine, initialTypes }: P
 
       <div className="flex flex-col gap-3">
         {types.map((row, index) => (
-          <div key={row.key} className="flex flex-col gap-2 rounded-[10px] bg-(--surface-150) p-3">
+          <div key={row.key} className="flex flex-col gap-2 rounded-control bg-(--surface-150) p-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-(--text-secondary)">Type {index + 1}</span>
               {types.length > 1 && (

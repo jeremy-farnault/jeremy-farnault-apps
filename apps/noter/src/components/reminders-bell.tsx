@@ -34,7 +34,7 @@ type ReminderRowProps = {
 
 function ReminderRow({ item, onDone, onClose }: ReminderRowProps) {
   return (
-    <div className="flex items-start gap-2 rounded-lg p-2 hover:bg-(--surface-100)">
+    <div className="flex items-start gap-2 rounded-control p-2 hover:bg-(--surface-100)">
       <a href={`/note/${item.noteId}`} onClick={onClose} className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-(--text)">{item.title || "Reminder"}</p>
         {item.noteTitle && <p className="truncate text-xs text-(--text-muted)">{item.noteTitle}</p>}
@@ -131,7 +131,7 @@ export function RemindersBell() {
           sideOffset={8}
           collisionPadding={16}
           className={cn(
-            "z-50 w-80 min-w-[120px] rounded-[22px] bg-(--card) p-4 outline-none",
+            "z-50 w-80 min-w-[120px] rounded-card bg-(--card) p-4 outline-none",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}

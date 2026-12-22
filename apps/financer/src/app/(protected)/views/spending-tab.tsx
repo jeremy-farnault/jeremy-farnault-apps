@@ -1,23 +1,19 @@
 import { CombineButton } from "@/components/combine-button";
-import { SpendingCategoriesList } from "@/components/spending-categories-list";
-import { SpendingChart } from "@/components/spending-chart";
+import { SpendingBreakdown } from "@/components/spending-breakdown";
 import { SpendingCta } from "@/components/spending-cta";
-import { SpendingList } from "@/components/spending-list";
 import {
   getHomeCurrency,
   getRatesForMonth,
   getSpendingCategories,
   getSpendingEntriesForMonth,
-  getSpendingForMonth,
 } from "@/lib/queries";
-import { colorsForCategories, convertSpendingRows, spendingCombinePreview } from "@/lib/view-data";
+import { colorsForCategories, spendingBreakdown, spendingCombinePreview } from "@/lib/view-data";
 import { requireUserId } from "@jf/auth";
 
-/** Month › Spending: the month's spending by category, its entries and the Log button. */
+/** Month › Spending: the month's spending by category, ranked, each with its entries; the Log button. */
 export async function SpendingTab({ month }: { month: string }) {
   const userId = await requireUserId("financer");
-  const [data, homeCurrency, rates, entries, categories] = await Promise.all([
-    getSpendingForMonth(userId, month),
+  const [homeCurrency, rates, entries, categories] = await Promise.all([
     getHomeCurrency(userId),
     getRatesForMonth(month),
     getSpendingEntriesForMonth(userId, month),
@@ -27,16 +23,9 @@ export async function SpendingTab({ month }: { month: string }) {
 
   return (
     <>
-      <SpendingChart
-        data={convertSpendingRows(data, rates, homeCurrency)}
-        categoryColors={categoryColors}
-      />
-      <SpendingCategoriesList categories={categories} />
-      <SpendingList
+      <SpendingBreakdown
+        breakdown={spendingBreakdown(entries, categories, categoryColors, rates, homeCurrency)}
         homeCurrency={homeCurrency}
-        rates={rates}
-        entries={entries}
-        categoryColors={categoryColors}
         customCategories={categories}
       />
       <CombineButton kind="spending" month={month} groups={spendingCombinePreview(entries)} />

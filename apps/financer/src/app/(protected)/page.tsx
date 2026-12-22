@@ -49,7 +49,7 @@ export default async function FinancerPage({
     (nav.area === "portfolio" && nav.sub === "performance");
 
   return (
-    <main className="w-full px-4 pt-6 pb-24 flex flex-col gap-10 sm:gap-6">
+    <main className="w-full px-4 pt-6 pb-floating flex flex-col gap-10 sm:gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {/* The areas, then the area's sub-views (under them on a phone, beside them on desktop). */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

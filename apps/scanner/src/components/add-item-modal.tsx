@@ -206,7 +206,7 @@ export function AddItemModal({ isOpen, onClose, onAdded, item }: Props) {
       content={
         <div className="flex flex-col gap-4">
           {preview.suggestion && (
-            <fieldset className="flex flex-col gap-1.5 rounded-xl bg-(--surface-sunken) px-3 py-2">
+            <fieldset className="flex flex-col gap-1.5 rounded-control bg-(--surface-sunken) px-3 py-2">
               <legend className="sr-only">Add to an item you already track?</legend>
               <p className="text-xs text-(--text-muted)">This looks like something you track.</p>
               {(["existing", "new"] as const).map((value) => (
@@ -269,7 +269,7 @@ export function AddItemModal({ isOpen, onClose, onAdded, item }: Props) {
                 return (
                   <label
                     key={e.id}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${
+                    className={`flex items-center gap-3 rounded-control px-3 py-2 text-sm ${
                       checked ? "bg-(--surface-sunken) text-(--text)" : "text-(--text-secondary)"
                     } ${taken ? "opacity-50" : "cursor-pointer"}`}
                   >
@@ -295,7 +295,7 @@ export function AddItemModal({ isOpen, onClose, onAdded, item }: Props) {
             </fieldset>
           ) : (
             shown && (
-              <div className="flex items-baseline justify-between rounded-xl bg-(--surface-sunken) px-3 py-2">
+              <div className="flex items-baseline justify-between rounded-control bg-(--surface-sunken) px-3 py-2">
                 <span className="text-sm text-(--text-muted)">
                   {shown.inStock ? "Price now" : "Out of stock"}
                 </span>

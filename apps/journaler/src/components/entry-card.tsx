@@ -32,7 +32,7 @@ export function EntryCard({ entry, onEdit, onDelete }: Props) {
 
   return (
     <div
-      className="group relative card-raised flex flex-col overflow-hidden rounded-[22px] h-[200px]"
+      className="group relative card-raised flex flex-col overflow-hidden rounded-card h-[200px]"
       onMouseEnter={() => setMenuVisible(true)}
       onMouseLeave={() => setMenuVisible(false)}
     >
@@ -40,7 +40,7 @@ export function EntryCard({ entry, onEdit, onDelete }: Props) {
         type="button"
         aria-label={`Edit ${entry.title}`}
         onClick={() => onEdit(entry)}
-        className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 rounded-[22px]"
+        className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 rounded-card"
       />
 
       {/* Top 2/3: image or category color */}

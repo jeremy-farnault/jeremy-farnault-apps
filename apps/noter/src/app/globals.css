@@ -1,15 +1,14 @@
 /*
- * Note and folder cards. Each card passes its palette colour as `--note-fill` and a derived
- * edge as `--note-border`. Light mode fills the card with the colour. In dark mode the palette
- * turns into mid-tones that only near-black text reads on, which would leave coloured text and
- * soft text unreadable. So dark mode draws a dark card tinted with the colour, edged with it,
- * and everything on the card uses the page roles.
+ * Note and folder cards. Each card passes its palette colour as `--note-fill`, a derived edge
+ * as `--note-border` and, for palette colours, a deep wash of it as `--note-wash` (see
+ * `noteFillStyle` in lib/note-utils.ts). Light mode fills the card with the colour, slightly
+ * see-through (`--note-fill-opacity`) and blurring what's behind it (`--note-fill-blur`), so the
+ * app's background scene shows through frosted.
  *
- * The fill is see-through (`--note-fill-opacity`) and blurs what's behind it
- * (`--note-fill-blur`), so the app's background scene shows through frosted. A coloured fill
- * hides the scene far more than the grey `surface-blur` containers do, so it takes a low
- * opacity and a light blur for the scene to read at all — at the cost of the colour drifting
- * toward the grey page.
+ * In dark mode the palette turns into mid-tones that only near-black text reads on. So dark
+ * mode fills the card with the colour's deep wash, solid, edged with the colour, and
+ * everything on the card uses the page roles (light text, about 10:1 on every wash). A colour
+ * outside the palette has no wash and falls back to a tint of the raised surface.
  */
 .note-fill {
   --note-fill-opacity: 65%;
@@ -19,14 +18,12 @@
   backdrop-filter: blur(var(--note-fill-blur));
 }
 .dark .note-fill {
-  /* A dark card reads well with more of the scene through it. */
-  --note-fill-opacity: 50%;
-  background-color: color-mix(
-    in oklab,
-    color-mix(in oklab, var(--note-fill) 14%, var(--surface-raised)) var(--note-fill-opacity),
-    transparent
+  background-color: var(
+    --note-wash,
+    color-mix(in oklab, var(--note-fill) 30%, var(--surface-raised))
   );
   border-color: var(--note-fill);
+  backdrop-filter: none;
 }
 
 /*

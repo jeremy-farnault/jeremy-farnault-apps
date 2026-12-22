@@ -49,7 +49,7 @@ export function PortfolioTarget({
   homeCurrency: string;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-[12px] bg-(--lift-100) surface-blur p-3">
+    <section className="flex flex-col gap-3 rounded-card bg-(--lift-100) surface-blur p-3">
       {comparison === null ? (
         <ProfilePicker />
       ) : (
@@ -89,7 +89,7 @@ function ProfilePicker() {
             type="button"
             disabled={isPending}
             onClick={() => pick(profile)}
-            className="flex flex-col gap-1.5 rounded-[10px] border border-(--border) p-3 text-left transition-colors hover:border-(--border-strong) disabled:opacity-50"
+            className="flex flex-col gap-1.5 rounded-control border border-(--border) p-3 text-left transition-colors hover:border-(--border-strong) disabled:opacity-50"
           >
             <span className="text-sm font-medium text-(--text)">
               {TARGET_PROFILE_LABELS[profile]}
@@ -269,7 +269,7 @@ function TargetEditor({
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-xs text-(--text-muted)">Start from a profile</span>
-            <div className="flex gap-1 rounded-[12px] bg-(--surface-150) p-1">
+            <div className="flex gap-1 rounded-card bg-(--surface-150) p-1">
               {TARGET_PROFILES.map((p) => (
                 <button
                   key={p}
@@ -277,7 +277,7 @@ function TargetEditor({
                   onClick={() => setDraft(draftOf(p, TARGET_PROFILE_PERCENTS[p]))}
                   aria-pressed={draft.profile === p}
                   className={cn(
-                    "h-8 flex-1 rounded-[10px] px-2 text-xs font-medium transition-colors",
+                    "h-8 flex-1 rounded-control px-2 text-xs font-medium transition-colors",
                     draft.profile === p
                       ? "bg-(--primary) text-(--text-on-strong-hue)"
                       : "text-(--text-secondary) hover:bg-(--surface-200)"

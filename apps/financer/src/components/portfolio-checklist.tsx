@@ -61,7 +61,7 @@ export function PortfolioChecklist({
     return (
       <p
         id={CHECKLIST_ANCHOR}
-        className="flex items-center gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3 text-sm text-(--text-secondary)"
+        className="flex items-center gap-2 rounded-card bg-(--lift-100) surface-blur p-3 text-sm text-(--text-secondary)"
       >
         <CheckCircleIcon size={18} className="shrink-0 text-(--green-400)" />
         Everything's in for {formatMonth(month)}.
@@ -70,7 +70,7 @@ export function PortfolioChecklist({
   }
 
   const rowClass =
-    "flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm hover:bg-(--surface-200)";
+    "flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm hover:bg-(--surface-200)";
 
   function content(item: ChecklistItem, splits: Splits) {
     return (
@@ -87,7 +87,7 @@ export function PortfolioChecklist({
   return (
     <section
       id={CHECKLIST_ANCHOR}
-      className="flex flex-col gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3"
+      className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-sm font-medium text-(--text)">

@@ -18,7 +18,7 @@ function ConversationList() {
             setActiveId(undefined);
             setMobileOpen(false);
           }}
-          className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-sm font-medium text-(--text) hover:bg-(--surface-150) transition-colors"
+          className="flex items-center gap-2 rounded-control px-3 py-2 text-sm font-medium text-(--text) hover:bg-(--surface-150) transition-colors"
         >
           <NotePencilIcon size={18} />
           New chat
@@ -56,7 +56,7 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
             type="button"
             aria-label="Open conversations"
             onClick={() => setMobileOpen(true)}
-            className="md:hidden rounded-[10px] p-1.5 text-(--text-secondary) hover:bg-(--surface-150) transition-colors"
+            className="md:hidden rounded-control p-1.5 text-(--text-secondary) hover:bg-(--surface-150) transition-colors"
           >
             <ListIcon size={20} />
           </button>
@@ -65,7 +65,7 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
             type="button"
             aria-label="Toggle sidebar"
             onClick={toggleCollapsed}
-            className="hidden md:inline-flex rounded-[10px] p-1.5 text-(--text-secondary) hover:bg-(--surface-150) transition-colors"
+            className="hidden md:inline-flex rounded-control p-1.5 text-(--text-secondary) hover:bg-(--surface-150) transition-colors"
           >
             <SidebarSimpleIcon size={20} />
           </button>
@@ -95,7 +95,7 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-[10px] p-1.5 text-(--text-secondary) hover:bg-(--surface-150) transition-colors"
+                className="rounded-control p-1.5 text-(--text-secondary) hover:bg-(--surface-150) transition-colors"
               >
                 <XIcon size={18} />
               </button>

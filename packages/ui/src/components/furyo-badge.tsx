@@ -91,7 +91,7 @@ export function FuryoBadge({
         onClick={() => setOpen((o) => !o)}
         aria-label={needsYou ? `${name} needs you` : `Open ${name}`}
         aria-expanded={open}
-        className="fixed right-4 bottom-4 z-[4500] rounded-xl border border-(--border) bg-(--surface-raised) p-1.5 shadow-[0_8px_24px_0_rgba(0,0,0,0.25)] transition-transform hover:scale-105"
+        className="fixed right-4 bottom-4 z-[4500] rounded-card border border-(--border) bg-(--surface-raised) p-1.5 shadow-[0_8px_24px_0_rgba(0,0,0,0.25)] transition-transform hover:scale-105"
       >
         <img
           src={face}
@@ -100,7 +100,7 @@ export function FuryoBadge({
           height={FACE_SIZE}
           data-testid="furyo-face"
           // Game over: greyed out, like his sprite on the epilogue.
-          className={`block rounded-md ${over ? "opacity-70 grayscale" : ""}`}
+          className={`block rounded-control ${over ? "opacity-70 grayscale" : ""}`}
         />
         {needsYou && (
           <span
@@ -118,7 +118,7 @@ export function FuryoBadge({
         <dialog
           open
           aria-label={name}
-          className="fixed inset-0 z-[4600] m-0 h-auto max-h-none w-full max-w-none overflow-hidden border-0 bg-[#1c1a24] p-0 text-[#f2e8d5] md:inset-auto md:right-4 md:bottom-20 md:h-[680px] md:max-h-[calc(100dvh-6rem)] md:w-[360px] md:rounded-2xl md:border md:border-[#3d3747] md:shadow-(--shadow-modal)"
+          className="fixed inset-0 z-[4600] m-0 h-auto max-h-none w-full max-w-none overflow-hidden border-0 bg-[#1c1a24] p-0 text-[#f2e8d5] md:inset-auto md:right-4 md:bottom-20 md:h-[680px] md:max-h-[calc(100dvh-6rem)] md:w-[360px] md:rounded-sheet md:border md:border-[#3d3747] md:shadow-(--shadow-modal)"
         >
           <div className="flex h-dvh flex-col md:h-full">
             <div className="flex h-10 shrink-0 items-center justify-between px-3 text-sm font-semibold">
@@ -127,7 +127,7 @@ export function FuryoBadge({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="rounded-lg p-1 text-[#8c8296] hover:bg-white/10 hover:text-[#f2e8d5]"
+                className="rounded-control p-1 text-[#8c8296] hover:bg-white/10 hover:text-[#f2e8d5]"
               >
                 <XIcon size={18} />
               </button>

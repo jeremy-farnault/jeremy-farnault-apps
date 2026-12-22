@@ -67,7 +67,7 @@ export function FiltersPanel() {
   }
 
   return (
-    <div className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) select-none text-left w-full">
+    <div className="rounded-card bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) select-none text-left w-full">
       <button
         type="button"
         className="w-full flex items-center justify-between p-4 cursor-pointer"
@@ -86,7 +86,7 @@ export function FiltersPanel() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search POI…"
-              className="w-full rounded-lg bg-(--hud-glass-strong)/60 text-(--hud-text) placeholder:text-(--hud-text-muted)/60 text-xs px-2.5 py-1.5 outline-none border border-transparent focus:border-(--hud-text-muted)/40 transition-colors"
+              className="w-full rounded-control bg-(--hud-glass-strong)/60 text-(--hud-text) placeholder:text-(--hud-text-muted)/60 text-xs px-2.5 py-1.5 outline-none border border-transparent focus:border-(--hud-text-muted)/40 transition-colors"
             />
             {query.trim() !== "" && (
               <div className="flex flex-col gap-0.5">

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const financerEntries: ChangelogEntry[] = [
   {
+    id: "financer-spending-ranked",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "See at a glance where the month's money went",
+    description:
+      "The spending pie is now one list ranked by amount: each category with its total, its share of the month and a bar, under the month's total. Open a category to see and edit its entries, or to rename it.",
+    apps: ["financer"],
+  },
+  {
     id: "financer-month-wizard",
     date: "2026-12-20",
     kind: "new",

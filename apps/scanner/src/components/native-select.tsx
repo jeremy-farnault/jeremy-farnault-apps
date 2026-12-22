@@ -29,7 +29,7 @@ export function NativeSelect({
         aria-label={ariaLabel}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "cursor-pointer appearance-none rounded-[10px] bg-(--surface-sunken) py-1.5 pr-7 pl-2 text-sm outline-none",
+          "cursor-pointer appearance-none rounded-control bg-(--surface-sunken) py-1.5 pr-7 pl-2 text-sm outline-none",
           "focus-visible:ring-2 focus-visible:ring-(--ring) disabled:cursor-default disabled:opacity-50",
           className
         )}

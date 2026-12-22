@@ -151,7 +151,7 @@ export function MonthCloseValues({
                     }
                     disabled={m.lastMonth === undefined}
                     aria-label={`Same as last month for ${m.name}`}
-                    className="w-14 shrink-0 rounded-lg px-1 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) disabled:invisible"
+                    className="w-14 shrink-0 rounded-control px-1 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) disabled:invisible"
                   >
                     Same
                   </button>
@@ -164,7 +164,7 @@ export function MonthCloseValues({
       )}
 
       {done.length > 0 && (
-        <details className="group rounded-[16px] bg-(--lift-150) px-4 py-3">
+        <details className="group rounded-card bg-(--lift-150) px-4 py-3">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-(--text-secondary)">
             <CaretRightIcon size={14} className="transition-transform group-open:rotate-90" />
             Done ({done.length})

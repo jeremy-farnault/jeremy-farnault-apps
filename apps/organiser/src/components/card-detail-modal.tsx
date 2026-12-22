@@ -27,7 +27,7 @@ import { TagField } from "./tag-field";
 
 // The card body's editable-surface chrome, composed with the shared prose styling.
 const CARD_EDITOR_CLASS = cn(
-  "w-full min-h-[120px] rounded-[10px] bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none",
+  "w-full min-h-[120px] rounded-control bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none",
   EDITOR_PROSE_CLASS
 );
 
@@ -134,7 +134,7 @@ export function CardDetailModal({
               className="shrink-0"
             />
 
-            <div className="flex shrink-0 items-center justify-between rounded-[10px] bg-(--surface-150) px-3 py-2">
+            <div className="flex shrink-0 items-center justify-between rounded-control bg-(--surface-150) px-3 py-2">
               <span className="flex items-center gap-1.5 text-sm text-(--text)">
                 <WarningIcon size={16} weight="fill" className="text-(--red-500)" />
                 Important

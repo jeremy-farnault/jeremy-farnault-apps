@@ -24,7 +24,7 @@ export default async function AppShowcasePage({
           All apps
         </Link>
       </div>
-      <div className="h-[600px] max-h-[80vh] w-full max-w-[860px] overflow-hidden rounded-[24px] bg-(--card) shadow-[0_25px_60px_0_rgba(0,0,0,0.15)]">
+      <div className="h-[600px] max-h-[80vh] w-full max-w-[860px] overflow-hidden rounded-sheet bg-(--card) shadow-[0_25px_60px_0_rgba(0,0,0,0.15)]">
         <AppShowcase app={app} />
       </div>
     </main>

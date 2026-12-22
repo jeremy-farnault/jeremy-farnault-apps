@@ -67,7 +67,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
   }
 
   return (
-    <details className="group flex flex-col gap-3 rounded-[22px] bg-(--lift-150) surface-blur p-5">
+    <details className="group flex flex-col gap-3 rounded-card bg-(--lift-150) surface-blur p-5">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-(--text-secondary) hover:text-(--text)">
         <CaretRightIcon size={14} className="shrink-0 transition-transform group-open:rotate-90" />
         Past flows
@@ -133,7 +133,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
                             inputMode="decimal"
                             aria-label={`${row.name}, ${formatMonth(cell.month, "compact")}`}
                             disabled={isPending}
-                            className={`h-8 w-20 rounded-[8px] border bg-(--surface-100) px-2 text-right text-sm text-(--text) outline-none focus:border-(--primary) ${
+                            className={`h-8 w-20 rounded-control border bg-(--surface-100) px-2 text-right text-sm text-(--text) outline-none focus:border-(--primary) ${
                               isValid(draft) ? "border-transparent" : "border-(--error)"
                             } ${normalize(draft) !== (saved[key] ?? "") ? "font-semibold" : ""}`}
                           />
@@ -157,7 +157,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
               type="button"
               onClick={() => setDrafts(saved)}
               disabled={isPending}
-              className="h-9 px-4 rounded-[10px] text-sm font-medium text-(--text-secondary) hover:bg-(--surface-200)"
+              className="h-9 px-4 rounded-control text-sm font-medium text-(--text-secondary) hover:bg-(--surface-200)"
             >
               Reset
             </button>
@@ -166,7 +166,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
             type="button"
             onClick={save}
             disabled={changed.length === 0 || invalid.length > 0 || isPending}
-            className="h-9 px-4 rounded-[10px] text-sm font-medium bg-(--primary) text-(--text-on-strong-hue) disabled:opacity-50"
+            className="h-9 px-4 rounded-control text-sm font-medium bg-(--primary) text-(--text-on-strong-hue) disabled:opacity-50"
           >
             {isPending
               ? "Saving…"

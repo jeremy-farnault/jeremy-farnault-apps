@@ -44,7 +44,7 @@ export default async function GainerPage({
   const loggedExercises = view === "data" ? await getLoggedExercises(userId) : [];
 
   return (
-    <div className="w-full px-4 pt-6 pb-24 flex flex-col gap-6">
+    <div className="w-full px-4 pt-6 pb-floating flex flex-col gap-6">
       <ViewToggle views={["log", "data"]} view={view} />
       {view === "log" && (
         <LogTab

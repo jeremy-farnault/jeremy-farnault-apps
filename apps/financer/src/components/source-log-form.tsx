@@ -146,7 +146,7 @@ export function SourceLogFields({
                 type="button"
                 onClick={() => form.removeRow(idx)}
                 aria-label="Remove row"
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) ${idx === 0 ? "invisible" : ""}`}
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) ${idx === 0 ? "invisible" : ""}`}
               >
                 <MinusIcon size={16} />
               </button>

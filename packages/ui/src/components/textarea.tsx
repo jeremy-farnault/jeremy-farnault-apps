@@ -35,7 +35,7 @@ export function Textarea({
       disabled={disabled}
       rows={rows}
       className={cn(
-        "w-full resize-y rounded-[10px] bg-(--lift-150) lift-edge px-3 py-2 text-sm",
+        "w-full resize-y rounded-control bg-(--lift-150) lift-edge px-3 py-2 text-sm",
         "border-none outline-none ring-0 focus:outline-none focus:ring-0",
         "placeholder:text-(--text-subtle)",
         "disabled:cursor-not-allowed disabled:opacity-50",
