@@ -16,6 +16,8 @@ import {
   SelectItem,
   TextInput,
   Textarea,
+  cn,
+  iconButtonClass,
   useImageField,
 } from "@jf/ui";
 import { today } from "@jf/ui/dates";
@@ -248,7 +250,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
                   disabled={submitting}
                   aria-label="Remove image"
                   // dark-mode-fixed: a scrim chip over the image preview, in both modes.
-                  className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70"
+                  className={cn(iconButtonClass({ variant: "overlay" }), "absolute top-2 right-2")}
                 >
                   <XIcon size={14} weight="bold" />
                 </button>
