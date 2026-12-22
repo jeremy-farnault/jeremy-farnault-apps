@@ -1,7 +1,7 @@
 "use server";
 
 import { currentVoter } from "@/lib/voter";
-import { type Matchup, voterService } from "@/service";
+import { type Matchup, type ReportReason, voterService } from "@/service";
 import { VoterError } from "@/service/errors";
 import { POOLS } from "@/service/pools";
 
@@ -54,4 +54,22 @@ export async function setLivingOnlyAction(livingOnly: boolean) {
   const voter = await currentVoter();
   if (!voter) return;
   await voterService().setPreferences(voter.voterId, { livingOnly });
+}
+
+const VOTER_REASONS: ReportReason[] = ["inappropriate", "wrong_person", "copyright"];
+
+/** Reports a photo from a matchup, then moves on: the reporter won't see that photo again. */
+export async function reportPhotoAction(
+  matchup: Matchup,
+  photoId: string,
+  reason: ReportReason
+): Promise<VoteResult> {
+  const voter = await currentVoter();
+  if (!voter || !VOTER_REASONS.includes(reason)) return { matchup };
+  const service = voterService();
+  await service.reportPhoto(voter.voterId, photoId, reason);
+  const { livingOnly } = await service.getPreferences(voter.voterId);
+  return {
+    matchup: await service.nextMatchup(matchup.poolSlug, voter.voterId, { livingOnly }),
+  };
 }

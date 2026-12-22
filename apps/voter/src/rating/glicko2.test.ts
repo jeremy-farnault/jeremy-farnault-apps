@@ -24,6 +24,16 @@ describe("Glicko-2", () => {
     expect(winner.deviation).toBeLessThan(350);
   });
 
+  it("moves ratings less for a down-weighted vote, and not at all for a weightless one", () => {
+    const full = rateVote(INITIAL_RATING, INITIAL_RATING);
+    const half = rateVote(INITIAL_RATING, INITIAL_RATING, 0.5);
+    const none = rateVote(INITIAL_RATING, INITIAL_RATING, 0);
+
+    expect(half.winner.rating - 1500).toBeGreaterThan(0);
+    expect(half.winner.rating).toBeLessThan(full.winner.rating);
+    expect(none.winner).toEqual(INITIAL_RATING);
+  });
+
   it("grows the deviation of a player who didn't play", () => {
     const rested = rate({ rating: 1600, deviation: 50, volatility: 0.06 }, []);
 

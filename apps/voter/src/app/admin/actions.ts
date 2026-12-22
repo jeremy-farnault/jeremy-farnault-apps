@@ -30,3 +30,23 @@ export async function approvePersonAction(
 export async function rejectPersonAction(personId: string, reason: string): Promise<AdminResult> {
   return asAdmin(() => voterService().rejectPerson(personId, reason));
 }
+
+export async function dismissReportAction(reportId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().dismissReport(reportId));
+}
+
+export async function removePhotoAction(photoId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().removePhoto(photoId));
+}
+
+export async function removePersonAction(personId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().removePerson(personId, "Removed on request"));
+}
+
+export async function revokeUploadsAction(userId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().revokeUploads(userId));
+}
+
+export async function setAnonymousVoteWeightAction(weight: number): Promise<AdminResult> {
+  return asAdmin(() => voterService().setAnonymousVoteWeight(weight));
+}

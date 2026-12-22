@@ -12,7 +12,9 @@ export class VoterError extends Error {
       | "duplicate"
       | "age_unconfirmed"
       | "photo_limit"
-      | "unsafe_photo",
+      | "unsafe_photo"
+      | "upload_banned"
+      | "unknown_report",
     message: string
   ) {
     super(message);

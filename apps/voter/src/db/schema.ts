@@ -19,6 +19,13 @@ import type { PoolRule } from "../service/pools";
 
 export const personStatusEnum = pgEnum("person_status", ["pending", "approved", "rejected"]);
 export const photoStatusEnum = pgEnum("photo_status", ["live", "removed"]);
+export const reportReasonEnum = pgEnum("report_reason", [
+  "inappropriate",
+  "wrong_person",
+  "copyright",
+  "removal_request",
+]);
+export const reportStatusEnum = pgEnum("report_status", ["open", "resolved", "dismissed"]);
 
 /** One profile per public figure, shared by every pool they belong to. */
 export const person = pgTable("person", {
@@ -166,4 +173,46 @@ export const voterPreference = pgTable("voter_preference", {
   voterId: text("voter_id").primaryKey(),
   poolSlug: text("pool_slug"),
   livingOnly: boolean("living_only").notNull().default(false),
+});
+
+/**
+ * A photo reported from a matchup, or a takedown request from the public form (about a photo
+ * or a whole person). The admin works through the open ones.
+ */
+export const report = pgTable(
+  "report",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    // Null when the request is about the whole person.
+    photoId: uuid("photo_id").references(() => photo.id, { onDelete: "cascade" }),
+    reason: reportReasonEnum("reason").notNull(),
+    details: text("details"),
+    // A voter id for reports from a matchup; null for takedown requests.
+    reporterId: text("reporter_id"),
+    // Takedown requests: who's asking and how to reach them.
+    contactName: text("contact_name"),
+    contactEmail: text("contact_email"),
+    status: reportStatusEnum("status").notNull().default("open"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("report_status_idx").on(table.status),
+    index("report_reporter_id_idx").on(table.reporterId),
+  ]
+);
+
+/** Users who may no longer upload photos. */
+export const uploadBan = pgTable("upload_ban", {
+  userId: text("user_id").primaryKey(),
+  reason: text("reason").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** Settings the admin changes at runtime, by key. */
+export const setting = pgTable("setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
 });

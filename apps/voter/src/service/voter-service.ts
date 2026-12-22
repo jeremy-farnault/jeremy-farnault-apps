@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   exists,
@@ -8,6 +9,7 @@ import {
   inArray,
   isNull,
   lte,
+  not,
   notInArray,
   sql,
 } from "drizzle-orm";
@@ -20,7 +22,19 @@ import { pairKey, photoWeight, pickPair, weightedPick } from "./matchmaking";
 import { POOLS, matchesRule } from "./pools";
 import { SETTINGS } from "./settings";
 
-const { entry, leaderboardSnapshot, person, photo, pool, skip, vote, voterPreference } = schema;
+const {
+  entry,
+  leaderboardSnapshot,
+  person,
+  photo,
+  pool,
+  report,
+  setting,
+  skip,
+  uploadBan,
+  vote,
+  voterPreference,
+} = schema;
 
 /** Any Postgres driver Drizzle supports: Neon in the app, PGlite in tests. */
 export type VoterDb = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -44,6 +58,30 @@ export interface NewPhoto {
   contentType: string;
   credit: string;
   source?: string | null;
+}
+
+export type ReportReason = (typeof schema.reportReasonEnum.enumValues)[number];
+
+/** A takedown request from the public form. */
+export interface TakedownRequest {
+  personId: string;
+  /** Omit to ask for the whole person to be removed. */
+  photoId?: string | null;
+  name: string;
+  email: string;
+  details: string;
+}
+
+/** An open report or takedown request, as the admin sees it. */
+export interface OpenReport {
+  reportId: string;
+  reason: ReportReason;
+  details: string | null;
+  contactName: string | null;
+  contactEmail: string | null;
+  createdAt: Date;
+  person: { personId: string; name: string };
+  photo: { photoId: string; url: string; credit: string; uploadedBy: string | null } | null;
 }
 
 /** A Wikidata search result, and whether Voter already has them. */
@@ -233,8 +271,24 @@ export function createVoterService({
       );
   }
 
+  /** How much an anonymous vote counts, 0–1: lowered by the admin when brigading shows up. */
+  async function anonymousVoteWeight(): Promise<number> {
+    const [row] = await db.select().from(setting).where(eq(setting.key, "anonymousVoteWeight"));
+    return typeof row?.value === "number" ? row.value : 1;
+  }
+
+  /** Photos this voter reported: they never see them again. */
+  function reportedBy(voterId: string) {
+    return exists(
+      db
+        .select({ id: report.id })
+        .from(report)
+        .where(and(eq(report.photoId, photo.id), eq(report.reporterId, voterId)))
+    );
+  }
+
   /** One of a person's live photos for a matchup, favouring the ones that win more. */
-  async function livePhoto(personId: string) {
+  async function livePhoto(personId: string, voterId: string) {
     const photos = await db
       .select({
         id: photo.id,
@@ -244,7 +298,7 @@ export function createVoterService({
         appearances: photo.appearances,
       })
       .from(photo)
-      .where(and(eq(photo.personId, personId), eq(photo.status, "live")));
+      .where(and(eq(photo.personId, personId), eq(photo.status, "live"), not(reportedBy(voterId))));
     const picked = weightedPick(photos, photoWeight, random);
     return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : undefined;
   }
@@ -389,7 +443,13 @@ export function createVoterService({
               db
                 .select({ id: photo.id })
                 .from(photo)
-                .where(and(eq(photo.personId, person.id), eq(photo.status, "live")))
+                .where(
+                  and(
+                    eq(photo.personId, person.id),
+                    eq(photo.status, "live"),
+                    not(reportedBy(voterId))
+                  )
+                )
             )
           )
         );
@@ -406,7 +466,10 @@ export function createVoterService({
       if (!pair) return null;
       // Which side each person lands on is random too.
       const [a, b] = random() < 0.5 ? pair : [pair[1], pair[0]];
-      const [photoA, photoB] = await Promise.all([livePhoto(a.personId), livePhoto(b.personId)]);
+      const [photoA, photoB] = await Promise.all([
+        livePhoto(a.personId, voterId),
+        livePhoto(b.personId, voterId),
+      ]);
       if (!photoA || !photoB) return null;
       return {
         poolSlug,
@@ -437,6 +500,7 @@ export function createVoterService({
       }
       const target = await poolBySlug(poolSlug);
       await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
+      const weight = anonymous ? await anonymousVoteWeight() : 1;
 
       await db.transaction(async (tx) => {
         // Locked, so two votes on the same person can't both read the old rating.
@@ -466,7 +530,7 @@ export function createVoterService({
           throw new VoterError("invalid_matchup", "Each photo must belong to its person");
         }
 
-        const rated = rateVote(winnerEntry, loserEntry);
+        const rated = rateVote(winnerEntry, loserEntry, weight);
         for (const [personId, r] of [
           [winner.personId, rated.winner],
           [loser.personId, rated.loser],
@@ -498,6 +562,7 @@ export function createVoterService({
           loserId: loser.personId,
           winnerPhotoId: winner.photoId,
           loserPhotoId: loser.photoId,
+          weight,
           createdAt: clock.now(),
         });
       });
@@ -644,6 +709,9 @@ export function createVoterService({
         .where(and(eq(person.id, personId), eq(person.status, "approved")));
       if (!found) throw new VoterError("unknown_person", "No such person");
 
+      const [banned] = await db.select().from(uploadBan).where(eq(uploadBan.userId, userId));
+      if (banned) throw new VoterError("upload_banned", "You can no longer add photos");
+
       const [mine] = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(photo)
@@ -671,6 +739,149 @@ export function createVoterService({
         })
         .returning({ id: photo.id, url: photo.url });
       return saved;
+    },
+
+    /** A voter reports a photo from a matchup; they won't be shown it again. */
+    async reportPhoto(voterId: string, photoId: string, reason: ReportReason) {
+      const [found] = await db
+        .select({ personId: photo.personId })
+        .from(photo)
+        .where(eq(photo.id, photoId));
+      if (!found) throw new VoterError("invalid_matchup", "No such photo");
+      await db.insert(report).values({
+        personId: found.personId,
+        photoId,
+        reason,
+        reporterId: voterId,
+        createdAt: clock.now(),
+      });
+    },
+
+    /** A photographer, the person or their representative asks for a photo or person to go. */
+    async requestTakedown({ personId, photoId = null, name, email, details }: TakedownRequest) {
+      const [found] = await db
+        .select({ id: person.id })
+        .from(person)
+        .where(eq(person.id, personId));
+      if (!found) throw new VoterError("unknown_person", "No such person");
+      await db.insert(report).values({
+        personId,
+        photoId,
+        reason: photoId ? "copyright" : "removal_request",
+        details: details.trim() || null,
+        contactName: name.trim(),
+        contactEmail: email.trim(),
+        createdAt: clock.now(),
+      });
+    },
+
+    /** The admin's moderation queue: open reports and takedown requests, oldest first. */
+    async openReports(): Promise<OpenReport[]> {
+      const rows = await db
+        .select({
+          reportId: report.id,
+          reason: report.reason,
+          details: report.details,
+          contactName: report.contactName,
+          contactEmail: report.contactEmail,
+          createdAt: report.createdAt,
+          personId: person.id,
+          personName: person.name,
+          photoId: photo.id,
+          photoUrl: photo.url,
+          photoCredit: photo.credit,
+          uploadedBy: photo.uploadedBy,
+        })
+        .from(report)
+        .innerJoin(person, eq(person.id, report.personId))
+        .leftJoin(photo, eq(photo.id, report.photoId))
+        .where(eq(report.status, "open"))
+        .orderBy(asc(report.createdAt));
+      return rows.map((r) => ({
+        reportId: r.reportId,
+        reason: r.reason,
+        details: r.details,
+        contactName: r.contactName,
+        contactEmail: r.contactEmail,
+        createdAt: r.createdAt,
+        person: { personId: r.personId, name: r.personName },
+        photo:
+          r.photoId && r.photoUrl && r.photoCredit !== null
+            ? {
+                photoId: r.photoId,
+                url: r.photoUrl,
+                credit: r.photoCredit,
+                uploadedBy: r.uploadedBy,
+              }
+            : null,
+      }));
+    },
+
+    async dismissReport(reportId: string) {
+      await db.update(report).set({ status: "dismissed" }).where(eq(report.id, reportId));
+    },
+
+    /**
+     * Takes a photo out of every matchup and list at once and resolves its reports. Its
+     * uploader loses upload rights after too many removals.
+     */
+    async removePhoto(photoId: string) {
+      const [removed] = await db
+        .update(photo)
+        .set({ status: "removed" })
+        .where(eq(photo.id, photoId))
+        .returning({ uploadedBy: photo.uploadedBy });
+      if (!removed) throw new VoterError("unknown_report", "No such photo");
+      await db
+        .update(report)
+        .set({ status: "resolved" })
+        .where(and(eq(report.photoId, photoId), eq(report.status, "open")));
+
+      const uploader = removed.uploadedBy;
+      if (!uploader) return;
+      const [strikes] = await db
+        .select({ count: count() })
+        .from(photo)
+        .where(and(eq(photo.uploadedBy, uploader), eq(photo.status, "removed")));
+      if ((strikes?.count ?? 0) >= SETTINGS.photos.removalsBeforeBan) {
+        await db
+          .insert(uploadBan)
+          .values({ userId: uploader, reason: "Too many photos removed", createdAt: clock.now() })
+          .onConflictDoNothing();
+      }
+    },
+
+    /** Takes a person out of Voter: out of every pool, matchup and leaderboard. */
+    async removePerson(personId: string, reason = "Removed") {
+      await db
+        .update(person)
+        .set({ status: "rejected", rejectionReason: reason })
+        .where(eq(person.id, personId));
+      await syncMembership(personId);
+      await db
+        .update(report)
+        .set({ status: "resolved" })
+        .where(and(eq(report.personId, personId), eq(report.status, "open")));
+    },
+
+    async revokeUploads(userId: string, reason = "Revoked by the admin") {
+      await db
+        .insert(uploadBan)
+        .values({ userId, reason, createdAt: clock.now() })
+        .onConflictDoNothing();
+    },
+
+    async getAnonymousVoteWeight() {
+      return anonymousVoteWeight();
+    },
+
+    /** Makes anonymous votes count less (0–1) from now on; past votes keep their weight. */
+    async setAnonymousVoteWeight(weight: number) {
+      const value = Math.min(1, Math.max(0, weight));
+      await db
+        .insert(setting)
+        .values({ key: "anonymousVoteWeight", value })
+        .onConflictDoUpdate({ target: setting.key, set: { value } });
     },
 
     /** The pools a voter can pick from, in display order. */

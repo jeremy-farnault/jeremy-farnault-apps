@@ -1,8 +1,9 @@
 "use client";
 
-import { voteAction } from "@/app/actions";
-import type { Matchup, MatchupSide } from "@/service";
+import { reportPhotoAction, voteAction } from "@/app/actions";
+import type { Matchup, MatchupSide, ReportReason } from "@/service";
 import { Button } from "@jf/ui";
+import { FlagIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -29,6 +30,16 @@ export function MatchupView({ initial, initialVotes }: { initial: Matchup; initi
       const result = await voteAction(current, side);
       if (result.error) toast(result.error);
       else if (side !== "skip") setVotes((n) => n + 1);
+      setMatchup(result.matchup);
+    });
+  };
+
+  const report = (photoId: string, reason: ReportReason) => {
+    if (!matchup || isPending) return;
+    const current = matchup;
+    startTransition(async () => {
+      const result = await reportPhotoAction(current, photoId, reason);
+      toast.success("Thanks, we'll take a look");
       setMatchup(result.matchup);
     });
   };
@@ -71,8 +82,18 @@ export function MatchupView({ initial, initialVotes }: { initial: Matchup; initi
           dragStart.current = null;
         }}
       >
-        <Card side={matchup.left} onPick={() => pick("left")} disabled={isPending} />
-        <Card side={matchup.right} onPick={() => pick("right")} disabled={isPending} />
+        <Card
+          side={matchup.left}
+          onPick={() => pick("left")}
+          onReport={(reason) => report(matchup.left.photo.id, reason)}
+          disabled={isPending}
+        />
+        <Card
+          side={matchup.right}
+          onPick={() => pick("right")}
+          onReport={(reason) => report(matchup.right.photo.id, reason)}
+          disabled={isPending}
+        />
       </div>
       <Button variant="ghost" size="sm" onClick={() => pick("skip")} disabled={isPending}>
         Skip
@@ -84,15 +105,24 @@ export function MatchupView({ initial, initialVotes }: { initial: Matchup; initi
   );
 }
 
+const REASONS: { reason: ReportReason; label: string }[] = [
+  { reason: "inappropriate", label: "Inappropriate" },
+  { reason: "wrong_person", label: "Wrong person" },
+  { reason: "copyright", label: "Copyright" },
+];
+
 function Card({
   side,
   onPick,
+  onReport,
   disabled,
 }: {
   side: MatchupSide;
   onPick: () => void;
+  onReport: (reason: ReportReason) => void;
   disabled: boolean;
 }) {
+  const [reporting, setReporting] = useState(false);
   return (
     <figure className="flex flex-col gap-1.5">
       <button
@@ -109,11 +139,37 @@ function Card({
           className="aspect-[3/4] w-full select-none object-cover"
         />
       </button>
-      <figcaption className="flex flex-col px-1">
-        <Link href={`/people/${side.personId}`} className="font-semibold hover:underline">
+      <figcaption className="relative flex flex-col px-1">
+        <button
+          type="button"
+          onClick={() => setReporting((r) => !r)}
+          aria-label={`Report this photo of ${side.name}`}
+          className="absolute top-0.5 right-0 text-(--text-subtle) hover:text-(--text)"
+        >
+          <FlagIcon size={14} />
+        </button>
+        <Link href={`/people/${side.personId}`} className="pr-5 font-semibold hover:underline">
           {side.name}
         </Link>
-        <span className="truncate text-xs text-(--text-subtle)">{side.photo.credit}</span>
+        <span className="truncate pr-5 text-xs text-(--text-subtle)">{side.photo.credit}</span>
+        {reporting && (
+          <span className="mt-1 flex flex-wrap gap-1">
+            {REASONS.map((r) => (
+              <Button
+                key={r.reason}
+                size="sm"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => {
+                  setReporting(false);
+                  onReport(r.reason);
+                }}
+              >
+                {r.label}
+              </Button>
+            ))}
+          </span>
+        )}
       </figcaption>
     </figure>
   );
