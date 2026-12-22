@@ -36,6 +36,13 @@
       "when": 1797962484303,
       "tag": "0004_voter_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797962670540,
+      "tag": "0005_suggestions",
+      "breakpoints": true
     }
   ]
 }

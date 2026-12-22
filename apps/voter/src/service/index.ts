@@ -1,13 +1,10 @@
 import { voterDb } from "../db/client";
-import type { SafetyCheckAdapter, WikidataAdapter } from "./adapters";
+import { wikidataApi } from "../lib/wikidata";
+import type { SafetyCheckAdapter } from "./adapters";
 import { systemClock } from "./adapters";
 import { type VoterService, createVoterService } from "./voter-service";
 
-// The real Wikidata and safety-check adapters land with the tickets that use them.
-const wikidata: WikidataAdapter = {
-  getPerson: () =>
-    Promise.reject(new Error("Wikidata lookup arrives with suggestions (ticket 09)")),
-};
+// The real safety-check adapter lands with uploads (ticket 10).
 const safetyCheck: SafetyCheckAdapter = {
   check: () => Promise.reject(new Error("The photo safety check arrives with uploads (ticket 10)")),
 };
@@ -16,7 +13,12 @@ let _service: VoterService | undefined;
 
 /** The app's Voter service, wired to Voter's own database. */
 export function voterService(): VoterService {
-  _service ??= createVoterService({ db: voterDb, clock: systemClock, wikidata, safetyCheck });
+  _service ??= createVoterService({
+    db: voterDb,
+    clock: systemClock,
+    wikidata: wikidataApi,
+    safetyCheck,
+  });
   return _service;
 }
 
@@ -25,9 +27,12 @@ export type {
   LeaderboardRow,
   Matchup,
   MatchupSide,
+  PendingPerson,
+  PersonEdits,
   PersonPage,
   PoolStanding,
   Preferences,
+  SuggestionCandidate,
   Trend,
   VoterService,
 } from "./voter-service";

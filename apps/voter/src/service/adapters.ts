@@ -7,14 +7,28 @@ export interface Clock {
   now(): Date;
 }
 
-/** Public figures' data, looked up when a person is suggested (ticket 09). */
+/** Public figures' data, looked up when a person is suggested. */
 export interface WikidataAdapter {
+  search(query: string): Promise<WikidataMatch[]>;
   getPerson(wikidataId: string): Promise<WikidataPerson | null>;
+}
+
+export interface WikidataMatch {
+  wikidataId: string;
+  name: string;
+  /** Wikidata's one-line description, e.g. "Australian actress". */
+  description: string | null;
 }
 
 export interface WikidataPerson {
   wikidataId: string;
   name: string;
+  /** Whether the entry is a human (instance of Q5), not a band, a character or a film. */
+  isHuman: boolean;
+  /** Lowercase label: "female", "male", … */
+  gender: string | null;
+  countries: string[];
+  occupations: string[];
   /** ISO dates; null when Wikidata doesn't know. */
   birthDate: string | null;
   deathDate: string | null;

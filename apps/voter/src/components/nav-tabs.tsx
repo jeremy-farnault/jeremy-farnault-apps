@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "Vote" },
   { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/suggest", label: "Suggest" },
 ];
 
 /** Voting and the leaderboards, one tap apart. */

@@ -41,7 +41,28 @@ export function fakeClock(start = new Date("2026-12-22T12:00:00Z")): Clock & {
 
 /** Wikidata that knows only the given people. */
 export function fakeWikidata(people: WikidataPerson[] = []): WikidataAdapter {
-  return { getPerson: async (id) => people.find((p) => p.wikidataId === id) ?? null };
+  return {
+    search: async (query) =>
+      people
+        .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
+        .map((p) => ({ wikidataId: p.wikidataId, name: p.name, description: null })),
+    getPerson: async (id) => people.find((p) => p.wikidataId === id) ?? null,
+  };
+}
+
+/** A Wikidata human; override what the test cares about. */
+export function wikidataPerson(overrides: Partial<WikidataPerson> = {}): WikidataPerson {
+  return {
+    wikidataId: "Q500",
+    name: "Suggested Person",
+    isHuman: true,
+    gender: "female",
+    countries: ["Australia"],
+    occupations: ["actor"],
+    birthDate: "1990-07-02",
+    deathDate: null,
+    ...overrides,
+  };
 }
 
 export const passingSafetyCheck: SafetyCheckAdapter = { check: async () => ({ ok: true }) };
