@@ -11,7 +11,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[12px] bg-(--lift-100) p-3 flex flex-col gap-1">
+    <div className="rounded-card bg-(--lift-100) p-3 flex flex-col gap-1">
       <span className="text-xs text-(--text-muted)">{label}</span>
       <span className="text-sm font-semibold text-(--text)">{value}</span>
     </div>

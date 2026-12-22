@@ -52,7 +52,7 @@ export async function LastSessionSummary({ session, exercisesWithSets }: LastSes
           {exercisesWithSets.map((se) => (
             <div
               key={se.id}
-              className="flex flex-col gap-1 p-4 rounded-xl bg-(--lift-100) surface-blur border border-(--surface-200)"
+              className="flex flex-col gap-1 p-4 rounded-card bg-(--lift-100) surface-blur border border-(--surface-200)"
             >
               <p className="text-sm font-semibold text-(--text)">{se.exercise.name}</p>
               {se.sets.map((set) => (
