@@ -32,7 +32,7 @@ const DEADLINE_OPTIONS = [
 ];
 
 const popoverContentClass = cn(
-  "z-50 flex flex-col gap-2 rounded-[14px] bg-(--card) p-3",
+  "z-50 flex flex-col gap-2 rounded-card bg-(--card) p-3",
   "shadow-(--shadow-modal) outline-none"
 );
 
