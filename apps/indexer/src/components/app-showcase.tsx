@@ -25,7 +25,7 @@ export function AppShowcase({ app }: { app: ShowcaseApp }) {
       <div className="flex min-h-0 flex-1 flex-col md:w-1/2">
         <div className="flex-1 overflow-y-auto px-5 pb-2 md:px-7 md:pt-10">
           <div className="flex items-center gap-3">
-            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[14px]">
+            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-card">
               <Image
                 src={`/icons/${app.id}.png`}
                 alt=""
@@ -51,7 +51,7 @@ export function AppShowcase({ app }: { app: ShowcaseApp }) {
         <div className="p-4 md:px-7 md:pb-7">
           <a
             href={app.href}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-[12px] font-medium transition-opacity hover:opacity-90 md:ml-auto md:w-fit md:px-7"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-control font-medium transition-opacity hover:opacity-90 md:ml-auto md:w-fit md:px-7"
             style={{ backgroundColor: accent, color: accentForeground }}
           >
             Go to app

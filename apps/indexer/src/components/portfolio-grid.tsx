@@ -32,7 +32,7 @@ function Cover({ project }: { project: PortfolioProject }) {
 
 function PortfolioCard({ project }: { project: PortfolioProject }) {
   return (
-    <article className="flex flex-col overflow-hidden rounded-[20px] border border-(--card-edge) bg-(--card) shadow-[0_10px_24px_0_rgba(0,0,0,0.08)]">
+    <article className="flex flex-col overflow-hidden rounded-card border border-(--card-edge) bg-(--card) shadow-[0_10px_24px_0_rgba(0,0,0,0.08)]">
       <div className="relative aspect-video w-full overflow-hidden bg-(--surface-150)">
         <Cover project={project} />
       </div>
