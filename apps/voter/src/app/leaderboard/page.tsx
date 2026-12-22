@@ -4,8 +4,24 @@ import { NavTabs } from "@/components/nav-tabs";
 import { PoolLinks } from "@/components/pool-links";
 import { voterService } from "@/service";
 import { DEFAULT_POOL } from "@/service/pools";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ pool?: string; country?: string; occupation?: string; era?: string }>;
+}): Promise<Metadata> {
+  const { pool, country, occupation, era } = await searchParams;
+  const pools = await voterService().listPools();
+  const poolName = pools.find((p) => p.slug === pool)?.name ?? "Mixed";
+  const scope = [era === "living" ? "living" : null, occupation, country ? `in ${country}` : null]
+    .filter(Boolean)
+    .join(" ");
+  const title = `Most beautiful people${scope ? `, ${scope}` : ""} · ${poolName}`;
+  return { title, openGraph: { title, description: "Ranked by everyone's votes on Voter" } };
+}
 
 export default async function LeaderboardPage({
   searchParams,

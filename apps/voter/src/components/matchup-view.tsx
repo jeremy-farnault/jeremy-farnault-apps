@@ -3,6 +3,7 @@
 import { voteAction } from "@/app/actions";
 import type { Matchup, MatchupSide } from "@/service";
 import { Button } from "@jf/ui";
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 /** How far a horizontal drag must travel to count as a swipe, in pixels. */
@@ -101,7 +102,9 @@ function Card({
         />
       </button>
       <figcaption className="flex flex-col px-1">
-        <span className="font-semibold">{side.name}</span>
+        <Link href={`/people/${side.personId}`} className="font-semibold hover:underline">
+          {side.name}
+        </Link>
         <span className="truncate text-xs text-(--text-subtle)">{side.photo.credit}</span>
       </figcaption>
     </figure>

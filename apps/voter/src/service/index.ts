@@ -25,6 +25,8 @@ export type {
   LeaderboardRow,
   Matchup,
   MatchupSide,
+  PersonPage,
+  PoolStanding,
   Trend,
   VoterService,
 } from "./voter-service";

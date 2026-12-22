@@ -36,6 +36,28 @@ export interface VoterServiceDeps {
   minLeaderboardVotes?: number;
 }
 
+/** Where a person stands in one pool. */
+export interface PoolStanding {
+  poolSlug: string;
+  poolName: string;
+  /** Null until they have enough votes to be listed. */
+  position: number | null;
+  countryPositions: { country: string; position: number }[];
+  voteCount: number;
+  /** Share of their votes in this pool they won; null before any vote. */
+  winRate: number | null;
+}
+
+export interface PersonPage {
+  personId: string;
+  name: string;
+  countries: string[];
+  occupations: string[];
+  living: boolean;
+  photos: { id: string; url: string; credit: string }[];
+  standings: PoolStanding[];
+}
+
 /** Narrows a leaderboard; positions are re-numbered within what's left. */
 export interface LeaderboardFilters {
   country?: string;
@@ -158,6 +180,30 @@ export function createVoterService({
     return found;
   }
 
+  /** A pool's ranked people (enough votes only), best first, with what filters need. */
+  function ranking(poolId: string) {
+    return db
+      .select({
+        personId: person.id,
+        name: person.name,
+        rating: entry.rating,
+        voteCount: entry.voteCount,
+        countries: person.countries,
+        occupations: person.occupations,
+        deathDate: person.deathDate,
+      })
+      .from(entry)
+      .innerJoin(person, eq(person.id, entry.personId))
+      .where(
+        and(
+          eq(entry.poolId, poolId),
+          eq(person.status, "approved"),
+          gte(entry.voteCount, minLeaderboardVotes)
+        )
+      )
+      .orderBy(desc(entry.rating));
+  }
+
   /** One live photo per person for lists: their oldest, so it stays put between visits. */
   async function coverPhotos(personIds: string[]) {
     const covers = new Map<string, { id: string; url: string; credit: string }>();
@@ -211,12 +257,15 @@ export function createVoterService({
         const knownUrls = new Set(known.map((k) => k.url));
         const fresh = p.photos.filter((ph) => !knownUrls.has(ph.url));
         if (fresh.length > 0) {
+          // A millisecond apart, so the order they were listed in is the order they show in.
+          const start = clock.now().getTime();
           await db.insert(photo).values(
-            fresh.map((ph) => ({
+            fresh.map((ph, i) => ({
               personId: saved.id,
               url: ph.url,
               credit: ph.credit,
               source: ph.source ?? null,
+              createdAt: new Date(start + i),
             }))
           );
         }
@@ -398,26 +447,7 @@ export function createVoterService({
       filters: LeaderboardFilters = {}
     ): Promise<LeaderboardRow[]> {
       const target = await poolBySlug(poolSlug);
-      const ranked = await db
-        .select({
-          personId: person.id,
-          name: person.name,
-          rating: entry.rating,
-          voteCount: entry.voteCount,
-          countries: person.countries,
-          occupations: person.occupations,
-          deathDate: person.deathDate,
-        })
-        .from(entry)
-        .innerJoin(person, eq(person.id, entry.personId))
-        .where(
-          and(
-            eq(entry.poolId, target.id),
-            eq(person.status, "approved"),
-            gte(entry.voteCount, minLeaderboardVotes)
-          )
-        )
-        .orderBy(desc(entry.rating));
+      const ranked = await ranking(target.id);
 
       // Snapshots keep the whole pool's positions, so any filter can compute its own trend.
       const positions = Object.fromEntries(ranked.map((r, i) => [r.personId, i + 1]));
@@ -487,6 +517,73 @@ export function createVoterService({
                 : { kind: "down", by: position - was };
         return { position, ...r, photo: photos.get(r.personId) ?? null, trend };
       });
+    },
+
+    /**
+     * A person's page: their live photos and where they stand in every pool they're in,
+     * overall and among their countries. Null for unknown or unapproved people.
+     */
+    async getPerson(personId: string): Promise<PersonPage | null> {
+      const [found] = await db
+        .select()
+        .from(person)
+        .where(and(eq(person.id, personId), eq(person.status, "approved")));
+      if (!found) return null;
+
+      const photos = await db
+        .select({ id: photo.id, url: photo.url, credit: photo.credit })
+        .from(photo)
+        .where(and(eq(photo.personId, personId), eq(photo.status, "live")))
+        .orderBy(asc(photo.createdAt), asc(photo.id));
+
+      const memberships = await db
+        .select({
+          poolId: pool.id,
+          slug: pool.slug,
+          name: pool.name,
+          voteCount: entry.voteCount,
+        })
+        .from(entry)
+        .innerJoin(pool, eq(pool.id, entry.poolId))
+        .where(eq(entry.personId, personId));
+      const order = POOLS.map((p) => p.slug);
+      memberships.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+
+      const wins = await db
+        .select({ poolId: vote.poolId, count: sql<number>`count(*)::int` })
+        .from(vote)
+        .where(eq(vote.winnerId, personId))
+        .groupBy(vote.poolId);
+
+      const standings: PoolStanding[] = [];
+      for (const m of memberships) {
+        const ranked = await ranking(m.poolId);
+        const index = ranked.findIndex((r) => r.personId === personId);
+        const countryPositions = found.countries.flatMap((country) => {
+          const local = ranked.filter((r) => r.countries.includes(country));
+          const at = local.findIndex((r) => r.personId === personId);
+          return at === -1 ? [] : [{ country, position: at + 1 }];
+        });
+        const won = wins.find((w) => w.poolId === m.poolId)?.count ?? 0;
+        standings.push({
+          poolSlug: m.slug,
+          poolName: m.name,
+          position: index === -1 ? null : index + 1,
+          countryPositions,
+          voteCount: m.voteCount,
+          winRate: m.voteCount === 0 ? null : won / m.voteCount,
+        });
+      }
+
+      return {
+        personId,
+        name: found.name,
+        countries: found.countries,
+        occupations: found.occupations,
+        living: found.deathDate === null,
+        photos,
+        standings,
+      };
     },
 
     /** The countries and occupations a pool's leaderboard can be filtered by. */
