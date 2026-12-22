@@ -131,7 +131,7 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
     <NodeViewWrapper>
       <div
         className={cn(
-          "flex items-center gap-2 rounded-lg border border-(--border)",
+          "flex items-center gap-2 rounded-card border border-(--border)",
           "bg-(--surface-100) px-3 py-2 text-sm",
           isDone && "opacity-50",
           isDue && "border-(--error)/50"
@@ -187,13 +187,13 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
       </div>
 
       {pickerOpen && (
-        <div className="mt-1 rounded-lg border border-(--border) bg-(--card) overflow-hidden">
+        <div className="mt-1 rounded-card border border-(--border) bg-(--card) overflow-hidden">
           <div className="flex flex-col gap-3 p-3 border-b border-(--border)">
             <input
               value={localTitle}
               onChange={(e) => setLocalTitle(e.target.value)}
               placeholder="Reminder title"
-              className="rounded-[10px] bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none"
+              className="rounded-control bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none"
             />
             <Select
               value={localRepeat}
