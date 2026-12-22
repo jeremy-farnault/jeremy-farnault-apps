@@ -14,6 +14,8 @@ import {
   SelectItem,
   TextInput,
   Textarea,
+  cn,
+  iconButtonClass,
   useImageField,
 } from "@jf/ui";
 import { XIcon } from "@phosphor-icons/react";
@@ -189,7 +191,10 @@ export function ItemFormModal({ isOpen, onClose, onSuccess, classerId, itemCount
                   disabled={submitting}
                   aria-label="Remove image"
                   // dark-mode-fixed: a scrim chip over the image preview, in both modes.
-                  className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:cursor-not-allowed"
+                  className={cn(
+                    iconButtonClass({ variant: "overlay" }),
+                    "absolute top-2 right-2 disabled:cursor-not-allowed"
+                  )}
                 >
                   <XIcon size={14} weight="bold" />
                 </button>

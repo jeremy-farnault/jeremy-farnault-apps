@@ -1,6 +1,6 @@
 "use client";
 
-import { CardActionButton, CardActions, ConfirmDialog } from "@jf/ui";
+import { CardActionButton, CardActions, ConfirmDialog, cn, iconButtonClass } from "@jf/ui";
 import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from "@phosphor-icons/react";
 import Image from "next/image";
 import { useState } from "react";
@@ -72,14 +72,14 @@ export function ItemCard({ item, totalCount, onUp, onDown, onEdit, onDelete }: P
         >
           <CardActionButton
             label="Move up"
-            className="flex h-6 w-6 items-center justify-center rounded-full text-(--text) transition-colors hover:bg-(--surface-200) disabled:cursor-not-allowed disabled:opacity-30"
+            className={cn(iconButtonClass(), "disabled:opacity-30")}
             disabled={item.rank === 1}
             icon={<ArrowUpIcon size={14} weight="bold" />}
             onClick={onUp}
           />
           <CardActionButton
             label="Move down"
-            className="flex h-6 w-6 items-center justify-center rounded-full text-(--text) transition-colors hover:bg-(--surface-200) disabled:cursor-not-allowed disabled:opacity-30"
+            className={cn(iconButtonClass(), "disabled:opacity-30")}
             disabled={item.rank === totalCount}
             icon={<ArrowDownIcon size={14} weight="bold" />}
             onClick={onDown}

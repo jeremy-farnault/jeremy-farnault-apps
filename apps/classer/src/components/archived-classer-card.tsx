@@ -1,6 +1,6 @@
 "use client";
 
-import { Tooltip } from "@jf/ui";
+import { Tooltip, iconButtonClass } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, TrashIcon } from "@phosphor-icons/react";
 import type { ClasserCardData } from "./classer-card";
 
@@ -51,7 +51,7 @@ export function ArchivedClasserCard({ classer, onRestore, onDelete }: Props) {
             onClick={() => onRestore(classer.id)}
             aria-label="Restore classer"
             // dark-mode-fixed: a dark chip over the cover image or colour, in both modes.
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-(--grey-900) hover:bg-(--grey-700) text-white"
+            className={iconButtonClass({ variant: "overlay" })}
           >
             <ArrowCounterClockwiseIcon size={14} />
           </button>
@@ -62,7 +62,7 @@ export function ArchivedClasserCard({ classer, onRestore, onDelete }: Props) {
             onClick={() => onDelete(classer.id)}
             aria-label="Delete classer"
             // dark-mode-fixed: a dark chip over the cover image or colour, in both modes.
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-(--grey-900) hover:bg-(--grey-700) text-white"
+            className={iconButtonClass({ variant: "overlay" })}
           >
             <TrashIcon size={14} />
           </button>
