@@ -6,4 +6,10 @@ export const SETTINGS = {
     /** A close opponent is drawn from this many nearest ratings. */
     nearestOpponents: 10,
   },
+  leaderboard: {
+    /** People with fewer votes than this in a pool aren't listed yet. */
+    minVotes: 10,
+    /** Trends compare with the positions this many days ago. */
+    trendDays: 7,
+  },
 } as const;

@@ -1,4 +1,5 @@
 import { MatchupView } from "@/components/matchup-view";
+import { NavTabs } from "@/components/nav-tabs";
 import { PoolPicker } from "@/components/pool-picker";
 import { POOL_COOKIE } from "@/lib/pool-cookie";
 import { currentVoterId } from "@/lib/voter-id";
@@ -22,6 +23,7 @@ export default async function HomePage() {
 
   return (
     <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
+      <NavTabs />
       <PoolPicker pools={pools} current={current} />
       <p className="text-center text-sm text-(--text-subtle)">
         Who's better looking? Swipe or tap to vote.
