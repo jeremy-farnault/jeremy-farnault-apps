@@ -13,6 +13,8 @@ import {
   Skeleton,
   TextInput,
   Textarea,
+  cn,
+  iconButtonClass,
   useImageField,
 } from "@jf/ui";
 import { useState } from "react";
@@ -148,7 +150,7 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
               type="button"
               onClick={image.remove}
               // dark-mode-fixed: a scrim chip over the photo, in both modes.
-              className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70"
+              className={cn(iconButtonClass({ variant: "overlay" }), "absolute top-2 right-2")}
               aria-label="Remove photo"
             >
               ×

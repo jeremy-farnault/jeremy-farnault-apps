@@ -4,7 +4,15 @@ import { createCategory, deleteCategory } from "@/lib/actions";
 import { CATEGORY_ICONS, DEFAULT_CATEGORY_COLOR, DEFAULT_CATEGORY_ICON } from "@/lib/constants";
 import type { CategoryRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
+import {
+  ActionModal,
+  COLOR_PALETTE,
+  ColorPicker,
+  ConfirmDialog,
+  TextInput,
+  cn,
+  iconButtonClass,
+} from "@jf/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -92,11 +100,11 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
                       type="button"
                       onClick={() => setIcon(key)}
                       aria-label={key}
-                      className={`flex h-8 w-8 items-center justify-center rounded-control transition-colors ${
-                        icon === key
-                          ? "bg-(--primary) text-(--primary-foreground)"
-                          : "text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-                      }`}
+                      className={cn(
+                        iconButtonClass(),
+                        icon === key &&
+                          "bg-(--primary) text-(--primary-foreground) hover:bg-(--primary) hover:text-(--primary-foreground)"
+                      )}
                     >
                       <IconComp size={16} />
                     </button>
@@ -129,7 +137,7 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
                           type="button"
                           onClick={() => setDeletingCategory(cat)}
                           aria-label={`Delete ${cat.name}`}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                          className={iconButtonClass()}
                         >
                           <TrashIcon size={14} />
                         </button>
