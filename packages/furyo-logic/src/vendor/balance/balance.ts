@@ -213,12 +213,23 @@ export const balance = {
      * Mini-games (v2): the stances that have one, played at the spot. Unplayed,
      * such a stance pays `unplayed` of its gain; a score from 0 to 1 scales it up
      * to the full gain (`unplayed + (1 - unplayed) × score`). The cost is
-     * unchanged. The pilot has Train and Cram. `stars`: the score each star
-     * needs (1, 2, 3).
+     * unchanged. The pilot: Train (ticket 02), then Cram (ticket 03), each
+     * listed once its game is built. `stars`: the score each star needs (1, 2, 3).
      */
-    stances: ['train', 'cram'] as const,
+    stances: ['train'] as const,
     unplayed: 0.5,
     stars: [0, 0.6, 0.9],
+    /**
+     * Train (mini-games ticket 02): pull-ups. A bar sweeps across the track and
+     * back, one way in `sweepMs`; each tap is a rep, good when the bar is inside
+     * that rep's zone (centred on `zones[rep]`, `zoneWidth` wide, on a 0–1
+     * track). One rep per zone: 8 reps, about 10–15 s.
+     */
+    train: {
+      sweepMs: 1100,
+      zoneWidth: 0.22,
+      zones: [0.5, 0.72, 0.3, 0.62, 0.38, 0.78, 0.22, 0.5],
+    },
   },
 
   /**
