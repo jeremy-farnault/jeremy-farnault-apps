@@ -14,7 +14,7 @@ import {
   getCalendarYearsAction,
 } from "@/lib/actions";
 import type { CalendarScope, FilterParams } from "@/lib/queries";
-import { cn } from "@jf/ui";
+import { cn, iconButtonClass } from "@jf/ui";
 import { CalendarIcon, CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useRef, useState } from "react";
@@ -263,7 +263,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
         <button
           type="button"
           className={cn(
-            "flex h-11 w-11 items-center justify-center rounded-control transition-colors",
+            iconButtonClass({ size: "md" }),
             scope
               ? "bg-(--surface-200) text-(--teal-400)"
               : "bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200)"
