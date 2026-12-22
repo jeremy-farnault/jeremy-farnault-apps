@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
+import { iconButtonClass } from "./icon-button";
 import { Tooltip } from "./tooltip";
 
 interface CardActionsProps {
@@ -46,9 +47,7 @@ interface CardActionButtonProps {
   className?: string;
 }
 
-const DARK_CHIP =
-  // dark-mode-fixed: a dark chip over a card's image or colour, in both modes.
-  "flex h-7 w-7 items-center justify-center rounded-full bg-(--grey-900) text-white transition-colors hover:bg-(--grey-700)";
+const DARK_CHIP = iconButtonClass({ variant: "overlay" });
 
 /** One round icon button in a card's actions. */
 export function CardActionButton({
