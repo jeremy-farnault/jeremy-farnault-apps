@@ -216,7 +216,7 @@ export const balance = {
      * unchanged. The pilot: Train (ticket 02), then Cram (ticket 03), each
      * listed once its game is built. `stars`: the score each star needs (1, 2, 3).
      */
-    stances: ['train'] as const,
+    stances: ['train', 'cram'] as const,
     unplayed: 0.5,
     stars: [0, 0.6, 0.9],
     /**
@@ -229,6 +229,17 @@ export const balance = {
       sweepMs: 1100,
       zoneWidth: 0.22,
       zones: [0.5, 0.72, 0.3, 0.62, 0.38, 0.78, 0.22, 0.5],
+    },
+    /**
+     * Cram (mini-games ticket 03): memory. A sequence of `length` icons (of the
+     * six) flashes one at a time, `flashMs` each with `gapMs` between, then the
+     * player taps them back in order. The score is how far they got. About
+     * 10–15 s.
+     */
+    cram: {
+      length: 5,
+      flashMs: 750,
+      gapMs: 250,
     },
   },
 
