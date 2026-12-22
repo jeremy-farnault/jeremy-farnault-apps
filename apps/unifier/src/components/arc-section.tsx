@@ -1,7 +1,7 @@
 "use client";
 
 import type { ArcRow, PersonRow, SlotRow } from "@/lib/queries";
-import { TextInput, cn } from "@jf/ui";
+import { TextInput, cn, iconButtonClass } from "@jf/ui";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -107,7 +107,10 @@ export function ArcSection({
             <button
               type="button"
               aria-label={`${arc.name} options`}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-(--text-secondary) transition-transform hover:bg-(--surface-200) active:scale-90"
+              className={cn(
+                iconButtonClass({ size: "md" }),
+                "transition-transform active:scale-90"
+              )}
             >
               <DotsThreeIcon size={18} weight="bold" />
             </button>
@@ -207,7 +210,10 @@ export function ArcSection({
                 type="button"
                 onClick={() => onEditPerson(person)}
                 aria-label={`Edit ${person.name}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color,transform] hover:bg-(--surface-200) hover:text-(--text) active:scale-90"
+                className={cn(
+                  iconButtonClass({ size: "md" }),
+                  "text-(--text-subtle) transition-[color,background-color,transform] active:scale-90"
+                )}
               >
                 <PencilSimpleIcon size={14} />
               </button>
@@ -216,7 +222,10 @@ export function ArcSection({
                   type="button"
                   onClick={() => setMovingPerson(person)}
                   aria-label={`Move ${person.name} to another arc`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color,transform] hover:bg-(--surface-200) hover:text-(--text) active:scale-90"
+                  className={cn(
+                    iconButtonClass({ size: "md" }),
+                    "text-(--text-subtle) transition-[color,background-color,transform] active:scale-90"
+                  )}
                 >
                   <ArrowsLeftRightIcon size={14} />
                 </button>
