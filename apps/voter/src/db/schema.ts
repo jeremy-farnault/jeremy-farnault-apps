@@ -32,6 +32,11 @@ export const person = pgTable("person", {
   birthDate: date("birth_date"),
   deathDate: date("death_date"),
   status: personStatusEnum("status").notNull().default("pending"),
+  // The account that suggested them; null for people the admin seeded.
+  suggestedBy: text("suggested_by"),
+  // No birth date on Wikidata: the admin must confirm they're an adult before approving.
+  needsAgeCheck: boolean("needs_age_check").notNull().default(false),
+  rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

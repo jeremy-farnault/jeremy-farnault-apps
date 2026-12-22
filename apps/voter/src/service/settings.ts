@@ -6,6 +6,10 @@ export const SETTINGS = {
     /** A close opponent is drawn from this many nearest ratings. */
     nearestOpponents: 10,
   },
+  people: {
+    /** Nobody younger than this is ever ranked. */
+    minimumAge: 18,
+  },
   anonymous: {
     /** Votes and skips an anonymous device may make per minute. */
     actionsPerMinute: 30,

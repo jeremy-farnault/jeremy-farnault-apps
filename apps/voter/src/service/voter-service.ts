@@ -36,6 +36,34 @@ export interface VoterServiceDeps {
   minLeaderboardVotes?: number;
 }
 
+/** A Wikidata search result, and whether Voter already has them. */
+export interface SuggestionCandidate {
+  wikidataId: string;
+  name: string;
+  description: string | null;
+  existingPersonId: string | null;
+}
+
+/** A suggested person waiting for the admin. */
+export interface PendingPerson {
+  personId: string;
+  wikidataId: string;
+  name: string;
+  gender: string | null;
+  countries: string[];
+  occupations: string[];
+  birthDate: string | null;
+  deathDate: string | null;
+  needsAgeCheck: boolean;
+  suggestedBy: string | null;
+  /** The pools approving them would put them in. */
+  pools: string[];
+}
+
+export type PersonEdits = Partial<
+  Pick<SeedPerson, "name" | "gender" | "countries" | "occupations" | "birthDate" | "deathDate">
+>;
+
 /** Where a person stands in one pool. */
 export interface PoolStanding {
   poolSlug: string;
@@ -126,6 +154,19 @@ export interface CastVote extends Voter {
   loser: { personId: string; photoId: string };
 }
 
+/** Whether someone born on `birthDate` (ISO) is old enough to be ranked on `today`. */
+function isAdult(birthDate: string, today: Date): boolean {
+  const [y = 0, m = 1, d = 1] = birthDate.split("-").map(Number);
+  const cutoff = new Date(
+    Date.UTC(
+      today.getUTCFullYear() - SETTINGS.people.minimumAge,
+      today.getUTCMonth(),
+      today.getUTCDate()
+    )
+  );
+  return Date.UTC(y, m - 1, d) <= cutoff.getTime();
+}
+
 /**
  * Everything Voter does, in one module: routes and pages call this and nothing below it.
  * Tests drive the same interface against a real schema in memory.
@@ -133,6 +174,7 @@ export interface CastVote extends Voter {
 export function createVoterService({
   db,
   clock,
+  wikidata,
   random = Math.random,
   minLeaderboardVotes = SETTINGS.leaderboard.minVotes,
 }: VoterServiceDeps) {
@@ -432,6 +474,136 @@ export function createVoterService({
           createdAt: clock.now(),
         });
       });
+    },
+
+    /** Wikidata people matching a name, flagged when Voter already has them. */
+    async searchPeople(query: string): Promise<SuggestionCandidate[]> {
+      const trimmed = query.trim();
+      if (trimmed.length < 2) return [];
+      const matches = await wikidata.search(trimmed);
+      if (matches.length === 0) return [];
+      const known = await db
+        .select({ id: person.id, wikidataId: person.wikidataId })
+        .from(person)
+        .where(
+          inArray(
+            person.wikidataId,
+            matches.map((m) => m.wikidataId)
+          )
+        );
+      return matches.map((m) => ({
+        ...m,
+        existingPersonId: known.find((k) => k.wikidataId === m.wikidataId)?.id ?? null,
+      }));
+    },
+
+    /**
+     * A signed-in user suggests a public figure. Their data comes from Wikidata; minors and
+     * non-humans are refused outright, and an unknown birth date flags them for an age check.
+     */
+    async suggestPerson(userId: string, wikidataId: string) {
+      const [existing] = await db
+        .select({ id: person.id })
+        .from(person)
+        .where(eq(person.wikidataId, wikidataId));
+      if (existing) throw new VoterError("duplicate", existing.id);
+
+      const found = await wikidata.getPerson(wikidataId);
+      if (!found) throw new VoterError("not_on_wikidata", "That entry isn't on Wikidata");
+      if (!found.isHuman) throw new VoterError("not_a_person", "Only real people can be ranked");
+      if (found.birthDate && !isAdult(found.birthDate, clock.now())) {
+        throw new VoterError("minor", "Only adults can be ranked");
+      }
+
+      await ensurePools();
+      const [saved] = await db
+        .insert(person)
+        .values({
+          wikidataId: found.wikidataId,
+          name: found.name,
+          gender: found.gender,
+          countries: found.countries,
+          occupations: found.occupations,
+          birthDate: found.birthDate,
+          deathDate: found.deathDate,
+          status: "pending",
+          suggestedBy: userId,
+          needsAgeCheck: found.birthDate === null,
+        })
+        .returning({ id: person.id });
+      return { personId: saved?.id ?? "" };
+    },
+
+    /** What a user suggested, newest first, with where each one stands. */
+    async suggestionsBy(userId: string) {
+      return db
+        .select({
+          personId: person.id,
+          name: person.name,
+          status: person.status,
+          rejectionReason: person.rejectionReason,
+        })
+        .from(person)
+        .where(eq(person.suggestedBy, userId))
+        .orderBy(desc(person.createdAt));
+    },
+
+    /** The admin's queue: suggested people, oldest first, with the pools they'd join. */
+    async pendingPeople(): Promise<PendingPerson[]> {
+      await ensurePools();
+      const [people, pools] = await Promise.all([
+        db.select().from(person).where(eq(person.status, "pending")).orderBy(asc(person.createdAt)),
+        db.select().from(pool),
+      ]);
+      const order = POOLS.map((p) => p.slug);
+      return people.map((p) => ({
+        personId: p.id,
+        wikidataId: p.wikidataId,
+        name: p.name,
+        gender: p.gender,
+        countries: p.countries,
+        occupations: p.occupations,
+        birthDate: p.birthDate,
+        deathDate: p.deathDate,
+        needsAgeCheck: p.needsAgeCheck,
+        suggestedBy: p.suggestedBy,
+        pools: pools
+          .filter((pl) => matchesRule(p, pl.rule))
+          .map((pl) => pl.slug)
+          .sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+      }));
+    },
+
+    /**
+     * Approves a suggested person, with any corrections, into their pools. Someone flagged
+     * for an age check needs a birth date showing they're an adult, or `ageConfirmed`.
+     */
+    async approvePerson(
+      personId: string,
+      { edits = {}, ageConfirmed = false }: { edits?: PersonEdits; ageConfirmed?: boolean } = {}
+    ) {
+      const [found] = await db.select().from(person).where(eq(person.id, personId));
+      if (!found) throw new VoterError("unknown_person", "No such person");
+      const birthDate = edits.birthDate !== undefined ? edits.birthDate : found.birthDate;
+      if (birthDate && !isAdult(birthDate, clock.now())) {
+        throw new VoterError("minor", "Only adults can be ranked");
+      }
+      if (!birthDate && found.needsAgeCheck && !ageConfirmed) {
+        throw new VoterError("age_unconfirmed", "Confirm they're an adult first");
+      }
+      await db
+        .update(person)
+        .set({ ...edits, status: "approved", needsAgeCheck: false, rejectionReason: null })
+        .where(eq(person.id, personId));
+      await syncMembership(personId);
+    },
+
+    async rejectPerson(personId: string, reason: string) {
+      await db
+        .update(person)
+        .set({ status: "rejected", rejectionReason: reason })
+        .where(eq(person.id, personId));
+      await syncMembership(personId);
     },
 
     /** The pools a voter can pick from, in display order. */
