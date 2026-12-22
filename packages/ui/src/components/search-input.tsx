@@ -1,6 +1,6 @@
 "use client";
 
-import { XIcon } from "@phosphor-icons/react";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { cn } from "../lib/utils";
 import { TextInput } from "./text-input";
@@ -32,6 +32,11 @@ export function SearchInput({
 
   return (
     <div className={cn("relative", className)}>
+      <MagnifyingGlassIcon
+        size={16}
+        aria-hidden
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--text-subtle)"
+      />
       <TextInput
         value={value}
         onChange={(v) => {
@@ -39,6 +44,7 @@ export function SearchInput({
           onImmediateChange?.(v);
         }}
         placeholder={placeholder}
+        className="pl-9"
       />
       {value && (
         <button

@@ -2,8 +2,7 @@
 
 import { RATINGS } from "@/lib/entry-input";
 import type { CalendarScope, EntryCategory, FilterParams, SortOption } from "@/lib/queries";
-import { SearchInput, Select, SelectItem, cn } from "@jf/ui";
-import { XIcon } from "@phosphor-icons/react";
+import { FilterChip, FilterSelect, SearchInput, Toolbar } from "@jf/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarBreadcrumb } from "./calendar-breadcrumb";
 import { CalendarDrillDown } from "./calendar-drill-down";
@@ -17,6 +16,12 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 ];
 
 const CATEGORY_OPTIONS: EntryCategory[] = ["Movie", "TV Show", "Book", "Game", "Manga"];
+
+const ANY = "any";
+const RATING_OPTIONS = [
+  { value: ANY, label: "Any rating" },
+  ...RATINGS.map((r) => ({ value: String(r), label: String(r) })),
+];
 
 type Props = {
   filters: FilterParams;
@@ -84,86 +89,55 @@ export function FilterBar({ filters, onSearch, onSearchImmediate }: Props) {
     filters.calendarScope === null;
 
   return (
-    <div className="mb-6">
-      {/* Row 1: search + breadcrumb + calendar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        {onSearch && (
+    <Toolbar
+      {...(onSearch && {
+        search: (
           <SearchInput
             placeholder="Search entries…"
             onDebouncedChange={onSearch}
             {...(onSearchImmediate && { onImmediateChange: onSearchImmediate })}
-            className="w-full sm:w-[250px]"
           />
-        )}
-        <div className="flex items-center gap-3 sm:ml-auto">
-          {filters.calendarScope && <CalendarBreadcrumb scope={filters.calendarScope} />}
-          <CalendarDrillDown
-            scope={filters.calendarScope}
-            onScopeChange={(scope) => update({ calendarScope: scope })}
-            filters={{ categories: filters.categories, rating: filters.rating }}
+        ),
+      })}
+      sort={{
+        value: filters.sort,
+        onValueChange: (sort) => update({ sort }),
+        options: SORT_OPTIONS,
+      }}
+      filters={
+        <>
+          {filters.calendarScope && (
+            <div className="shrink-0 whitespace-nowrap px-1">
+              <CalendarBreadcrumb scope={filters.calendarScope} />
+            </div>
+          )}
+          <FilterSelect
+            label="Rating"
+            value={filters.rating !== null ? String(filters.rating) : ANY}
+            onValueChange={(v) => update({ rating: v === ANY ? null : Number(v) })}
+            options={RATING_OPTIONS}
+            active={filters.rating !== null}
+            display={filters.rating !== null ? `Rated ${filters.rating}` : "Rating"}
           />
-        </div>
-      </div>
-
-      {/* Row 2: rating + sort */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mt-3">
-        <Select
-          value={filters.rating !== null ? String(filters.rating) : undefined}
-          onValueChange={(v) => update({ rating: v ? Number(v) : null })}
-          placeholder="Rating"
-          className="w-full sm:w-[140px]"
-        >
-          {RATINGS.map((r) => (
-            <SelectItem key={r} value={String(r)}>
-              {r}
-            </SelectItem>
-          ))}
-        </Select>
-
-        <Select
-          value={filters.sort}
-          onValueChange={(v) => update({ sort: v as SortOption })}
-          className="w-full sm:w-[220px]"
-        >
-          {SORT_OPTIONS.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value}>
-              {opt.label}
-            </SelectItem>
-          ))}
-        </Select>
-      </div>
-
-      {/* Row 3: categories + clear */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-3">
-        <div className="flex flex-wrap items-center gap-2">
           {CATEGORY_OPTIONS.map((cat) => (
-            <button
+            <FilterChip
               key={cat}
-              type="button"
+              selected={filters.categories.includes(cat)}
               onClick={() => toggleCategory(cat)}
-              className={cn(
-                "h-9 rounded-full px-4 text-sm font-medium transition-colors",
-                filters.categories.includes(cat)
-                  ? "bg-(--text)/90 text-(--text-inverse)"
-                  : "bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200)"
-              )}
             >
               {cat}
-            </button>
+            </FilterChip>
           ))}
-        </div>
-
-        {!isDefault && (
-          <button
-            type="button"
-            onClick={() => router.replace(pathname)}
-            className="flex shrink-0 items-center gap-1.5 h-9 px-3 rounded-[10px] text-sm text-(--text-secondary) bg-(--lift-150) hover:bg-(--surface-200)"
-          >
-            <XIcon size={14} />
-            Clear filters
-          </button>
-        )}
-      </div>
-    </div>
+        </>
+      }
+      onClear={isDefault ? undefined : () => router.replace(pathname)}
+      actions={
+        <CalendarDrillDown
+          scope={filters.calendarScope}
+          onScopeChange={(scope) => update({ calendarScope: scope })}
+          filters={{ categories: filters.categories, rating: filters.rating }}
+        />
+      }
+    />
   );
 }
