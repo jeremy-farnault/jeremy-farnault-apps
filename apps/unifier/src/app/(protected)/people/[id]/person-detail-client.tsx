@@ -259,7 +259,7 @@ export function PersonDetailClient({
           type="button"
           onClick={() => setEditOpen(true)}
           aria-label={`Edit ${person.name}`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150) hover:text-(--text)"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150) hover:text-(--text)"
         >
           <PencilSimpleIcon size={16} />
         </button>
@@ -283,7 +283,7 @@ export function PersonDetailClient({
       {/* The glance layer. Every slot in the arc's template renders for every person,
           in template order, blank ones included — that fixed order and fixed set is
           what lets the same field be scanned down a whole arc. */}
-      <section className="flex flex-col gap-2 rounded-[22px] bg-(--lift-150) surface-blur p-5">
+      <section className="flex flex-col gap-2 rounded-card bg-(--lift-150) surface-blur p-5">
         {orderedSlots.length === 0 ? (
           <PlainButton
             onClick={() => setSlotsOpen(true)}

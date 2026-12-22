@@ -65,7 +65,7 @@ const guideLabel = (days: number, outermost: boolean) =>
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 const CARD_ACTION =
-  "flex min-h-10 w-full items-center gap-2 rounded-[10px] px-2.5 text-left text-sm text-(--text-secondary) transition-colors hover:bg-(--surface-150) hover:text-(--text) disabled:opacity-50";
+  "flex min-h-10 w-full items-center gap-2 rounded-control px-2.5 text-left text-sm text-(--text-secondary) transition-colors hover:bg-(--surface-150) hover:text-(--text) disabled:opacity-50";
 
 /**
  * The weekly-review surface: "me" at the centre, everyone else a bubble — their photo
@@ -334,7 +334,7 @@ export function OrbitView({
                     side="top"
                     sideOffset={8}
                     collisionPadding={12}
-                    className="z-50 flex w-[220px] flex-col gap-1 rounded-[18px] bg-(--card) p-2 shadow-(--shadow-modal) outline-none animate-[overlay-in_0.2s_ease-in-out]"
+                    className="z-50 flex w-[220px] flex-col gap-1 rounded-card bg-(--card) p-2 shadow-(--shadow-modal) outline-none animate-[overlay-in_0.2s_ease-in-out]"
                   >
                     <div className="flex items-center gap-2 px-1.5 pt-1 pb-2">
                       <PersonBubble
@@ -358,7 +358,7 @@ export function OrbitView({
                       type="button"
                       onClick={() => void logTouch(dot.id)}
                       disabled={busy === dot.id}
-                      className="flex min-h-10 w-full items-center gap-2 rounded-[10px] bg-(--primary) px-2.5 text-sm font-medium text-(--primary-foreground) transition-transform active:scale-[0.98] disabled:opacity-50"
+                      className="flex min-h-10 w-full items-center gap-2 rounded-control bg-(--primary) px-2.5 text-sm font-medium text-(--primary-foreground) transition-transform active:scale-[0.98] disabled:opacity-50"
                     >
                       <HandWavingIcon size={16} weight="fill" /> Log touch
                     </button>
@@ -451,7 +451,7 @@ export function OrbitView({
           <Popover.Trigger asChild>
             <button
               type="button"
-              className="flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] px-3 text-xs text-(--text-muted) transition-colors hover:bg-(--surface-150) hover:text-(--text)"
+              className="flex h-9 cursor-pointer items-center gap-1.5 rounded-control px-3 text-xs text-(--text-muted) transition-colors hover:bg-(--surface-150) hover:text-(--text)"
             >
               <InfoIcon size={14} /> How to read this
             </button>
@@ -461,7 +461,7 @@ export function OrbitView({
               side="top"
               sideOffset={6}
               collisionPadding={12}
-              className="z-50 w-[280px] rounded-[10px] bg-(--text) px-2.5 py-2 text-xs leading-relaxed text-(--text-inverse) outline-none animate-[overlay-in_0.2s_ease-in-out]"
+              className="z-50 w-[280px] rounded-control bg-(--text) px-2.5 py-2 text-xs leading-relaxed text-(--text-inverse) outline-none animate-[overlay-in_0.2s_ease-in-out]"
             >
               Further out means longer since you reached out, and each spoke carries the colour of
               the arc someone belongs to. A red ring is a critical flag, growing the longer it stays
