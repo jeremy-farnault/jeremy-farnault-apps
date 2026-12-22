@@ -10,6 +10,10 @@ export const SETTINGS = {
     /** Nobody younger than this is ever ranked. */
     minimumAge: 18,
   },
+  photos: {
+    /** Photos one user may add to one person. */
+    perPersonPerUser: 3,
+  },
   anonymous: {
     /** Votes and skips an anonymous device may make per minute. */
     actionsPerMinute: 30,

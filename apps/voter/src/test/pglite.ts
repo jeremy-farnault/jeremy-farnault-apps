@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "../db/schema";
 import type {
   Clock,
+  PhotoStore,
   SafetyCheckAdapter,
   WikidataAdapter,
   WikidataPerson,
@@ -67,6 +68,18 @@ export function wikidataPerson(overrides: Partial<WikidataPerson> = {}): Wikidat
 
 export const passingSafetyCheck: SafetyCheckAdapter = { check: async () => ({ ok: true }) };
 
+/** A photo store that keeps nothing and hands out fake URLs, counting what it stored. */
+export function fakePhotoStore(): PhotoStore & { stored: number } {
+  const store = {
+    stored: 0,
+    put: async () => {
+      store.stored += 1;
+      return `https://photos.test/${store.stored}.jpg`;
+    },
+  };
+  return store;
+}
+
 /** A Voter service on a fresh in-memory database, with fakes for the outside world. */
 export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db">> = {}) {
   const { db, client } = await testDb();
@@ -76,6 +89,7 @@ export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db"
     clock,
     wikidata: overrides.wikidata ?? fakeWikidata(),
     safetyCheck: overrides.safetyCheck ?? passingSafetyCheck,
+    photoStore: overrides.photoStore ?? fakePhotoStore(),
     ...(overrides.random && { random: overrides.random }),
     minLeaderboardVotes: overrides.minLeaderboardVotes ?? 0,
   });

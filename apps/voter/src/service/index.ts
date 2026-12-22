@@ -1,13 +1,9 @@
 import { voterDb } from "../db/client";
+import { s3PhotoStore } from "../lib/photo-store";
+import { rekognitionSafetyCheck } from "../lib/safety-check";
 import { wikidataApi } from "../lib/wikidata";
-import type { SafetyCheckAdapter } from "./adapters";
 import { systemClock } from "./adapters";
 import { type VoterService, createVoterService } from "./voter-service";
-
-// The real safety-check adapter lands with uploads (ticket 10).
-const safetyCheck: SafetyCheckAdapter = {
-  check: () => Promise.reject(new Error("The photo safety check arrives with uploads (ticket 10)")),
-};
 
 let _service: VoterService | undefined;
 
@@ -17,7 +13,8 @@ export function voterService(): VoterService {
     db: voterDb,
     clock: systemClock,
     wikidata: wikidataApi,
-    safetyCheck,
+    safetyCheck: rekognitionSafetyCheck,
+    photoStore: s3PhotoStore,
   });
   return _service;
 }
@@ -27,6 +24,7 @@ export type {
   LeaderboardRow,
   Matchup,
   MatchupSide,
+  NewPhoto,
   PendingPerson,
   PersonEdits,
   PersonPage,

@@ -1,5 +1,7 @@
+import { AddPhotoForm } from "@/components/add-photo-form";
 import { NavTabs } from "@/components/nav-tabs";
 import { ShareButton } from "@/components/share-button";
+import { signedInUserId } from "@/lib/auth-guards";
 import { type PoolStanding, voterService } from "@/service";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -44,6 +46,7 @@ export async function generateMetadata({
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const page = await load((await params).id);
   if (!page) notFound();
+  const signedIn = (await signedInUserId()) !== null;
 
   return (
     <main className="flex w-full max-w-xl flex-1 flex-col gap-5 px-4 py-6">
@@ -103,6 +106,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </figure>
         ))}
       </section>
+
+      {signedIn && <AddPhotoForm personId={page.personId} />}
     </main>
   );
 }

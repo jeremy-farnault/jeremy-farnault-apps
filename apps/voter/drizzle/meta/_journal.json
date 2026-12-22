@@ -43,6 +43,13 @@
       "when": 1797962670540,
       "tag": "0005_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797962863342,
+      "tag": "0006_photo_uploader",
+      "breakpoints": true
     }
   ]
 }

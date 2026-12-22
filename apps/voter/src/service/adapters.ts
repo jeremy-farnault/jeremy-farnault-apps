@@ -34,11 +34,17 @@ export interface WikidataPerson {
   deathDate: string | null;
 }
 
-/** The automated nudity and CSAM check every photo passes before going live (ticket 10). */
+/** The automated nudity and CSAM check every photo passes before going live. */
 export interface SafetyCheckAdapter {
   check(image: Uint8Array): Promise<SafetyVerdict>;
 }
 
 export type SafetyVerdict = { ok: true } | { ok: false; reason: string };
+
+/** Where uploaded photos are kept. Only photos that passed the safety check get here. */
+export interface PhotoStore {
+  /** Stores the bytes and returns their public URL. */
+  put(image: Uint8Array, contentType: string, uploaderId: string): Promise<string>;
+}
 
 export const systemClock: Clock = { now: () => new Date() };
