@@ -19,7 +19,6 @@ import type {
   MonthlyTotals,
   SpendingCategoryRow,
   SpendingEntryRow,
-  SpendingRow,
 } from "./queries";
 
 const byLabel = (a: string, b: string) =>
@@ -37,22 +36,65 @@ function toHome(
   return rateFrom && rateTo ? total * (rateTo / rateFrom) : total;
 }
 
-/** The month's spending per category, in the home currency, A→Z. */
-export function convertSpendingRows(
-  data: SpendingRow[],
+/** One category on the Spending tab: its month total in the home currency and its entries. */
+export interface SpendingGroup {
+  name: string;
+  color: string;
+  /** In the home currency; entries without an exchange rate are left out. */
+  total: number;
+  /** Of the month's total, 0–1. */
+  share: number;
+  entries: SpendingEntryRow[];
+  /** The user's category of that name, when it is one (to rename or delete it). */
+  category: SpendingCategoryRow | null;
+}
+
+export interface SpendingBreakdown {
+  total: number;
+  /** Some entries are in a currency with no rate this month, so they're left out of totals. */
+  hasMissingRate: boolean;
+  /** Largest first; the user's categories with nothing this month last, A→Z. */
+  groups: SpendingGroup[];
+}
+
+/** The Spending tab's one list: the month's entries grouped by category and ranked by amount. */
+export function spendingBreakdown(
+  entries: SpendingEntryRow[],
+  categories: SpendingCategoryRow[],
+  colors: Record<string, string>,
   rates: Record<string, number>,
   homeCurrency: string
-): SpendingRow[] {
-  const merged = new Map<string, number>();
-  for (const row of data) {
-    const converted = toHome(row.total, row.currency, rates, homeCurrency);
-    merged.set(row.category, (merged.get(row.category) ?? 0) + converted);
+): SpendingBreakdown {
+  const byName = new Map<string, { total: number; entries: SpendingEntryRow[] }>();
+  let hasMissingRate = false;
+  for (const entry of entries) {
+    const group = byName.get(entry.category) ?? { total: 0, entries: [] };
+    group.entries.push(entry);
+    const rateFrom = rates[entry.currency];
+    const rateTo = rates[homeCurrency];
+    if (entry.currency === homeCurrency) group.total += entry.value;
+    else if (rateFrom && rateTo) group.total += entry.value * (rateTo / rateFrom);
+    else hasMissingRate = true;
+    byName.set(entry.category, group);
   }
-  return Array.from(merged, ([category, total]) => ({
-    category,
-    currency: homeCurrency,
-    total,
-  })).sort((a, b) => byLabel(a.category, b.category));
+  const total = [...byName.values()].reduce((sum, g) => sum + g.total, 0);
+  const categoryByName = new Map(categories.map((c) => [c.name, c]));
+  const group = (name: string, g: { total: number; entries: SpendingEntryRow[] }) => ({
+    name,
+    color: colors[name] ?? FALLBACK_COLOR,
+    total: g.total,
+    share: total > 0 ? g.total / total : 0,
+    entries: g.entries,
+    category: categoryByName.get(name) ?? null,
+  });
+  const spent = [...byName]
+    .map(([name, g]) => group(name, g))
+    .sort((a, b) => b.total - a.total || byLabel(a.name, b.name));
+  const unused = categories
+    .filter((c) => !byName.has(c.name))
+    .map((c) => group(c.name, { total: 0, entries: [] }))
+    .sort((a, b) => byLabel(a.name, b.name));
+  return { total, hasMissingRate, groups: [...spent, ...unused] };
 }
 
 /** The month's totals per source in the home currency, A→Z. Keyed by source, never by name. */

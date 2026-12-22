@@ -41,12 +41,6 @@ import type { InsightsInput, InsightsRange } from "./insights";
 import { byName, colouredByName } from "./order";
 import { type HoldingPoint, type PerformanceInput, holdingSeries } from "./performance";
 
-export type SpendingRow = {
-  category: string;
-  currency: string;
-  total: number;
-};
-
 export type SpendingEntryRow = {
   id: string;
   category: string;
@@ -253,32 +247,6 @@ function splitsFor(
           },
         ]
       : []
-  );
-}
-
-export async function getSpendingForMonth(userId: string, month: string): Promise<SpendingRow[]> {
-  const entries = await db
-    .select({
-      category: financerEntries.category,
-      currency: financerEntries.currency,
-      value: financerEntries.value,
-    })
-    .from(financerEntries)
-    .where(and(eq(financerEntries.userId, userId), eq(financerEntries.month, month)));
-
-  const totals = new Map<string, SpendingRow>();
-  for (const row of entries) {
-    const key = `${row.category}::${row.currency}`;
-    const existing = totals.get(key);
-    if (existing) {
-      existing.total += Number(row.value);
-    } else {
-      totals.set(key, { category: row.category, currency: row.currency, total: Number(row.value) });
-    }
-  }
-
-  return Array.from(totals.values()).sort(
-    (a, b) => a.category.localeCompare(b.category) || a.currency.localeCompare(b.currency)
   );
 }
 
