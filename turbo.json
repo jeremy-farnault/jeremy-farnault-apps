@@ -8,6 +8,7 @@
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
       "env": [
         "DATABASE_URL",
+        "VOTER_DATABASE_URL",
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
         "COOKIE_DOMAIN",
@@ -28,6 +29,7 @@
         "NEXT_PUBLIC_ORGANISER_URL",
         "NEXT_PUBLIC_UNIFIER_URL",
         "NEXT_PUBLIC_SCANNER_URL",
+        "NEXT_PUBLIC_VOTER_URL",
         "NEXT_PUBLIC_FURYODACHI_URL",
         "NEXT_PUBLIC_FURYO_API_URL",
         "NEXT_PUBLIC_MAPBOX_TOKEN",
