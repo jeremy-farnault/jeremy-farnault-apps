@@ -3,6 +3,26 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "floating-buttons-room",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "Floating buttons never hide the last row",
+    description:
+      "Scrolled to the end, every page now leaves room for the buttons at the bottom, also above an iPhone's home bar. Scanner's add buttons match the other apps' square icons.",
+    apps: [
+      "classer",
+      "doser",
+      "exposer",
+      "financer",
+      "gainer",
+      "journaler",
+      "noter",
+      "routiner",
+      "scanner",
+      "unifier",
+    ],
+  },
+  {
     id: "lists-shared-toolbar",
     date: "2026-12-22",
     kind: "improved",

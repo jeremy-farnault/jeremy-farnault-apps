@@ -85,7 +85,7 @@ export function ClasserDetailClient({ classer, items }: Props) {
 
   return (
     <>
-      <main className="w-full px-4 pt-6 pb-24">
+      <main className="w-full px-4 pt-6 pb-floating">
         <Breadcrumb crumbs={[{ label: classer.name }]} />
 
         <header className="mb-6">
@@ -127,7 +127,11 @@ export function ClasserDetailClient({ classer, items }: Props) {
         )}
       </main>
 
-      <FloatingCTA icon={<RowsPlusBottomIcon size={22} />} onClick={openCreate} />
+      <FloatingCTA
+        label="Add an item"
+        icon={<RowsPlusBottomIcon size={22} />}
+        onClick={openCreate}
+      />
 
       <ItemFormModal
         isOpen={isModalOpen}

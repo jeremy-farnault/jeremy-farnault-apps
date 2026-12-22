@@ -154,7 +154,7 @@ export function PortfolioFeed({
 
   return (
     <>
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pt-8 pb-floating">
         <FeedFilterBar tags={availableTags} value={filters} onChange={applyFilters} />
 
         {items.length === 0 ? (
@@ -210,7 +210,7 @@ export function PortfolioFeed({
 
       {isOwner && (
         <>
-          <FloatingCTA icon={<ImagesIcon size={22} />} onClick={openCreate} />
+          <FloatingCTA label="Add photos" icon={<ImagesIcon size={22} />} onClick={openCreate} />
           <ItemFormModal
             isOpen={modalOpen}
             itemId={editingId}

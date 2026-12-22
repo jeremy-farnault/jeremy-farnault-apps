@@ -123,7 +123,7 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
   const displayedHabits = searchResults ?? localHabits;
 
   return (
-    <div className="w-full px-4 pt-6 pb-24">
+    <div className="w-full px-4 pt-6 pb-floating">
       <Breadcrumb crumbs={[]} />
       <HabitsFilterBar
         sort={sort}
@@ -173,6 +173,7 @@ export function HabitsGrid({ habits: initialHabits, logs, sort }: Props) {
       )}
 
       <FloatingCTA
+        label="New habit"
         icon={<RepeatIcon size={22} />}
         onClick={() => {
           setEditingHabit(undefined);

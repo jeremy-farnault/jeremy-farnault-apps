@@ -225,6 +225,7 @@ export function EntriesGrid({ initialEntries, initialNextCursor, filters }: Prop
       </div>
 
       <FloatingCTA
+        label="New entry"
         icon={<StackPlusIcon size={22} />}
         onClick={() => {
           setEditingEntry(undefined);

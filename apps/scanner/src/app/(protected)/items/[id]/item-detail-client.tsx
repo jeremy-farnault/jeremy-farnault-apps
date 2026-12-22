@@ -26,9 +26,9 @@ import { useOnline } from "@/lib/use-online";
 import { Button, ConfirmDialog, FloatingCTA } from "@jf/ui";
 import {
   ArrowLeftIcon,
+  LinkIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
-  PlusIcon,
   ShoppingBagIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
@@ -73,7 +73,7 @@ export function ItemDetailClient({ item, rates, homeCurrency, userStores, discov
   const linkSummaries = new Map(summary.links.map((l) => [l.id, l]));
 
   return (
-    <main className="flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 pb-32 pt-4">
+    <main className="flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 pb-floating pt-4">
       <Link
         href="/"
         className="flex items-center gap-1.5 self-start text-sm text-(--text-secondary) transition-colors hover:text-(--text)"
@@ -174,7 +174,7 @@ export function ItemDetailClient({ item, rates, homeCurrency, userStores, discov
       {!item.bought && (
         <FloatingCTA
           label="Add link"
-          icon={<PlusIcon size={20} weight="bold" />}
+          icon={<LinkIcon size={22} />}
           onClick={() => setAdding(true)}
           disabled={!online}
         />

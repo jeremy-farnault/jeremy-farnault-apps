@@ -95,7 +95,7 @@ export default async function JournalerPage({ searchParams }: PageProps) {
   ].join("|");
 
   return (
-    <main className="w-full px-4 pt-6 pb-24">
+    <main className="w-full px-4 pt-6 pb-floating">
       <Suspense fallback={<div className="h-[52px] mb-6" />}>
         <EntriesGrid
           key={filtersKey}
