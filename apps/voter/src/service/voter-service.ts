@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, exists, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { INITIAL_RATING, rateVote } from "../rating/glicko2";
@@ -22,6 +34,14 @@ export interface VoterServiceDeps {
   random?: () => number;
   /** Defaults to SETTINGS.leaderboard.minVotes; tests lower it. */
   minLeaderboardVotes?: number;
+}
+
+/** Narrows a leaderboard; positions are re-numbered within what's left. */
+export interface LeaderboardFilters {
+  country?: string;
+  occupation?: string;
+  /** true: only people with no death date. */
+  living?: boolean;
 }
 
 /** How a position moved since about a week ago. */
@@ -209,7 +229,11 @@ export function createVoterService({
      * The next pair for this voter: under-voted people first, opponents mostly close in
      * rating, never a pair they already voted on or skipped. Null when there's none left.
      */
-    async nextMatchup(poolSlug: string, voterId: string): Promise<Matchup | null> {
+    async nextMatchup(
+      poolSlug: string,
+      voterId: string,
+      { livingOnly = false }: { livingOnly?: boolean } = {}
+    ): Promise<Matchup | null> {
       const target = await poolBySlug(poolSlug);
       const candidates = await db
         .select({
@@ -224,6 +248,7 @@ export function createVoterService({
           and(
             eq(entry.poolId, target.id),
             eq(person.status, "approved"),
+            livingOnly ? isNull(person.deathDate) : undefined,
             exists(
               db
                 .select({ id: photo.id })
@@ -368,14 +393,20 @@ export function createVoterService({
      * A pool's ranking by rating, people with enough votes only, with each person's move
      * since about a week ago.
      */
-    async leaderboard(poolSlug: string): Promise<LeaderboardRow[]> {
+    async leaderboard(
+      poolSlug: string,
+      filters: LeaderboardFilters = {}
+    ): Promise<LeaderboardRow[]> {
       const target = await poolBySlug(poolSlug);
-      const rows = await db
+      const ranked = await db
         .select({
           personId: person.id,
           name: person.name,
           rating: entry.rating,
           voteCount: entry.voteCount,
+          countries: person.countries,
+          occupations: person.occupations,
+          deathDate: person.deathDate,
         })
         .from(entry)
         .innerJoin(person, eq(person.id, entry.personId))
@@ -388,7 +419,8 @@ export function createVoterService({
         )
         .orderBy(desc(entry.rating));
 
-      const positions = Object.fromEntries(rows.map((r, i) => [r.personId, i + 1]));
+      // Snapshots keep the whole pool's positions, so any filter can compute its own trend.
+      const positions = Object.fromEntries(ranked.map((r, i) => [r.personId, i + 1]));
       const now = clock.now();
       const day = 24 * 60 * 60 * 1000;
 
@@ -419,7 +451,27 @@ export function createVoterService({
       if (!latest || now.getTime() - latest.takenAt.getTime() >= day) {
         await db.insert(leaderboardSnapshot).values({ poolId: target.id, takenAt: now, positions });
       }
-      const previous = oldest?.positions ?? {};
+      const rows = ranked
+        .filter((r) =>
+          matchesRule(
+            { ...r, gender: null },
+            {
+              ...(filters.country && { countries: [filters.country] }),
+              ...(filters.occupation && { occupations: [filters.occupation] }),
+              ...(filters.living && { living: true }),
+            }
+          )
+        )
+        .map(({ personId, name, rating, voteCount }) => ({ personId, name, rating, voteCount }));
+
+      // The filtered list's positions back then: the same people, in the snapshot's order.
+      const shown = new Set(rows.map((r) => r.personId));
+      const previous = Object.fromEntries(
+        Object.entries(oldest?.positions ?? {})
+          .filter(([id]) => shown.has(id))
+          .sort(([, a], [, b]) => a - b)
+          .map(([id], i) => [id, i + 1])
+      );
 
       const photos = await coverPhotos(rows.map((r) => r.personId));
       return rows.map((r, i) => {
@@ -435,6 +487,21 @@ export function createVoterService({
                 : { kind: "down", by: position - was };
         return { position, ...r, photo: photos.get(r.personId) ?? null, trend };
       });
+    },
+
+    /** The countries and occupations a pool's leaderboard can be filtered by. */
+    async filterOptions(poolSlug: string) {
+      const target = await poolBySlug(poolSlug);
+      const people = await db
+        .select({ countries: person.countries, occupations: person.occupations })
+        .from(entry)
+        .innerJoin(person, eq(person.id, entry.personId))
+        .where(and(eq(entry.poolId, target.id), eq(person.status, "approved")));
+      const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+      return {
+        countries: sorted(people.flatMap((p) => p.countries)),
+        occupations: sorted(people.flatMap((p) => p.occupations)),
+      };
     },
 
     /** A person's standing in one pool, or null when they aren't in it. */

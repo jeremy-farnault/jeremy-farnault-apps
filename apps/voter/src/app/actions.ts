@@ -1,5 +1,6 @@
 "use server";
 
+import { LIVING_COOKIE } from "@/lib/living-cookie";
 import { POOL_COOKIE } from "@/lib/pool-cookie";
 import { currentVoterId } from "@/lib/voter-id";
 import { type Matchup, voterService } from "@/service";
@@ -39,11 +40,19 @@ export async function voteAction(
     // A stale matchup (a photo removed meanwhile) just moves on to a fresh one.
     if (!(error instanceof VoterError)) throw error;
   }
-  return service.nextMatchup(poolSlug, voterId);
+  const livingOnly = (await cookies()).get(LIVING_COOKIE)?.value === "1";
+  return service.nextMatchup(poolSlug, voterId, { livingOnly });
 }
 
 /** Remembers the pool this device votes in. */
 export async function choosePoolAction(slug: string) {
   if (!POOLS.some((p) => p.slug === slug)) return;
   (await cookies()).set(POOL_COOKIE, slug, { path: "/", maxAge: ONE_YEAR, sameSite: "lax" });
+}
+
+/** Remembers whether this device only votes on living people. */
+export async function setLivingOnlyAction(livingOnly: boolean) {
+  const jar = await cookies();
+  if (livingOnly) jar.set(LIVING_COOKIE, "1", { path: "/", maxAge: ONE_YEAR, sameSite: "lax" });
+  else jar.delete(LIVING_COOKIE);
 }

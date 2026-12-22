@@ -21,6 +21,7 @@ export function voterService(): VoterService {
 }
 
 export type {
+  LeaderboardFilters,
   LeaderboardRow,
   Matchup,
   MatchupSide,
