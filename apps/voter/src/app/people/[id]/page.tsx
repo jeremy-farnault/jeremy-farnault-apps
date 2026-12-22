@@ -108,6 +108,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       </section>
 
       {signedIn && <AddPhotoForm personId={page.personId} />}
+
+      <Link
+        href={`/takedown?person=${page.personId}`}
+        className="self-center text-xs text-(--text-subtle) hover:underline"
+      >
+        Are you {page.name}, or represent them? Request removal
+      </Link>
     </main>
   );
 }

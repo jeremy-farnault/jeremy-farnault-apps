@@ -13,6 +13,8 @@ export const SETTINGS = {
   photos: {
     /** Photos one user may add to one person. */
     perPersonPerUser: 3,
+    /** A user loses upload rights once this many of their photos have been removed. */
+    removalsBeforeBan: 3,
   },
   anonymous: {
     /** Votes and skips an anonymous device may make per minute. */

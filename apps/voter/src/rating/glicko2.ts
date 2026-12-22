@@ -12,6 +12,11 @@ export interface Rating {
 export interface GameResult {
   opponent: Rating;
   score: 0 | 0.5 | 1;
+  /**
+   * How much the game counts, 0–1 (default 1): down-weighted votes move ratings less. Each
+   * game's share of the variance and improvement sums is scaled by it.
+   */
+  weight?: number;
 }
 
 export const INITIAL_RATING: Rating = { rating: 1500, deviation: 350, volatility: 0.06 };
@@ -35,19 +40,20 @@ export function rate(player: Rating, games: GameResult[]): Rating {
   const phi = player.deviation / SCALE;
   const sigma = player.volatility;
 
-  if (games.length === 0) {
+  const played = games.filter((game) => (game.weight ?? 1) > 0);
+  if (played.length === 0) {
     const grown = Math.sqrt(phi * phi + sigma * sigma);
     return { ...player, deviation: grown * SCALE };
   }
 
   let vInverse = 0;
   let improvement = 0;
-  for (const { opponent, score } of games) {
+  for (const { opponent, score, weight = 1 } of played) {
     const muJ = (opponent.rating - 1500) / SCALE;
     const phiJ = opponent.deviation / SCALE;
     const e = expected(mu, muJ, phiJ);
-    vInverse += g(phiJ) ** 2 * e * (1 - e);
-    improvement += g(phiJ) * (score - e);
+    vInverse += weight * g(phiJ) ** 2 * e * (1 - e);
+    improvement += weight * g(phiJ) * (score - e);
   }
   const v = 1 / vInverse;
   const delta = v * improvement;
@@ -96,10 +102,18 @@ function newVolatility(phi: number, sigma: number, v: number, delta: number): nu
   return Math.exp(A / 2);
 }
 
-/** Both sides of one vote, rated against each other's rating before the vote. */
-export function rateVote(winner: Rating, loser: Rating): { winner: Rating; loser: Rating } {
+/**
+ * Both sides of one vote, rated against each other's rating before the vote. A vote with no
+ * weight changes nothing.
+ */
+export function rateVote(
+  winner: Rating,
+  loser: Rating,
+  weight = 1
+): { winner: Rating; loser: Rating } {
+  if (weight <= 0) return { winner, loser };
   return {
-    winner: rate(winner, [{ opponent: loser, score: 1 }]),
-    loser: rate(loser, [{ opponent: winner, score: 0 }]),
+    winner: rate(winner, [{ opponent: loser, score: 1, weight }]),
+    loser: rate(loser, [{ opponent: winner, score: 0, weight }]),
   };
 }
