@@ -17,7 +17,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 const iconButton =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)";
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)";
 
 /**
  * Month › Spending: the month's total, then one row per category ranked by amount, each drawn as
@@ -102,7 +102,7 @@ function GroupRow({
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-controls={panelId}
-        className="relative flex min-h-12 items-center gap-2.5 overflow-hidden rounded-[12px] bg-(--lift-100) surface-blur py-2 pr-2 pl-3 text-left hover:bg-(--surface-150)"
+        className="relative flex min-h-12 items-center gap-2.5 overflow-hidden rounded-card bg-(--lift-100) surface-blur py-2 pr-2 pl-3 text-left hover:bg-(--surface-150)"
       >
         <span
           aria-hidden
@@ -141,7 +141,7 @@ function GroupRow({
               {group.entries.map((entry) => (
                 <li
                   key={entry.id}
-                  className="flex items-center gap-2 rounded-[10px] bg-(--lift-100) py-1 pr-1 pl-3"
+                  className="flex items-center gap-2 rounded-control bg-(--lift-100) py-1 pr-1 pl-3"
                 >
                   <span className="text-xs text-(--text-muted)">{entry.currency}</span>
                   <span className="flex-1 text-sm font-semibold text-(--text) tabular-nums">

@@ -64,7 +64,7 @@ export function MonthCloseHoldings({
               {flowSources.map((source) => (
                 <li
                   key={source.id}
-                  className="flex flex-col gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3"
+                  className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3"
                 >
                   <span className="text-sm font-medium text-(--text)">{source.name}</span>
                   <FlowField
@@ -82,7 +82,7 @@ export function MonthCloseHoldings({
       )}
 
       {doneAccounts.length > 0 && (
-        <details className="group rounded-[16px] bg-(--lift-150) px-4 py-3">
+        <details className="group rounded-card bg-(--lift-150) px-4 py-3">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-(--text-secondary)">
             <CaretRightIcon size={14} className="transition-transform group-open:rotate-90" />
             Done ({doneAccounts.length})

@@ -513,14 +513,14 @@ export function AllocationChart({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-1 self-start rounded-[12px] bg-(--lift-150) p-1">
+      <div className="flex gap-1 self-start rounded-card bg-(--lift-150) p-1">
         {(["investable", "total"] as const).map((v) => (
           <button
             key={v}
             type="button"
             aria-pressed={picture === v}
             onClick={() => setPicture(v)}
-            className={`h-8 px-3 rounded-[10px] text-xs font-medium capitalize transition-colors ${
+            className={`h-8 px-3 rounded-control text-xs font-medium capitalize transition-colors ${
               picture === v
                 ? "bg-(--primary) text-(--text-on-strong-hue)"
                 : "text-(--text-secondary) hover:bg-(--surface-200)"

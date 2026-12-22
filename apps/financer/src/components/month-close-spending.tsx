@@ -39,7 +39,7 @@ export function MonthCloseSpending({
 
   return (
     <>
-      <section className="flex flex-col gap-2 rounded-[16px] bg-(--lift-150) px-4 py-3">
+      <section className="flex flex-col gap-2 rounded-card bg-(--lift-150) px-4 py-3">
         <h2 className="text-xs font-medium text-(--text-muted)">
           Already logged this month
           {logged.rows > 0 && ` · ${logged.rows} ${logged.rows === 1 ? "row" : "rows"}`}
@@ -61,7 +61,7 @@ export function MonthCloseSpending({
       </section>
 
       {lastMonth.length > 0 && (
-        <section className="flex flex-col gap-2 rounded-[16px] bg-(--lift-100) px-4 py-3">
+        <section className="flex flex-col gap-2 rounded-card bg-(--lift-100) px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-medium text-(--text-muted)">Last month</h2>
             {/* Spending adds up, so copying last month into a month that already has some
