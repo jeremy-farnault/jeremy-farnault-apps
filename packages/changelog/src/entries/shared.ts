@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "all-lifted-cards",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "Cards that lift off the page",
+    description:
+      "In light mode, cards, fields and buttons are now a soft translucent white, so they stand out from the grey page while the background drawing still shows through.",
+    apps: "all",
+  },
+  {
     id: "all-furyo-graduation",
     date: "2026-12-20",
     kind: "new",

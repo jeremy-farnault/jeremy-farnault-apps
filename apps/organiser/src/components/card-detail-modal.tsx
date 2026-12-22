@@ -27,7 +27,7 @@ import { TagField } from "./tag-field";
 
 // The card body's editable-surface chrome, composed with the shared prose styling.
 const CARD_EDITOR_CLASS = cn(
-  "w-full min-h-[120px] rounded-[10px] bg-(--surface-150) px-3 py-2 text-sm outline-none",
+  "w-full min-h-[120px] rounded-[10px] bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none",
   EDITOR_PROSE_CLASS
 );
 

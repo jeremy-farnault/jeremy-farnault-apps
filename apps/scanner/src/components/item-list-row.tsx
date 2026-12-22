@@ -30,7 +30,7 @@ export function ItemListRow({ item, homeCurrency, checking = false }: Props) {
   return (
     <Link
       href={`/items/${item.id}`}
-      className="card-raised flex h-[96px] overflow-hidden rounded-2xl bg-(--surface-100) surface-blur transition-transform hover:-translate-y-0.5"
+      className="card-raised flex h-[96px] overflow-hidden rounded-2xl bg-(--lift-100) surface-blur transition-transform hover:-translate-y-0.5"
     >
       <ItemImage url={item.imageUrl} size="card" />
 

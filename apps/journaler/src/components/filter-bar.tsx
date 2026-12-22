@@ -145,7 +145,7 @@ export function FilterBar({ filters, onSearch, onSearchImmediate }: Props) {
                 "h-9 rounded-full px-4 text-sm font-medium transition-colors",
                 filters.categories.includes(cat)
                   ? "bg-(--text)/90 text-(--text-inverse)"
-                  : "bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200)"
+                  : "bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200)"
               )}
             >
               {cat}
@@ -157,7 +157,7 @@ export function FilterBar({ filters, onSearch, onSearchImmediate }: Props) {
           <button
             type="button"
             onClick={() => router.replace(pathname)}
-            className="flex shrink-0 items-center gap-1.5 h-9 px-3 rounded-[10px] text-sm text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200)"
+            className="flex shrink-0 items-center gap-1.5 h-9 px-3 rounded-[10px] text-sm text-(--text-secondary) bg-(--lift-150) hover:bg-(--surface-200)"
           >
             <XIcon size={14} />
             Clear filters

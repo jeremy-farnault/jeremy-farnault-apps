@@ -27,7 +27,7 @@ export async function CloseMonthButton() {
     <Link
       href={`/month/${month}`}
       aria-label={`Close ${formatMonth(month)}`}
-      className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-(--surface-150) px-3 text-xs font-semibold text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-(--lift-150) px-3 text-xs font-semibold text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
     >
       <CalendarCheckIcon size={16} />
       <span className="sm:hidden">Close {shortMonth(month)}</span>

@@ -164,7 +164,7 @@ export function MonthCloseValues({
       )}
 
       {done.length > 0 && (
-        <details className="group rounded-[16px] bg-(--surface-150) px-4 py-3">
+        <details className="group rounded-[16px] bg-(--lift-150) px-4 py-3">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-(--text-secondary)">
             <CaretRightIcon size={14} className="transition-transform group-open:rotate-90" />
             Done ({done.length})

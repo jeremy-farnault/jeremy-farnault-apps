@@ -184,7 +184,7 @@ export function DatePicker({
       <div
         className={cn(
           "flex h-11 w-full items-center gap-1 rounded-[10px]",
-          "bg-(--surface-150) pl-3 pr-1 text-sm",
+          "bg-(--lift-150) lift-edge pl-3 pr-1 text-sm",
           "focus-within:bg-(--surface-200)",
           disabled && "pointer-events-none cursor-not-allowed opacity-50",
           className

@@ -79,7 +79,7 @@ export function CombineButton({ kind, month, groups }: CombineButtonProps) {
       <button
         type="button"
         onClick={() => setModalOpen(true)}
-        className="self-start h-9 px-4 rounded-[10px] text-sm font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
+        className="self-start h-9 px-4 rounded-[10px] text-sm font-medium text-(--text-secondary) bg-(--lift-150) hover:bg-(--surface-200) transition-colors"
       >
         Combine
       </button>

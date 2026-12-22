@@ -114,7 +114,7 @@ export function RemindersBell() {
           aria-label="Reminders"
           className={cn(
             "relative flex h-10 w-10 items-center justify-center rounded-full",
-            "bg-(--surface-150) text-(--text-secondary)",
+            "bg-(--lift-150) text-(--text-secondary)",
             "hover:bg-(--surface-200) hover:text-(--text)"
           )}
         >

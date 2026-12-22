@@ -49,7 +49,7 @@ export function PortfolioTarget({
   homeCurrency: string;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-[12px] bg-(--surface-100) surface-blur p-3">
+    <section className="flex flex-col gap-3 rounded-[12px] bg-(--lift-100) surface-blur p-3">
       {comparison === null ? (
         <ProfilePicker />
       ) : (

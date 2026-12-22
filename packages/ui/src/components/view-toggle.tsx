@@ -25,7 +25,7 @@ export function ViewToggle<V extends string>({ views, view, param = "view" }: Vi
 
   return (
     // When the tabs don't fit a phone, the row scrolls sideways and the tabs narrow.
-    <div className="flex max-w-full gap-1 overflow-x-auto rounded-[12px] p-1 bg-(--surface-150) self-start">
+    <div className="flex max-w-full gap-1 overflow-x-auto rounded-[12px] p-1 bg-(--lift-150) self-start">
       {views.map((v) => (
         <button
           key={v}

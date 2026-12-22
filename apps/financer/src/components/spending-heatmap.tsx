@@ -31,7 +31,7 @@ export function SpendingHeatmap({
         <table className="border-separate border-spacing-1 text-xs">
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 bg-(--surface-150)" />
+              <th className="sticky left-0 z-10 bg-(--lift-150)" />
               {months.map((month) => (
                 <th
                   key={month}
@@ -52,7 +52,7 @@ export function SpendingHeatmap({
                 <tr key={row.category}>
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 bg-(--surface-150) pr-2 text-left font-medium whitespace-nowrap text-(--text-secondary)"
+                    className="sticky left-0 z-10 bg-(--lift-150) pr-2 text-left font-medium whitespace-nowrap text-(--text-secondary)"
                   >
                     {row.category}
                   </th>

@@ -254,7 +254,7 @@ export function UnifierClient({
     <main className="flex w-full flex-1 flex-col px-4 pb-32">
       {orderedArcs.length > 0 && (
         <div className="flex justify-center pt-2">
-          <div className="flex gap-1 rounded-[12px] bg-(--surface-150) p-1">
+          <div className="flex gap-1 rounded-[12px] bg-(--lift-150) p-1">
             <button
               type="button"
               onClick={() => setView("orbit")}

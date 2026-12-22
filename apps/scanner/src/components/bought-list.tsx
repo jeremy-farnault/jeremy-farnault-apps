@@ -52,7 +52,7 @@ export function BoughtList({ items }: { items: BoughtRow[] }) {
           {items.map((item) => (
             <li
               key={item.id}
-              className="card-raised flex items-center gap-4 rounded-2xl bg-(--surface-100) p-3 surface-blur"
+              className="card-raised flex items-center gap-4 rounded-2xl bg-(--lift-100) p-3 surface-blur"
             >
               <Link href={`/items/${item.id}`} className="flex min-w-0 flex-1 items-center gap-4">
                 <ItemImage url={item.imageUrl} size="sm" />

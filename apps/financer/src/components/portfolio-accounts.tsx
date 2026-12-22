@@ -380,7 +380,7 @@ export function PortfolioAccounts({
               key={account.id}
               id={accountAnchor(account.id)}
               style={{ borderLeft: `4px solid ${color}` }}
-              className="flex flex-col gap-2 rounded-[12px] bg-(--surface-100) surface-blur p-3 scroll-mt-4"
+              className="flex flex-col gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3 scroll-mt-4"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm font-medium text-(--text)">{account.name}</span>

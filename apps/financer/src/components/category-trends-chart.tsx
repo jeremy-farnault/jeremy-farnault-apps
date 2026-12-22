@@ -85,7 +85,7 @@ export function CategoryTrendsChart({
                 "flex items-center gap-2 h-8 px-3 rounded-full text-xs font-medium border transition-colors",
                 active
                   ? "border-(--border-strong) bg-(--surface-200) text-(--text)"
-                  : "border-transparent bg-(--surface-150) text-(--text-subtle) hover:text-(--text-secondary)"
+                  : "border-transparent bg-(--lift-150) text-(--text-subtle) hover:text-(--text-secondary)"
               )}
             >
               <span

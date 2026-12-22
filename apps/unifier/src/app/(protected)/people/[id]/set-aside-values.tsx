@@ -27,7 +27,7 @@ export function SetAsideValues({ values, onDiscard }: Props) {
           <h2 className="text-xs font-medium text-(--text-muted)">
             From {arcName || "another arc"}
           </h2>
-          <dl className="flex flex-col gap-1.5 rounded-[22px] bg-(--surface-100) px-5 py-4">
+          <dl className="flex flex-col gap-1.5 rounded-[22px] bg-(--lift-100) px-5 py-4">
             {rows.map((row) => (
               <div key={row.id} className="flex items-start gap-3">
                 <dt className="w-32 shrink-0 break-words text-sm text-(--text-muted)">

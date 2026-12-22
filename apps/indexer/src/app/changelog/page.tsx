@@ -64,7 +64,7 @@ function FilterChip({ href, label, active }: { href: string; label: string; acti
         "rounded-full px-3 py-1 text-sm font-medium transition-colors",
         active
           ? "bg-(--text) text-(--text-inverse)"
-          : "bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+          : "bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
       )}
     >
       {label}
