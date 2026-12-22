@@ -3,7 +3,6 @@
 import { AddItemModal } from "@/components/add-item-modal";
 import { DiscoveryPanel } from "@/components/discovery-panel";
 import { DeleteItemModal } from "@/components/item-detail/delete-item-modal";
-import { IconButton } from "@/components/item-detail/icon-button";
 import { ImageModal } from "@/components/item-detail/image-modal";
 import { LinkCard } from "@/components/item-detail/link-card";
 import { MarkBoughtModal } from "@/components/item-detail/mark-bought-modal";
@@ -23,7 +22,7 @@ import { uploadItemImage } from "@/lib/item-image";
 import type { ItemDetail } from "@/lib/queries";
 import { searchTargets, summarizeItem } from "@/lib/summary";
 import { useOnline } from "@/lib/use-online";
-import { Button, ConfirmDialog, FloatingCTA } from "@jf/ui";
+import { Button, ConfirmDialog, FloatingCTA, IconButton } from "@jf/ui";
 import {
   ArrowLeftIcon,
   LinkIcon,
@@ -93,12 +92,17 @@ export function ItemDetailClient({ item, rates, homeCurrency, userStores, discov
         <h1 className="min-w-0 flex-1 break-words text-2xl font-semibold text-(--text)">
           {item.name}
         </h1>
-        <IconButton label={`Rename ${item.name}`} onClick={() => setRenaming(true)}>
-          <PencilSimpleIcon size={16} />
-        </IconButton>
-        <IconButton label={`Delete ${item.name}`} onClick={() => setDeleting(true)}>
-          <TrashIcon size={16} />
-        </IconButton>
+        <IconButton
+          icon={PencilSimpleIcon}
+          label={`Rename ${item.name}`}
+          onClick={() => setRenaming(true)}
+        />
+        <IconButton
+          icon={TrashIcon}
+          label={`Delete ${item.name}`}
+          tone="danger"
+          onClick={() => setDeleting(true)}
+        />
       </header>
 
       {item.bought ? (

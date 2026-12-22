@@ -3,7 +3,7 @@
 import { moveToWishlistAction } from "@/lib/actions";
 import { formatPrice, formatShortDate } from "@/lib/format";
 import type { BoughtRow } from "@/lib/queries";
-import { Tooltip } from "@jf/ui";
+import { Tooltip, cn, iconButtonClass } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, ArrowLeftIcon, ShoppingBagIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -75,7 +75,10 @@ export function BoughtList({ items }: { items: BoughtRow[] }) {
                   onClick={() => void moveBack(item)}
                   disabled={moving === item.id}
                   aria-label={`Move ${item.name} back to wishlist`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150) hover:text-(--text) disabled:opacity-50"
+                  className={cn(
+                    iconButtonClass(),
+                    "text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150)"
+                  )}
                 >
                   <ArrowCounterClockwiseIcon size={16} />
                 </button>
