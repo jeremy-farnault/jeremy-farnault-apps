@@ -5,8 +5,8 @@ import {
   buildDetailSeries,
   colorsForSources,
   convertIncomeRows,
-  convertSpendingRows,
   last12Months,
+  spendingBreakdown,
 } from "./view-data";
 
 const rates = { SEK: 10, EUR: 1 };
@@ -36,22 +36,55 @@ describe("convertIncomeRows", () => {
   });
 });
 
-describe("convertSpendingRows", () => {
-  it("merges a category's currencies into one home-currency total", () => {
-    expect(
-      convertSpendingRows(
-        [
-          { category: "Food", currency: "EUR", total: 1 },
-          { category: "Food", currency: "SEK", total: 5 },
-          { category: "Bills", currency: "SEK", total: 3 },
-        ],
-        rates,
-        "SEK"
-      )
-    ).toEqual([
-      { category: "Bills", currency: "SEK", total: 3 },
-      { category: "Food", currency: "SEK", total: 15 },
+describe("spendingBreakdown", () => {
+  const entry = (id: string, category: string, value: number, currency = "SEK") => ({
+    id,
+    category,
+    currency,
+    value,
+  });
+  const category = (name: string) => ({ id: name, name, color: null, hasEntries: false });
+
+  it("groups entries by category, converts them and ranks the groups by amount", () => {
+    const { total, groups } = spendingBreakdown(
+      [entry("1", "Food", 5), entry("2", "Rent", 30), entry("3", "Food", 1, "EUR")],
+      [],
+      { Food: "green" },
+      rates,
+      "SEK"
+    );
+    expect(total).toBe(45);
+    expect(groups.map((g) => [g.name, g.total, g.share, g.entries.map((e) => e.id)])).toEqual([
+      ["Rent", 30, 30 / 45, ["2"]],
+      ["Food", 15, 15 / 45, ["1", "3"]],
     ]);
+    expect(groups[1]?.color).toBe("green");
+  });
+
+  it("links the user's categories and lists the unused ones last, at 0", () => {
+    const { groups } = spendingBreakdown(
+      [entry("1", "Food", 5)],
+      [category("Zoo"), category("Food"), category("Art")],
+      {},
+      rates,
+      "SEK"
+    );
+    expect(groups.map((g) => [g.name, g.total, g.category?.id ?? null])).toEqual([
+      ["Food", 5, "Food"],
+      ["Art", 0, "Art"],
+      ["Zoo", 0, "Zoo"],
+    ]);
+  });
+
+  it("leaves an entry without a rate out of the totals and says so", () => {
+    const { total, hasMissingRate, groups } = spendingBreakdown(
+      [entry("1", "Food", 5), entry("2", "Food", 7, "JPY")],
+      [],
+      {},
+      rates,
+      "SEK"
+    );
+    expect([total, hasMissingRate, groups[0]?.entries.length]).toEqual([5, true, 2]);
   });
 });
 
