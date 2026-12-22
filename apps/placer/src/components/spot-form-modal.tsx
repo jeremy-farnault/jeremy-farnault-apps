@@ -89,7 +89,7 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
     <Dialog.Root open={isOpen} onOpenChange={(open) => !open && !submitting && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[9000] flex items-center justify-center bg-[rgba(34,34,38,0.30)] backdrop-blur-[13px] animate-[overlay-in_0.3s_ease-in-out] p-4">
-          <Dialog.Content className="relative flex w-full max-w-[400px] flex-col rounded-[22px] bg-(--card) p-8 shadow-(--shadow-modal) outline-none animate-[modal-in_0.3s_ease-in-out] max-h-[90vh] overflow-y-auto">
+          <Dialog.Content className="relative flex w-full max-w-[400px] flex-col rounded-sheet bg-(--card) p-8 shadow-(--shadow-modal) outline-none animate-[modal-in_0.3s_ease-in-out] max-h-[90vh] overflow-y-auto">
             <button
               type="button"
               onClick={onClose}
@@ -168,7 +168,7 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
                     <img
                       src={image.previewUrl}
                       alt="Preview"
-                      className="h-40 w-full rounded-[12px] object-cover"
+                      className="h-40 w-full rounded-card object-cover"
                     />
                     <button
                       type="button"
@@ -189,7 +189,7 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
                     accept={IMAGE_ACCEPT}
                     disabled={submitting}
                     onChange={image.pick}
-                    className="text-sm text-(--text-secondary) file:mr-3 file:cursor-pointer file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) hover:file:bg-(--surface-200)"
+                    className="text-sm text-(--text-secondary) file:mr-3 file:cursor-pointer file:rounded-control file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) hover:file:bg-(--surface-200)"
                   />
                 )}
               </div>
@@ -209,14 +209,14 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
                   type="button"
                   onClick={onClose}
                   disabled={submitting}
-                  className="flex h-10 flex-1 items-center justify-center rounded-xl border border-(--border) text-sm font-medium text-(--text-secondary) hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 flex-1 items-center justify-center rounded-control border border-(--border) text-sm font-medium text-(--text-secondary) hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex h-10 flex-1 items-center justify-center rounded-xl bg-(--primary) text-sm font-medium text-(--text-on-strong-hue) hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 flex-1 items-center justify-center rounded-control bg-(--primary) text-sm font-medium text-(--text-on-strong-hue) hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? "Saving…" : "Add spot"}
                 </button>
