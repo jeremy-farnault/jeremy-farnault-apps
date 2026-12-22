@@ -5,7 +5,7 @@ import { noteFillStyle } from "@/lib/note-utils";
 import { deleteNote, restoreNote } from "@/lib/actions";
 import type { Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ConfirmDialog, cn, isDarkSurface } from "@jf/ui";
+import { ConfirmDialog, cn, iconButtonClass, isDarkSurface } from "@jf/ui";
 import { renderToHtml } from "@jf/ui/rich-text";
 import { ArrowCounterClockwiseIcon, DotsThreeVerticalIcon, TrashIcon } from "@phosphor-icons/react";
 import { type CSSProperties, useEffect, useRef, useState, useTransition } from "react";
@@ -51,7 +51,7 @@ export function ArchivedNoteCard({ note }: Props) {
   }
 
   const iconBtnClass = cn(
-    "flex h-7 w-7 items-center justify-center rounded-control",
+    iconButtonClass(),
     strongFill
       ? "bg-(--strong-fill-chip) hover:bg-(--strong-fill-chip-hover) text-(--strong-fill-text)"
       : "bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)"
@@ -103,7 +103,7 @@ export function ArchivedNoteCard({ note }: Props) {
               aria-label="Note actions"
               style={{ color: textSoft }}
               className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-control",
+                iconButtonClass(),
                 strongFill ? "hover:bg-(--strong-fill-chip)" : "hover:bg-(--surface-150)"
               )}
             >

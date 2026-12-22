@@ -2,7 +2,7 @@
 
 import { DEFAULT_COLOR, noteFillStyle } from "@/lib/note-utils";
 import type { Folder, Note } from "@/lib/queries";
-import { cn, isDarkSurface } from "@jf/ui";
+import { cn, iconButtonClass, isDarkSurface } from "@jf/ui";
 import { extractPlainText, renderToHtml } from "@jf/ui/rich-text";
 import { FolderIcon, PushPinIcon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -127,7 +127,7 @@ export function NoteCard({
             aria-label="Go to folder"
             style={{ color: textSoft }}
             className={cn(
-              "pointer-events-auto flex h-7 w-7 items-center justify-center rounded-control",
+              iconButtonClass(),
               strongFill ? "hover:bg-(--strong-fill-chip)" : "hover:bg-(--surface-150)"
             )}
           >

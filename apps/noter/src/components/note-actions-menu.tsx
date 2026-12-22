@@ -3,7 +3,7 @@
 import { archiveNote, deleteNote, toggleNotePin } from "@/lib/actions";
 import type { Folder, Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { CardActionButton, CardActions, ConfirmDialog, cn } from "@jf/ui";
+import { CardActionButton, CardActions, ConfirmDialog, cn, iconButtonClass } from "@jf/ui";
 import {
   ArchiveIcon,
   FolderOpenIcon,
@@ -81,7 +81,7 @@ export function NoteActionsMenu({
   }
 
   const iconBtnClass = cn(
-    "flex h-7 w-7 items-center justify-center rounded-control",
+    iconButtonClass(),
     strongFill
       ? "bg-(--strong-fill-chip) hover:bg-(--strong-fill-chip-hover) text-(--strong-fill-text)"
       : "bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)"

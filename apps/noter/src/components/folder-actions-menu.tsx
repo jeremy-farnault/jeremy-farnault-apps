@@ -4,7 +4,14 @@ import { archiveFolder, deleteFolder, updateFolderColor } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Folder } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, CardActionButton, CardActions, ConfirmDialog, cn } from "@jf/ui";
+import {
+  ActionModal,
+  CardActionButton,
+  CardActions,
+  ConfirmDialog,
+  cn,
+  iconButtonClass,
+} from "@jf/ui";
 import {
   ArchiveIcon,
   FolderOpenIcon,
@@ -73,7 +80,7 @@ export function FolderActionsMenu({
   }
 
   const iconBtnClass = cn(
-    "flex h-7 w-7 items-center justify-center rounded-control",
+    iconButtonClass(),
     strongFill
       ? "bg-(--strong-fill-chip) hover:bg-(--strong-fill-chip-hover) text-(--strong-fill-text)"
       : "bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)"

@@ -4,7 +4,7 @@ import { usePushSubscription } from "@/hooks/use-push-subscription";
 import { createReminder, deleteReminder, updateReminder } from "@/lib/reminder-actions";
 import type { RepeatRule } from "@/lib/reminder-actions";
 import { unwrap } from "@jf/auth/action";
-import { DatePicker, Select, SelectItem, TimeInput, cn } from "@jf/ui";
+import { DatePicker, Select, SelectItem, TimeInput, cn, iconButtonClass } from "@jf/ui";
 import { BellIcon, CheckIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { Node, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
@@ -166,7 +166,7 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
                 e.preventDefault();
                 handleToggleDone();
               }}
-              className="flex h-7 w-7 items-center justify-center rounded text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
+              className={iconButtonClass()}
               title="Toggle done"
             >
               <CheckIcon size={14} />
@@ -177,7 +177,7 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
                 e.preventDefault();
                 handleDelete();
               }}
-              className="flex h-7 w-7 items-center justify-center rounded text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
+              className={iconButtonClass({ tone: "danger" })}
               title="Delete reminder"
             >
               <TrashIcon size={14} />
@@ -220,14 +220,18 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
             <button
               type="button"
               onClick={handleCancel}
-              className="flex h-7 w-7 items-center justify-center rounded text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
+              aria-label="Cancel"
+              title="Cancel"
+              className={iconButtonClass()}
             >
               <XIcon size={14} />
             </button>
             <button
               type="button"
               onClick={handlePickerConfirm}
-              className="flex h-7 w-7 items-center justify-center rounded text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
+              aria-label="Save reminder"
+              title="Save reminder"
+              className={iconButtonClass()}
             >
               <CheckIcon size={14} />
             </button>

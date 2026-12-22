@@ -3,7 +3,7 @@
 import { deleteFolder, restoreFolder } from "@/lib/actions";
 import type { Folder } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ConfirmDialog } from "@jf/ui";
+import { ConfirmDialog, iconButtonClass } from "@jf/ui";
 import {
   ArrowCounterClockwiseIcon,
   DotsThreeVerticalIcon,
@@ -44,8 +44,7 @@ export function ArchivedFolderCard({ folder }: Props) {
     });
   }
 
-  const iconBtnClass =
-    "flex h-7 w-7 items-center justify-center rounded-control bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)";
+  const iconBtnClass = iconButtonClass({ variant: "soft" });
 
   return (
     <>
@@ -69,7 +68,7 @@ export function ArchivedFolderCard({ folder }: Props) {
                 setMenuOpen((o) => !o);
               }}
               aria-label="Folder actions"
-              className="flex h-7 w-7 items-center justify-center rounded-control hover:bg-(--surface-200) text-(--text-secondary)"
+              className={iconButtonClass()}
             >
               <DotsThreeVerticalIcon size={16} />
             </button>
