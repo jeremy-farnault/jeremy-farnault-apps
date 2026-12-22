@@ -16,18 +16,18 @@ export function LeaderboardList({ rows }: { rows: LeaderboardRow[] }) {
         <li key={row.personId}>
           <Link
             href={`/people/${row.personId}`}
-            className="flex items-center gap-3 rounded-xl bg-(--surface-200) px-3 py-2"
+            className="flex items-center gap-3 rounded-card bg-(--surface-200) px-3 py-2"
           >
             <span className="w-8 text-right font-semibold tabular-nums">{row.position}</span>
             {row.photo ? (
               <img
                 src={row.photo.url}
                 alt=""
-                className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                className="h-12 w-12 shrink-0 rounded-control object-cover"
                 loading="lazy"
               />
             ) : (
-              <div className="h-12 w-12 shrink-0 rounded-lg bg-(--surface-sunken)" />
+              <div className="h-12 w-12 shrink-0 rounded-control bg-(--surface-sunken)" />
             )}
             <span className="flex-1 truncate font-medium">{row.name}</span>
             <TrendBadge trend={row.trend} />

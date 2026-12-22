@@ -130,7 +130,7 @@ function Card({
         onClick={onPick}
         disabled={disabled}
         aria-label={`Vote for ${side.name}`}
-        className="overflow-hidden rounded-2xl bg-(--surface-200) focus-visible:outline-2 focus-visible:outline-(--primary)"
+        className="overflow-hidden rounded-card bg-(--surface-200) focus-visible:outline-2 focus-visible:outline-(--primary)"
       >
         <img
           src={side.photo.url}
