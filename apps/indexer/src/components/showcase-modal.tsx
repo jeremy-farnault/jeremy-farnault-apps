@@ -1,7 +1,7 @@
 "use client";
 
 import type { ShowcaseApp } from "@/config/showcase";
-import { cn } from "@jf/ui";
+import { cn, iconButtonClass } from "@jf/ui";
 import { XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
@@ -32,7 +32,7 @@ export function ShowcaseModal({ app }: { app: ShowcaseApp }) {
           <Dialog.Title className="sr-only">{app.name}</Dialog.Title>
           <Dialog.Close
             aria-label="Close"
-            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+            className={cn(iconButtonClass({ variant: "soft" }), "absolute right-3 top-3 z-10")}
           >
             <XIcon size={18} weight="bold" />
           </Dialog.Close>
