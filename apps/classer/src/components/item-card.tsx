@@ -29,7 +29,7 @@ export function ItemCard({ item, totalCount, onUp, onDown, onEdit, onDelete }: P
   return (
     <>
       <li
-        className="group relative card-raised flex h-[96px] cursor-pointer overflow-hidden rounded-2xl bg-(--lift-100) surface-blur"
+        className="group relative card-raised flex h-[96px] cursor-pointer overflow-hidden rounded-card bg-(--lift-100) surface-blur"
         onClick={onEdit}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") onEdit();
@@ -54,7 +54,7 @@ export function ItemCard({ item, totalCount, onUp, onDown, onEdit, onDelete }: P
 
         {/* Center: rank + name + description */}
         <div className="flex min-w-0 flex-1 flex-col justify-center px-4 py-3">
-          <span className="mb-0.5 w-fit rounded-md px-1.5 py-0.5 text-xs font-bold text-(--text) bg-(--green-400)">
+          <span className="mb-0.5 w-fit rounded-control px-1.5 py-0.5 text-xs font-bold text-(--text) bg-(--green-400)">
             #{item.rank}
           </span>
           <p className="truncate text-sm font-semibold text-(--text)">{item.name}</p>
