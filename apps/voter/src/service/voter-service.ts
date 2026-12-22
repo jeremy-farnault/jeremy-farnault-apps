@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { INITIAL_RATING, rateVote } from "../rating/glicko2";
@@ -6,8 +6,9 @@ import type { Clock, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
 import { VoterError } from "./errors";
 import { pairKey, pickPair } from "./matchmaking";
 import { POOLS, matchesRule } from "./pools";
+import { SETTINGS } from "./settings";
 
-const { entry, person, photo, pool, skip, vote } = schema;
+const { entry, leaderboardSnapshot, person, photo, pool, skip, vote } = schema;
 
 /** Any Postgres driver Drizzle supports: Neon in the app, PGlite in tests. */
 export type VoterDb = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -19,6 +20,21 @@ export interface VoterServiceDeps {
   safetyCheck: SafetyCheckAdapter;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
+  /** Defaults to SETTINGS.leaderboard.minVotes; tests lower it. */
+  minLeaderboardVotes?: number;
+}
+
+/** How a position moved since about a week ago. */
+export type Trend = { kind: "new" } | { kind: "same" } | { kind: "up" | "down"; by: number };
+
+export interface LeaderboardRow {
+  position: number;
+  personId: string;
+  name: string;
+  photo: { id: string; url: string; credit: string } | null;
+  rating: number;
+  voteCount: number;
+  trend: Trend;
 }
 
 /** A person as an admin seeds them: already approved, with photos already found. */
@@ -63,7 +79,12 @@ export interface CastVote {
  * Everything Voter does, in one module: routes and pages call this and nothing below it.
  * Tests drive the same interface against a real schema in memory.
  */
-export function createVoterService({ db, clock, random = Math.random }: VoterServiceDeps) {
+export function createVoterService({
+  db,
+  clock,
+  random = Math.random,
+  minLeaderboardVotes = SETTINGS.leaderboard.minVotes,
+}: VoterServiceDeps) {
   async function poolBySlug(slug: string) {
     const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
     if (!found) throw new VoterError("unknown_pool", `No pool "${slug}"`);
@@ -115,6 +136,19 @@ export function createVoterService({ db, clock, random = Math.random }: VoterSer
       .orderBy(sql`random()`)
       .limit(1);
     return found;
+  }
+
+  /** One live photo per person for lists: their oldest, so it stays put between visits. */
+  async function coverPhotos(personIds: string[]) {
+    const covers = new Map<string, { id: string; url: string; credit: string }>();
+    if (personIds.length === 0) return covers;
+    const photos = await db
+      .select({ id: photo.id, url: photo.url, credit: photo.credit, personId: photo.personId })
+      .from(photo)
+      .where(and(inArray(photo.personId, personIds), eq(photo.status, "live")))
+      .orderBy(asc(photo.createdAt), asc(photo.id));
+    for (const { personId, ...p } of photos) if (!covers.has(personId)) covers.set(personId, p);
+    return covers;
   }
 
   return {
@@ -328,6 +362,79 @@ export function createVoterService({ db, clock, random = Math.random }: VoterSer
         .where(eq(entry.personId, personId))
         .orderBy(asc(pool.slug));
       return rows.map((r) => r.slug);
+    },
+
+    /**
+     * A pool's ranking by rating, people with enough votes only, with each person's move
+     * since about a week ago.
+     */
+    async leaderboard(poolSlug: string): Promise<LeaderboardRow[]> {
+      const target = await poolBySlug(poolSlug);
+      const rows = await db
+        .select({
+          personId: person.id,
+          name: person.name,
+          rating: entry.rating,
+          voteCount: entry.voteCount,
+        })
+        .from(entry)
+        .innerJoin(person, eq(person.id, entry.personId))
+        .where(
+          and(
+            eq(entry.poolId, target.id),
+            eq(person.status, "approved"),
+            gte(entry.voteCount, minLeaderboardVotes)
+          )
+        )
+        .orderBy(desc(entry.rating));
+
+      const positions = Object.fromEntries(rows.map((r, i) => [r.personId, i + 1]));
+      const now = clock.now();
+      const day = 24 * 60 * 60 * 1000;
+
+      // Compare with the snapshot from a week ago, or the oldest one there is; then save
+      // today's positions, at most once a day.
+      const snapshots = eq(leaderboardSnapshot.poolId, target.id);
+      const weekAgo = new Date(now.getTime() - SETTINGS.leaderboard.trendDays * day);
+      const [before] = await db
+        .select({ positions: leaderboardSnapshot.positions })
+        .from(leaderboardSnapshot)
+        .where(and(snapshots, lte(leaderboardSnapshot.takenAt, weekAgo)))
+        .orderBy(desc(leaderboardSnapshot.takenAt))
+        .limit(1);
+      const [oldest] = before
+        ? [before]
+        : await db
+            .select({ positions: leaderboardSnapshot.positions })
+            .from(leaderboardSnapshot)
+            .where(snapshots)
+            .orderBy(asc(leaderboardSnapshot.takenAt))
+            .limit(1);
+      const [latest] = await db
+        .select({ takenAt: leaderboardSnapshot.takenAt })
+        .from(leaderboardSnapshot)
+        .where(snapshots)
+        .orderBy(desc(leaderboardSnapshot.takenAt))
+        .limit(1);
+      if (!latest || now.getTime() - latest.takenAt.getTime() >= day) {
+        await db.insert(leaderboardSnapshot).values({ poolId: target.id, takenAt: now, positions });
+      }
+      const previous = oldest?.positions ?? {};
+
+      const photos = await coverPhotos(rows.map((r) => r.personId));
+      return rows.map((r, i) => {
+        const was = previous[r.personId];
+        const position = i + 1;
+        const trend: Trend =
+          was === undefined
+            ? { kind: "new" }
+            : was === position
+              ? { kind: "same" }
+              : was > position
+                ? { kind: "up", by: was - position }
+                : { kind: "down", by: position - was };
+        return { position, ...r, photo: photos.get(r.personId) ?? null, trend };
+      });
     },
 
     /** A person's standing in one pool, or null when they aren't in it. */

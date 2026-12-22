@@ -1,0 +1,36 @@
+import type { LeaderboardRow } from "@/service";
+import { TrendBadge } from "./trend-badge";
+
+export function LeaderboardList({ rows }: { rows: LeaderboardRow[] }) {
+  if (rows.length === 0) {
+    return (
+      <p className="py-16 text-center text-(--text-subtle)">
+        Nobody has enough votes here yet. Go vote!
+      </p>
+    );
+  }
+  return (
+    <ol className="flex w-full flex-col gap-2">
+      {rows.map((row) => (
+        <li
+          key={row.personId}
+          className="flex items-center gap-3 rounded-xl bg-(--surface-200) px-3 py-2"
+        >
+          <span className="w-8 text-right font-semibold tabular-nums">{row.position}</span>
+          {row.photo ? (
+            <img
+              src={row.photo.url}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-lg object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="h-12 w-12 shrink-0 rounded-lg bg-(--surface-sunken)" />
+          )}
+          <span className="flex-1 truncate font-medium">{row.name}</span>
+          <TrendBadge trend={row.trend} />
+        </li>
+      ))}
+    </ol>
+  );
+}

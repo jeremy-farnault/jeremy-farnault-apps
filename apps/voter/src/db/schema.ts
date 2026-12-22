@@ -130,3 +130,21 @@ export const skip = pgTable(
   },
   (table) => [index("skip_voter_id_pool_id_idx").on(table.voterId, table.poolId)]
 );
+
+/**
+ * Each pool's leaderboard positions, saved at most once a day when the leaderboard is read.
+ * Trends compare today's positions with the snapshot from about a week ago.
+ */
+export const leaderboardSnapshot = pgTable(
+  "leaderboard_snapshot",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    poolId: uuid("pool_id")
+      .notNull()
+      .references(() => pool.id, { onDelete: "cascade" }),
+    takenAt: timestamp("taken_at").notNull(),
+    // personId → position.
+    positions: jsonb("positions").$type<Record<string, number>>().notNull(),
+  },
+  (table) => [index("leaderboard_snapshot_pool_id_taken_at_idx").on(table.poolId, table.takenAt)]
+);
