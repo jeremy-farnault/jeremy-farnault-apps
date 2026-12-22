@@ -27,6 +27,7 @@ export type {
   MatchupSide,
   PersonPage,
   PoolStanding,
+  Preferences,
   Trend,
   VoterService,
 } from "./voter-service";

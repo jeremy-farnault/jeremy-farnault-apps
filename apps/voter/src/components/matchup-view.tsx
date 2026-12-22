@@ -5,6 +5,7 @@ import type { Matchup, MatchupSide } from "@/service";
 import { Button } from "@jf/ui";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 /** How far a horizontal drag must travel to count as a swipe, in pixels. */
 const SWIPE_DISTANCE = 60;
@@ -15,8 +16,9 @@ type Pick = "left" | "right" | "skip";
  * Two people side by side. Swiping left votes for the left one, swiping right for the right
  * one, swiping up skips; tapping a card or pressing an arrow key does the same.
  */
-export function MatchupView({ initial }: { initial: Matchup }) {
+export function MatchupView({ initial, initialVotes }: { initial: Matchup; initialVotes: number }) {
   const [matchup, setMatchup] = useState<Matchup | null>(initial);
+  const [votes, setVotes] = useState(initialVotes);
   const [isPending, startTransition] = useTransition();
   const dragStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -24,7 +26,10 @@ export function MatchupView({ initial }: { initial: Matchup }) {
     if (!matchup || isPending) return;
     const current = matchup;
     startTransition(async () => {
-      setMatchup(await voteAction(current, side));
+      const result = await voteAction(current, side);
+      if (result.error) toast(result.error);
+      else if (side !== "skip") setVotes((n) => n + 1);
+      setMatchup(result.matchup);
     });
   };
 
@@ -72,6 +77,9 @@ export function MatchupView({ initial }: { initial: Matchup }) {
       <Button variant="ghost" size="sm" onClick={() => pick("skip")} disabled={isPending}>
         Skip
       </Button>
+      <p className="text-xs text-(--text-subtle)">
+        You've cast {votes} vote{votes === 1 ? "" : "s"}
+      </p>
     </div>
   );
 }
