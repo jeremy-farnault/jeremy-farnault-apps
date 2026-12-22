@@ -1,7 +1,15 @@
 "use client";
 
 import type { TagRow } from "@/lib/queries";
-import { ActionModal, Button, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
+import {
+  ActionModal,
+  Button,
+  COLOR_PALETTE,
+  ColorPicker,
+  ConfirmDialog,
+  TextInput,
+  iconButtonClass,
+} from "@jf/ui";
 import { TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -129,7 +137,7 @@ function ManageTagRow({
           type="button"
           aria-label="Set colour"
           onClick={() => setColorOpen((v) => !v)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control hover:bg-(--surface-200)"
+          className={iconButtonClass()}
         >
           <span
             className="h-4 w-4 rounded-full"
@@ -159,7 +167,7 @@ function ManageTagRow({
           type="button"
           aria-label={`Delete ${tag.name}`}
           onClick={() => setConfirmDelete(true)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200) hover:text-(--red-500)"
+          className={iconButtonClass({ tone: "danger" })}
         >
           <TrashIcon size={16} />
         </button>

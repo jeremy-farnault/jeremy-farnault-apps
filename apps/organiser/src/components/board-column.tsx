@@ -4,7 +4,7 @@ import type { CardRow, ColumnRow, TagRow } from "@/lib/queries";
 import { useSortable } from "@dnd-kit/sortable";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { TextInput, cn } from "@jf/ui";
+import { TextInput, cn, iconButtonClass } from "@jf/ui";
 import {
   CaretDownIcon,
   DotsSixVerticalIcon,
@@ -132,7 +132,7 @@ export function BoardColumn({
             <button
               type="button"
               aria-label={`${column.name} options`}
-              className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200)"
+              className={iconButtonClass()}
             >
               <DotsThreeIcon size={18} weight="bold" />
             </button>
