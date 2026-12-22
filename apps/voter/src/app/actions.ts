@@ -3,7 +3,6 @@
 import { currentVoter } from "@/lib/voter";
 import { type Matchup, type ReportReason, voterService } from "@/service";
 import { VoterError } from "@/service/errors";
-import { POOLS } from "@/service/pools";
 
 export type VoteResult = { matchup: Matchup | null; error?: string };
 
@@ -45,7 +44,9 @@ export async function voteAction(
 /** Remembers the pool this voter votes in. */
 export async function choosePoolAction(slug: string) {
   const voter = await currentVoter();
-  if (!voter || !POOLS.some((p) => p.slug === slug)) return;
+  if (!voter) return;
+  const pools = await voterService().listPools();
+  if (!pools.some((p) => p.slug === slug)) return;
   await voterService().setPreferences(voter.voterId, { poolSlug: slug });
 }
 
