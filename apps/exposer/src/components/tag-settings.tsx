@@ -106,7 +106,7 @@ function TagRow({
           aria-label="Set color"
           disabled={disabled}
           onClick={() => setColorOpen((v) => !v)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-(--text-muted) hover:bg-(--surface-200)"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200)"
         >
           {tag.color ? (
             <span
@@ -138,7 +138,7 @@ function TagRow({
           aria-label={`Delete ${tag.name}`}
           disabled={disabled}
           onClick={() => setConfirmDelete(true)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-(--text-muted) hover:bg-(--surface-200) hover:text-(--red-500)"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200) hover:text-(--red-500)"
         >
           <TrashIcon size={16} />
         </button>
