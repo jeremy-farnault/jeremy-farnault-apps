@@ -26,7 +26,7 @@ export function EquipmentShopModal({ poi, onClose }: Props) {
 
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center">
-      <div className="w-80 rounded-xl bg-(--hud-glass)/95 backdrop-blur-sm border border-(--hud-glass-strong) p-4 flex flex-col gap-3">
+      <div className="w-80 rounded-card bg-(--hud-glass)/95 backdrop-blur-sm border border-(--hud-glass-strong) p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-(--hud-ink)">{title}</p>
           <button
@@ -61,7 +61,7 @@ export function EquipmentShopModal({ poi, onClose }: Props) {
                     });
                   }
                 }}
-                className="shrink-0 rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold px-3 py-1 transition-colors"
+                className="shrink-0 rounded-control bg-(--hud-danger) hover:bg-(--hud-danger-hover) disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold px-3 py-1 transition-colors"
               >
                 ¥{item.price}
               </button>

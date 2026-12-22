@@ -6,7 +6,7 @@ type Props = { crumbs: Crumb[] };
 
 export function Breadcrumb({ crumbs }: Props) {
   return (
-    <div className="mb-5 inline-flex rounded-[12px] border border-(--border) bg-(--lift-150) px-4 py-2">
+    <div className="mb-5 inline-flex rounded-control border border-(--border) bg-(--lift-150) px-4 py-2">
       <nav className="flex items-center gap-1 text-sm text-(--text-muted)">
         <Link href="/" className="hover:text-(--text) transition-colors">
           Home

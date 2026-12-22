@@ -58,7 +58,7 @@ function SelectTrigger({ disabled, icon: Icon, children, className }: SelectTrig
     <SelectPrimitive.Trigger
       disabled={disabled}
       className={cn(
-        "flex h-11 w-full items-center justify-between rounded-[10px]",
+        "flex h-11 w-full items-center justify-between rounded-control",
         "bg-(--lift-150) lift-edge px-3 text-sm text-(--text)",
         "hover:bg-(--surface-200) focus:outline-none focus:ring-0",
         "disabled:cursor-not-allowed disabled:opacity-50",
@@ -90,7 +90,7 @@ function SelectContent({ children, className }: SelectContentProps) {
       sideOffset={6}
       className={cn(
         "z-[9100] min-w-[var(--radix-select-trigger-width)] overflow-clip",
-        "rounded-[16px] bg-(--card) p-4",
+        "rounded-card bg-(--card) p-4",
         "shadow-(--shadow-modal)",
         "animate-[overlay-in_0.3s_ease-in-out]",
         className
@@ -115,7 +115,7 @@ function SelectItem({ value, children, icon: Icon, className }: SelectItemProps)
     <SelectPrimitive.Item
       value={value}
       className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5",
+        "flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5",
         "text-sm text-(--text) outline-none",
         "hover:bg-(--surface-150) focus:bg-(--surface-150)",
         "data-[state=checked]:font-medium",

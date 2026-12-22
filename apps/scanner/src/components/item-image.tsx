@@ -10,8 +10,8 @@ export function ItemImage({ url, size }: { url: string | null; size: "sm" | "lg"
     <div
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden bg-(--surface-sunken) text-(--text-subtle)",
-        size === "sm" && "h-14 w-14 rounded-xl",
-        size === "lg" && "h-24 w-24 rounded-xl",
+        size === "sm" && "h-14 w-14 rounded-card",
+        size === "lg" && "h-24 w-24 rounded-card",
         size === "card" && "h-full w-[120px] md:w-40"
       )}
     >

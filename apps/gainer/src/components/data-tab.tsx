@@ -22,10 +22,10 @@ export async function DataTab({ exercises }: DataTabProps) {
   return (
     <ul className="flex flex-col gap-2">
       {exercises.map((exercise) => (
-        <li key={exercise.id} className="rounded-[12px] bg-(--lift-100) surface-blur">
+        <li key={exercise.id} className="rounded-card bg-(--lift-100) surface-blur">
           <Link
             href={`/exercise/${exercise.id}`}
-            className="px-4 py-3 flex items-center justify-between hover:bg-(--surface-150) rounded-[12px] transition-colors"
+            className="px-4 py-3 flex items-center justify-between hover:bg-(--surface-150) rounded-card transition-colors"
           >
             <span className="text-sm font-medium text-(--text)">{exercise.name}</span>
             <div className="flex items-center gap-2">

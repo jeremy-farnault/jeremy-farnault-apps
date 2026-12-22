@@ -64,7 +64,7 @@ export function HomeCurrencySelect({ load, onChange }: HomeCurrencySelectProps) 
     <label
       htmlFor={selectId}
       className={cn(
-        "flex items-center gap-2 rounded-[14px] px-4 py-2.5 text-sm text-(--text)",
+        "flex items-center gap-2 rounded-control px-4 py-2.5 text-sm text-(--text)",
         "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--ring)"
       )}
     >
@@ -77,7 +77,7 @@ export function HomeCurrencySelect({ load, onChange }: HomeCurrencySelectProps) 
             value={setting.currency}
             onChange={(e) => void select(e.target.value)}
             className={cn(
-              "cursor-pointer appearance-none rounded-[10px] bg-(--surface-sunken) py-1 pl-2 pr-6",
+              "cursor-pointer appearance-none rounded-control bg-(--surface-sunken) py-1 pl-2 pr-6",
               "text-xs font-medium text-(--text) outline-none"
             )}
           >
@@ -96,7 +96,7 @@ export function HomeCurrencySelect({ load, onChange }: HomeCurrencySelectProps) 
           />
         </span>
       ) : (
-        <Skeleton height={24} width={56} className="rounded-[10px]" />
+        <Skeleton height={24} width={56} className="rounded-control" />
       )}
     </label>
   );

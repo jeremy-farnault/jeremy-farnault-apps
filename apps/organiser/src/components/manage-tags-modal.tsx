@@ -129,7 +129,7 @@ function ManageTagRow({
           type="button"
           aria-label="Set colour"
           onClick={() => setColorOpen((v) => !v)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-(--surface-200)"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control hover:bg-(--surface-200)"
         >
           <span
             className="h-4 w-4 rounded-full"
@@ -159,7 +159,7 @@ function ManageTagRow({
           type="button"
           aria-label={`Delete ${tag.name}`}
           onClick={() => setConfirmDelete(true)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-(--text-muted) hover:bg-(--surface-200) hover:text-(--red-500)"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200) hover:text-(--red-500)"
         >
           <TrashIcon size={16} />
         </button>

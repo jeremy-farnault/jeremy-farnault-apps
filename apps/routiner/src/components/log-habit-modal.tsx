@@ -62,7 +62,7 @@ export function LogHabitModal({ isOpen, onClose, habit, targetDate, existingLog 
   const isValueValid = habit.type === "boolean" || value.trim() !== "";
 
   const inputClass =
-    "h-11 w-full rounded-[10px] bg-(--lift-150) lift-edge px-3 text-sm outline-none";
+    "h-11 w-full rounded-control bg-(--lift-150) lift-edge px-3 text-sm outline-none";
 
   const content = (
     <div className="flex flex-col gap-4">

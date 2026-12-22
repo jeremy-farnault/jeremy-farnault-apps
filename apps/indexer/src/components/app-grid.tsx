@@ -22,6 +22,7 @@ export function AppGrid({ apps }: { apps: ShowcaseApp[] }) {
             {...(locked && { "aria-label": `${app.name} (needs approval)` })}
             className="group flex flex-col items-center gap-3 outline-none"
           >
+            {/* An app icon keeps the phone icons' squircle, not a card's corner. */}
             <div className="relative h-20 w-20 overflow-hidden rounded-[22px] shadow-[0_10px_24px_0_rgba(0,0,0,0.12)] transition-transform duration-200 ease-out group-hover:scale-105 group-focus-visible:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-(--text-subtle) sm:h-24 sm:w-24">
               <Image
                 src={`/icons/${app.id}.png`}

@@ -32,7 +32,7 @@ export function CurrencySelector({ homeCurrency }: { homeCurrency: string }) {
           sideOffset={8}
           collisionPadding={16}
           className={cn(
-            "z-50 w-40 rounded-[22px] bg-(--card) p-2 outline-none",
+            "z-50 w-40 rounded-card bg-(--card) p-2 outline-none",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
@@ -43,7 +43,7 @@ export function CurrencySelector({ homeCurrency }: { homeCurrency: string }) {
               type="button"
               onClick={() => select(c)}
               className={cn(
-                "flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-sm transition-colors",
+                "flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm transition-colors",
                 c === homeCurrency
                   ? "bg-(--primary) font-semibold text-(--text-on-strong-hue)"
                   : "text-(--text-secondary) hover:bg-(--surface-100)"

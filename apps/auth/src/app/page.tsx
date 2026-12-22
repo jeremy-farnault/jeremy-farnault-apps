@@ -15,7 +15,7 @@ export default function HomePage() {
             <li key={app.id}>
               <a
                 href={app.href}
-                className="flex items-center gap-3 rounded-[12px] px-3 py-2 text-(--text) hover:bg-(--surface-150)"
+                className="flex items-center gap-3 rounded-control px-3 py-2 text-(--text) hover:bg-(--surface-150)"
               >
                 <app.icon
                   size={22}

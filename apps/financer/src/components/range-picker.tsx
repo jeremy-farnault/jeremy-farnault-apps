@@ -23,14 +23,14 @@ export function RangePicker({ range }: { range: InsightsRange }) {
   }
 
   return (
-    <div className="flex gap-1 rounded-[12px] p-1 bg-(--lift-150) self-start">
+    <div className="flex gap-1 rounded-card p-1 bg-(--lift-150) self-start">
       {INSIGHTS_RANGES.map((v) => (
         <button
           key={v}
           type="button"
           onClick={() => setRange(v)}
           className={cn(
-            "h-9 px-4 rounded-[10px] text-sm font-medium transition-colors",
+            "h-9 px-4 rounded-control text-sm font-medium transition-colors",
             range === v
               ? "bg-(--primary) text-(--text-on-strong-hue)"
               : "text-(--text-secondary) hover:bg-(--surface-200)"

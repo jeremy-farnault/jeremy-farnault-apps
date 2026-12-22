@@ -203,7 +203,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
                   type="button"
                   disabled={submitting}
                   onClick={() => setField("rating", form.rating === r ? "none" : r)}
-                  className={`flex flex-1 items-center justify-center rounded-[8px] py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex flex-1 items-center justify-center rounded-control py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                     form.rating === r
                       ? "bg-(--text) text-(--text-inverse)"
                       : "bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200)"
@@ -240,7 +240,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
                 <img
                   src={image.previewUrl}
                   alt="Preview"
-                  className="h-40 w-full rounded-[12px] object-cover"
+                  className="h-40 w-full rounded-card object-cover"
                 />
                 <button
                   type="button"
@@ -261,7 +261,7 @@ export function EntryFormModal({ isOpen, onClose, onSuccess, entry }: Props) {
                 accept={IMAGE_ACCEPT}
                 disabled={submitting}
                 onChange={image.pick}
-                className="text-sm text-(--text-secondary) file:mr-3 file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) file:cursor-pointer hover:file:bg-(--surface-200)"
+                className="text-sm text-(--text-secondary) file:mr-3 file:rounded-control file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) file:cursor-pointer hover:file:bg-(--surface-200)"
               />
             )}
           </div>

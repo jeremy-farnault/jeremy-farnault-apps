@@ -80,7 +80,7 @@ export function PortfolioAllocation({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-1 self-start rounded-[12px] bg-(--lift-150) p-1">
+      <div className="flex gap-1 self-start rounded-card bg-(--lift-150) p-1">
         {PORTFOLIO_PICTURES.map((p) => (
           <button
             key={p}
@@ -88,7 +88,7 @@ export function PortfolioAllocation({
             onClick={() => setPicture(p)}
             aria-pressed={picture === p}
             className={cn(
-              "h-9 rounded-[10px] px-4 text-sm font-medium transition-colors",
+              "h-9 rounded-control px-4 text-sm font-medium transition-colors",
               picture === p
                 ? "bg-(--primary) text-(--text-on-strong-hue)"
                 : "text-(--text-secondary) hover:bg-(--surface-200)"
@@ -225,7 +225,7 @@ function LabelTotals({
     ...(unlabelled > 0 ? [{ key: "", name: "Unlabelled", amount: unlabelled, share: 0 }] : []),
   ];
   return (
-    <section className="flex flex-col gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3">
+    <section className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3">
       <h2 className="text-sm font-medium text-(--text)">By label</h2>
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
@@ -291,7 +291,7 @@ function HomeBiasLine({ homeBias }: { homeBias: HomeBias }) {
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3">
+    <section className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3">
       <h2 className="text-sm font-medium text-(--text)">Home bias</h2>
       {homeBias.share === null ? (
         <p className="text-sm text-(--text-muted)">

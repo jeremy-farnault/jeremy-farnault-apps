@@ -50,7 +50,8 @@ export function Checkbox({ checked, onChange, label, disabled, className }: Chec
       <span
         aria-hidden="true"
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-md border transition-colors",
+          // A checkbox is drawn smaller than any control, so its corner is scaled down too.
+          "inline-flex shrink-0 items-center justify-center rounded-[5px] border transition-colors",
           "w-[18px] h-[18px]",
           checked
             ? "bg-(--primary) border-(--primary) text-(--primary-foreground)"

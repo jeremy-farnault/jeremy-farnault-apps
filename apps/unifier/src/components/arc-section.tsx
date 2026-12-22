@@ -42,7 +42,7 @@ type Props = {
 };
 
 const MENU_ITEM =
-  "flex min-h-11 items-center gap-2 rounded-[10px] px-3 text-left text-sm transition-colors hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-40";
+  "flex min-h-11 items-center gap-2 rounded-control px-3 text-left text-sm transition-colors hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-40";
 
 /** One arc: its name, the people in it, and the controls to manage both. */
 export function ArcSection({
@@ -92,7 +92,7 @@ export function ArcSection({
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-[22px] bg-(--lift-150) surface-blur p-5">
+    <section className="flex flex-col gap-3 rounded-card bg-(--lift-150) surface-blur p-5">
       <div className="flex items-center gap-2.5">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -107,7 +107,7 @@ export function ArcSection({
             <button
               type="button"
               aria-label={`${arc.name} options`}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-(--text-secondary) transition-transform hover:bg-(--surface-200) active:scale-90"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-(--text-secondary) transition-transform hover:bg-(--surface-200) active:scale-90"
             >
               <DotsThreeIcon size={18} weight="bold" />
             </button>
@@ -117,7 +117,7 @@ export function ArcSection({
               align="end"
               sideOffset={4}
               className={cn(
-                "z-50 flex flex-col rounded-[14px] bg-(--card) p-1",
+                "z-50 flex flex-col rounded-card bg-(--card) p-1",
                 "shadow-(--shadow-modal) outline-none"
               )}
             >
@@ -188,11 +188,11 @@ export function ArcSection({
           {people.map((person) => (
             <li
               key={person.id}
-              className="group flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-sm text-(--text)"
+              className="group flex min-h-11 items-center gap-2 rounded-control px-2 text-sm text-(--text)"
             >
               <Link
                 href={`/people/${person.id}`}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-[8px] transition-colors hover:text-(--text)"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-control transition-colors hover:text-(--text)"
               >
                 <PersonBubble
                   name={person.name}
@@ -207,7 +207,7 @@ export function ArcSection({
                 type="button"
                 onClick={() => onEditPerson(person)}
                 aria-label={`Edit ${person.name}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-(--text-subtle) transition-[color,background-color,transform] hover:bg-(--surface-200) hover:text-(--text) active:scale-90"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color,transform] hover:bg-(--surface-200) hover:text-(--text) active:scale-90"
               >
                 <PencilSimpleIcon size={14} />
               </button>
@@ -216,7 +216,7 @@ export function ArcSection({
                   type="button"
                   onClick={() => setMovingPerson(person)}
                   aria-label={`Move ${person.name} to another arc`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-(--text-subtle) transition-[color,background-color,transform] hover:bg-(--surface-200) hover:text-(--text) active:scale-90"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color,transform] hover:bg-(--surface-200) hover:text-(--text) active:scale-90"
                 >
                   <ArrowsLeftRightIcon size={14} />
                 </button>
@@ -246,7 +246,7 @@ export function ArcSection({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex min-h-11 items-center gap-1.5 self-start rounded-[10px] px-2 text-sm text-(--text-secondary) transition-colors hover:bg-(--surface-200) hover:text-(--text)"
+          className="flex min-h-11 items-center gap-1.5 self-start rounded-control px-2 text-sm text-(--text-secondary) transition-colors hover:bg-(--surface-200) hover:text-(--text)"
         >
           <PlusIcon size={14} />
           {people.length === 0 ? "Add the first person" : "Add a person"}

@@ -95,7 +95,7 @@ export const EDITOR_PROSE_CLASS = cn(
   // should it ever be added.
   "[&_code]:rounded [&_code]:bg-(--surface-200) [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:font-normal [&_code]:text-(--text)",
   "[&_code]:before:content-none [&_code]:after:content-none",
-  "[&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-lg [&_pre]:bg-(--surface-200) [&_pre]:p-3 [&_pre]:text-[0.8125rem] [&_pre]:text-(--text)",
+  "[&_pre]:overflow-x-auto [&_pre]:whitespace-pre [&_pre]:rounded-control [&_pre]:bg-(--surface-200) [&_pre]:p-3 [&_pre]:text-[0.8125rem] [&_pre]:text-(--text)",
   "[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit",
   "[&_hr]:my-3 [&_hr]:border-(--text-subtle)",
   "[&_a]:text-(--primary) [&_a]:underline [&_a]:underline-offset-2 [&_a]:cursor-pointer",
@@ -463,7 +463,7 @@ function SelectionBubble({
       <TooltipProvider>
         <div
           className={cn(
-            "flex items-center gap-0.5 rounded-[12px] bg-(--card) p-1",
+            "flex items-center gap-0.5 rounded-card bg-(--card) p-1",
             "shadow-[0_12px_24px_0_rgba(0,0,0,0.22)]"
           )}
         >
@@ -657,7 +657,7 @@ function LinkButton({ editor }: { editor: Editor }) {
             inputRef.current?.select();
           }}
           className={cn(
-            "z-[9100] flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-[16px] bg-(--card) p-3 outline-none",
+            "z-[9100] flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-card bg-(--card) p-3 outline-none",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
@@ -679,7 +679,7 @@ function LinkButton({ editor }: { editor: Editor }) {
               }
             }}
             className={cn(
-              "h-9 w-full rounded-[10px] bg-(--lift-150) lift-edge px-3 text-sm text-(--text) outline-none",
+              "h-9 w-full rounded-control bg-(--lift-150) lift-edge px-3 text-sm text-(--text) outline-none",
               "placeholder:text-(--text-subtle)",
               error && "ring-1 ring-(--red-400)"
             )}
@@ -689,7 +689,7 @@ function LinkButton({ editor }: { editor: Editor }) {
             <button
               type="button"
               onClick={apply}
-              className="rounded-lg bg-(--primary) px-2.5 py-1.5 text-xs font-medium text-(--primary-foreground)"
+              className="rounded-control bg-(--primary) px-2.5 py-1.5 text-xs font-medium text-(--primary-foreground)"
             >
               {isOnLink ? "Update" : "Add link"}
             </button>
@@ -698,7 +698,7 @@ function LinkButton({ editor }: { editor: Editor }) {
                 <button
                   type="button"
                   onClick={remove}
-                  className="rounded-lg px-2.5 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-150)"
+                  className="rounded-control px-2.5 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-150)"
                 >
                   Remove
                 </button>
@@ -764,7 +764,7 @@ function HighlightButton({ editor }: { editor: Editor }) {
           // Focus stays in the document, so applying a swatch keeps the selection it applies to.
           onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
-            "z-[9100] flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-[16px] bg-(--card) p-3 outline-none",
+            "z-[9100] flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-card bg-(--card) p-3 outline-none",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
@@ -785,7 +785,7 @@ function HighlightButton({ editor }: { editor: Editor }) {
               setOpen(false);
             }}
             className={cn(
-              "self-start rounded-lg px-2.5 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-150)",
+              "self-start rounded-control px-2.5 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-150)",
               activeColor === null && "pointer-events-none opacity-40"
             )}
           >
@@ -839,7 +839,7 @@ function TextColorButton({ editor }: { editor: Editor }) {
           collisionPadding={16}
           onOpenAutoFocus={(e) => e.preventDefault()}
           className={cn(
-            "z-[9100] flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-[16px] bg-(--card) p-3 outline-none",
+            "z-[9100] flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-card bg-(--card) p-3 outline-none",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
@@ -860,7 +860,7 @@ function TextColorButton({ editor }: { editor: Editor }) {
               setOpen(false);
             }}
             className={cn(
-              "self-start rounded-lg px-2.5 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-150)",
+              "self-start rounded-control px-2.5 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-150)",
               activeColor === null && "pointer-events-none opacity-40"
             )}
           >
@@ -1008,7 +1008,7 @@ function BlockTypePicker({ editor }: { editor: Editor }) {
           sideOffset={6}
           collisionPadding={16}
           className={cn(
-            "z-[9100] flex w-48 flex-col gap-0.5 rounded-[16px] bg-(--card) p-2 outline-none",
+            "z-[9100] flex w-48 flex-col gap-0.5 rounded-card bg-(--card) p-2 outline-none",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}
@@ -1027,7 +1027,7 @@ function BlockTypePicker({ editor }: { editor: Editor }) {
                   setOpen(false);
                 }}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left",
+                  "flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left",
                   "text-sm text-(--text) outline-none hover:bg-(--surface-150)",
                   isActive && "font-medium"
                 )}

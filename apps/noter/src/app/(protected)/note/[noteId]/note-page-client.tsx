@@ -132,7 +132,7 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
         />
         <RichTextEditor
           editor={editor}
-          containerClassName="min-h-0 flex-1 overflow-y-auto rounded-[10px] bg-(--lift-150) lift-edge"
+          containerClassName="min-h-0 flex-1 overflow-y-auto rounded-control bg-(--lift-150) lift-edge"
         />
         <div className="flex shrink-0 flex-col gap-4">
           <FormattingToolbar editor={editor} noteId={note.id ?? ""} />

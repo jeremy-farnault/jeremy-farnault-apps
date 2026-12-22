@@ -89,7 +89,7 @@ export function BoardColumn({
         {...listeners}
         onClick={() => onToggleCollapsed(column.id, false)}
         aria-label={`Expand ${column.name}`}
-        className="flex min-w-[44px] max-w-[44px] flex-col items-center gap-2 rounded-[16px] bg-(--surface-150) surface-blur py-3 snap-start touch-none sm:snap-align-none"
+        className="flex min-w-[44px] max-w-[44px] flex-col items-center gap-2 rounded-card bg-(--surface-150) surface-blur py-3 snap-start touch-none sm:snap-align-none"
       >
         {column.color && (
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: column.color }} />
@@ -109,7 +109,7 @@ export function BoardColumn({
     <div
       ref={setNodeRef}
       style={style}
-      className="flex max-h-full min-w-[85vw] max-w-[85vw] snap-start flex-col overflow-hidden rounded-[16px] bg-(--surface-150) surface-blur sm:min-w-[280px] sm:max-w-[280px] sm:snap-align-none"
+      className="flex max-h-full min-w-[85vw] max-w-[85vw] snap-start flex-col overflow-hidden rounded-card bg-(--surface-150) surface-blur sm:min-w-[280px] sm:max-w-[280px] sm:snap-align-none"
     >
       {column.color && <div className="h-1 w-full" style={{ backgroundColor: column.color }} />}
 
@@ -132,7 +132,7 @@ export function BoardColumn({
             <button
               type="button"
               aria-label={`${column.name} options`}
-              className="flex h-7 w-7 items-center justify-center rounded-[8px] text-(--text-secondary) hover:bg-(--surface-200)"
+              className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200)"
             >
               <DotsThreeIcon size={18} weight="bold" />
             </button>
@@ -142,7 +142,7 @@ export function BoardColumn({
               align="end"
               sideOffset={4}
               className={cn(
-                "z-50 flex flex-col rounded-[14px] bg-(--card) p-1",
+                "z-50 flex flex-col rounded-card bg-(--card) p-1",
                 "shadow-(--shadow-modal) outline-none"
               )}
             >
@@ -152,7 +152,7 @@ export function BoardColumn({
                   setMenuOpen(false);
                   setEditOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-(--text) transition-colors hover:bg-(--surface-150)"
+                className="flex items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-(--text) transition-colors hover:bg-(--surface-150)"
               >
                 <PencilSimpleIcon size={16} /> Edit
               </button>
@@ -162,7 +162,7 @@ export function BoardColumn({
                   setMenuOpen(false);
                   onToggleCollapsed(column.id, true);
                 }}
-                className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-(--text) transition-colors hover:bg-(--surface-150)"
+                className="flex items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-(--text) transition-colors hover:bg-(--surface-150)"
               >
                 <CaretDownIcon size={16} /> Collapse
               </button>
@@ -173,7 +173,7 @@ export function BoardColumn({
                   setMenuOpen(false);
                   setDeleteOpen(true);
                 }}
-                className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-(--red-500) transition-colors hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-(--red-500) transition-colors hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TrashIcon size={16} /> Delete
               </button>
@@ -222,7 +222,7 @@ export function BoardColumn({
             type="button"
             onClick={() => setAdding(true)}
             className={cn(
-              "flex w-full items-center gap-1 rounded-[10px] px-2 py-2 text-sm text-(--text-muted)",
+              "flex w-full items-center gap-1 rounded-control px-2 py-2 text-sm text-(--text-muted)",
               "hover:bg-(--surface-200) hover:text-(--text)"
             )}
           >

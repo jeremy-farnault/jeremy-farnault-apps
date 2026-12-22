@@ -68,7 +68,7 @@ export function Game() {
       <GameMap characterSelected={characterSelected} />
 
       {/* In-game time */}
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-lg bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong)">
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-control bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong)">
         <p className="text-xs font-medium tabular-nums text-(--hud-text)">{time}</p>
       </div>
 
@@ -82,7 +82,7 @@ export function Game() {
         {/* Inventory panel */}
         <button
           type="button"
-          className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) cursor-pointer select-none text-left w-full"
+          className="rounded-card bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) cursor-pointer select-none text-left w-full"
           onClick={() => setInventoryExpanded((v) => !v)}
         >
           <div className="flex items-center justify-between p-4">
@@ -125,7 +125,7 @@ export function Game() {
         {/* Character panel */}
         <button
           type="button"
-          className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) cursor-pointer select-none text-left w-full"
+          className="rounded-card bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) cursor-pointer select-none text-left w-full"
           onClick={() => {
             setCharacterSelected((v) => !v);
             requestCharacterFocus();

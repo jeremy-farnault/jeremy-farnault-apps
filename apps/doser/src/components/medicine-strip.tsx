@@ -30,7 +30,7 @@ function OverrideOption({ label, selected, disabled, onSelect }: OverrideOptionP
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "rounded-[10px] px-3 py-2 text-left text-sm whitespace-nowrap",
+        "rounded-control px-3 py-2 text-left text-sm whitespace-nowrap",
         selected ? "bg-(--surface-150) font-medium text-(--text)" : "text-(--text-secondary)",
         "hover:bg-(--surface-150) disabled:pointer-events-none disabled:opacity-50"
       )}
@@ -164,7 +164,7 @@ function Pill({
         <Popover.Content
           side="top"
           sideOffset={8}
-          className="z-50 flex flex-col gap-1 rounded-[14px] bg-(--card) p-2 shadow-(--shadow-modal) outline-none"
+          className="z-50 flex flex-col gap-1 rounded-card bg-(--card) p-2 shadow-(--shadow-modal) outline-none"
         >
           <OverrideOption
             label="On"
@@ -275,7 +275,7 @@ export function MedicineStrip({ medicine, days: initialDays, today, year, month,
   const columnCount = getGridColumnCount(year, month);
 
   return (
-    <div className="flex flex-col gap-3 rounded-[14px] bg-(--lift-150) surface-blur p-4 shadow-sm">
+    <div className="flex flex-col gap-3 rounded-card bg-(--lift-150) surface-blur p-4 shadow-sm">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-(--text)">{medicine.name}</span>
         <button

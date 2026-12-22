@@ -88,7 +88,7 @@ export function MapSearchBar({
   }
 
   return (
-    <div className="absolute top-7 right-7 z-[3000] flex w-[min(520px,calc(100%-3.5rem))] gap-2 rounded-xl bg-(--card) p-2 shadow-[0_0_10px_rgba(0,0,0,0.1)]">
+    <div className="absolute top-7 right-7 z-[3000] flex w-[min(520px,calc(100%-3.5rem))] gap-2 rounded-card bg-(--card) p-2 shadow-[0_0_10px_rgba(0,0,0,0.1)]">
       <div
         className="relative flex-1"
         onFocus={() => setShowResults(true)}
@@ -110,7 +110,7 @@ export function MapSearchBar({
         />
 
         {showDropdown && (
-          <div className="absolute left-0 right-0 top-full mt-1 overflow-hidden rounded-xl border border-(--border) bg-(--card) shadow-(--shadow-modal)">
+          <div className="absolute left-0 right-0 top-full mt-1 overflow-hidden rounded-card border border-(--border) bg-(--card) shadow-(--shadow-modal)">
             {isLoading && !coordMatch && (
               <p className="px-3 py-2 text-xs text-(--text-muted)">Searching places…</p>
             )}

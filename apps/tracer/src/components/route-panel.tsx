@@ -62,7 +62,7 @@ type Props = {
 export function RoutePanel({ planner, traveling, vehicle }: Props) {
   if (!(planner.route || planner.loading || traveling || planner.routeFailed)) return null;
   return (
-    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-80 rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong) p-3">
+    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-80 rounded-card bg-(--hud-glass)/90 backdrop-blur-sm border border-(--hud-glass-strong) p-3">
       {planner.loading ? (
         <p className="text-xs text-(--hud-text-muted)">Calculating route…</p>
       ) : traveling ? (
@@ -77,7 +77,7 @@ export function RoutePanel({ planner, traveling, vehicle }: Props) {
             <button
               type="button"
               onClick={() => planner.setTravelMode("walking")}
-              className={`flex-1 rounded-lg text-xs font-semibold py-1 transition-colors ${
+              className={`flex-1 rounded-control text-xs font-semibold py-1 transition-colors ${
                 planner.travelMode === "walking"
                   ? "bg-(--hud-ink)/20 text-(--hud-ink)"
                   : "text-(--hud-text-muted) hover:text-(--hud-ink)"
@@ -89,7 +89,7 @@ export function RoutePanel({ planner, traveling, vehicle }: Props) {
               <button
                 type="button"
                 onClick={planner.selectTransit}
-                className={`flex-1 rounded-lg text-xs font-semibold py-1 transition-colors ${
+                className={`flex-1 rounded-control text-xs font-semibold py-1 transition-colors ${
                   planner.travelMode === "transit"
                     ? "bg-(--hud-ink)/20 text-(--hud-ink)"
                     : "text-(--hud-text-muted) hover:text-(--hud-ink)"
@@ -108,7 +108,7 @@ export function RoutePanel({ planner, traveling, vehicle }: Props) {
               <button
                 type="button"
                 onClick={planner.confirm}
-                className="shrink-0 rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
+                className="shrink-0 rounded-control bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
               >
                 Go
               </button>
@@ -120,7 +120,7 @@ export function RoutePanel({ planner, traveling, vehicle }: Props) {
                   <button
                     type="button"
                     onClick={() => planner.setTransitMode("best")}
-                    className={`flex-1 rounded-lg text-left px-2 py-1 transition-colors ${
+                    className={`flex-1 rounded-control text-left px-2 py-1 transition-colors ${
                       planner.transitMode === "best"
                         ? "bg-(--hud-ink)/20 text-(--hud-ink)"
                         : "text-(--hud-text-muted) hover:text-(--hud-ink)"
@@ -135,7 +135,7 @@ export function RoutePanel({ planner, traveling, vehicle }: Props) {
                   <button
                     type="button"
                     onClick={() => planner.setTransitMode("alternative")}
-                    className={`flex-1 rounded-lg text-left px-2 py-1 transition-colors ${
+                    className={`flex-1 rounded-control text-left px-2 py-1 transition-colors ${
                       planner.transitMode === "alternative"
                         ? "bg-(--hud-ink)/20 text-(--hud-ink)"
                         : "text-(--hud-text-muted) hover:text-(--hud-ink)"
@@ -164,7 +164,7 @@ export function RoutePanel({ planner, traveling, vehicle }: Props) {
               <button
                 type="button"
                 onClick={planner.confirm}
-                className="self-end rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
+                className="self-end rounded-control bg-(--hud-danger) hover:bg-(--hud-danger-hover) text-(--hud-ink) text-xs font-semibold px-4 py-1.5 transition-colors"
               >
                 Go
               </button>

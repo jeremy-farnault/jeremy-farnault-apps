@@ -38,7 +38,7 @@ export function AppSwitcher({ currentAppId, className }: AppSwitcherProps) {
           align="end"
           sideOffset={8}
           className={cn(
-            "z-50 rounded-[22px] bg-(--card) p-3",
+            "z-50 rounded-card bg-(--card) p-3",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]",
             "outline-none"
@@ -55,7 +55,7 @@ export function AppSwitcher({ currentAppId, className }: AppSwitcherProps) {
                   onClick={() => setOpen(false)}
                   {...(locked && { "aria-label": `${app.name} (needs approval)` })}
                   className={cn(
-                    "relative flex flex-col items-center gap-1 rounded-[14px] p-3 text-[10px] text-(--text)",
+                    "relative flex flex-col items-center gap-1 rounded-control p-3 text-[10px] text-(--text)",
                     "hover:bg-(--surface-150)",
                     currentAppId === app.id && "bg-(--surface-150) font-semibold",
                     locked && "text-(--text-secondary)"

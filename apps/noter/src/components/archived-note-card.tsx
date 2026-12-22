@@ -1,5 +1,7 @@
 "use client";
 
+import { noteFillStyle } from "@/lib/note-utils";
+
 import { deleteNote, restoreNote } from "@/lib/actions";
 import type { Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
@@ -13,11 +15,6 @@ type Props = {
   note: Note;
 };
 
-function getBorderColor(color: string): string {
-  if (color.includes("-600)")) return color.replace("-600)", "-800)");
-  return color.replace("-400)", "-600)");
-}
-
 export function ArchivedNoteCard({ note }: Props) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -26,9 +23,8 @@ export function ArchivedNoteCard({ note }: Props) {
 
   // dark-mode-fixed: the fallback colour for an archived note, a fixed swatch like stored ones.
   const bgColor = note.backgroundColor ?? "var(--grey-400)";
-  const borderColor = getBorderColor(bgColor);
   // A strong (`-600` Blue, Purple or Red Dark) fill is dark in light mode. In dark mode every
-  // card is dark (see `.note-fill`), and the `--strong-fill-*` tokens fall back to the roles.
+  // card takes a deep wash of its colour (see `.note-fill`), and the `--strong-fill-*` tokens fall back to the roles.
   const strongFill = isDarkSurface(bgColor);
   const textStrong = strongFill ? "var(--strong-fill-text)" : "var(--text)";
   const textSoft = strongFill ? "var(--strong-fill-text-soft)" : "var(--text-secondary)";
@@ -55,7 +51,7 @@ export function ArchivedNoteCard({ note }: Props) {
   }
 
   const iconBtnClass = cn(
-    "flex h-7 w-7 items-center justify-center rounded-lg",
+    "flex h-7 w-7 items-center justify-center rounded-control",
     strongFill
       ? "bg-(--strong-fill-chip) hover:bg-(--strong-fill-chip-hover) text-(--strong-fill-text)"
       : "bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)"
@@ -64,11 +60,10 @@ export function ArchivedNoteCard({ note }: Props) {
   return (
     <>
       <div
-        className="note-fill relative flex h-[150px] flex-col rounded-[22px] border p-4 shadow-sm"
+        className="note-fill relative flex h-[150px] flex-col rounded-card border p-4 shadow-sm"
         style={
           {
-            "--note-fill": bgColor,
-            "--note-border": borderColor,
+            ...noteFillStyle(bgColor),
             opacity: isPending ? 0.5 : 1,
           } as CSSProperties
         }
@@ -108,7 +103,7 @@ export function ArchivedNoteCard({ note }: Props) {
               aria-label="Note actions"
               style={{ color: textSoft }}
               className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-lg",
+                "flex h-7 w-7 items-center justify-center rounded-control",
                 strongFill ? "hover:bg-(--strong-fill-chip)" : "hover:bg-(--surface-150)"
               )}
             >

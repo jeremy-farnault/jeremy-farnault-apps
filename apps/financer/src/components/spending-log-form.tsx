@@ -267,7 +267,7 @@ export function SpendingLogFields({
                   }}
                   disabled={lastFor(row) === undefined}
                   aria-label="Same as last month"
-                  className="w-12 shrink-0 rounded-lg px-1 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) disabled:invisible"
+                  className="w-12 shrink-0 rounded-control px-1 py-1.5 text-xs text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) disabled:invisible"
                 >
                   Same
                 </button>
@@ -276,7 +276,7 @@ export function SpendingLogFields({
                 type="button"
                 onClick={() => form.removeRow(idx)}
                 aria-label="Remove row"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
               >
                 <MinusIcon size={16} />
               </button>

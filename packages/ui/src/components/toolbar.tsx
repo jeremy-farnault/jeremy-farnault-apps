@@ -106,7 +106,7 @@ function SortSelect<T extends string>({
           "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-(--lift-150) px-3.5",
           "text-sm font-medium whitespace-nowrap text-(--text-secondary)",
           "hover:bg-(--surface-200) focus:outline-none",
-          "sm:h-11 sm:w-[200px] sm:rounded-[10px] sm:px-3 sm:font-normal sm:text-(--text)",
+          "sm:h-11 sm:w-[200px] sm:rounded-control sm:px-3 sm:font-normal sm:text-(--text)",
           className
         )}
       >
@@ -182,7 +182,7 @@ export function FilterPopover({
           align="start"
           sideOffset={6}
           className={cn(
-            "z-50 flex flex-col gap-3 rounded-[14px] bg-(--card) p-3",
+            "z-50 flex flex-col gap-3 rounded-card bg-(--card) p-3",
             "shadow-(--shadow-modal) outline-none",
             className
           )}
@@ -261,7 +261,7 @@ export function FilterSelect<T extends string>({
 /** The look of a toolbar icon button, for links (`<Link className={toolbarButtonClass()}>`). */
 export function toolbarButtonClass(pressed = false): string {
   return cn(
-    "flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] transition-colors",
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-control transition-colors",
     pressed
       ? "bg-(--surface-200) text-(--text)"
       : "bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
@@ -292,7 +292,7 @@ export const ToolbarButton = forwardRef<
       className={cn(
         grouped
           ? cn(
-              "flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors",
+              "flex h-10 w-10 items-center justify-center rounded-control transition-colors",
               pressed
                 ? "bg-(--surface-raised) text-(--text) card-raised"
                 : "text-(--text-secondary) hover:text-(--text)"
@@ -311,7 +311,7 @@ export function ToolbarGroup({ label, children }: { label: string; children: Rea
   return (
     <fieldset
       aria-label={label}
-      className="m-0 flex shrink-0 items-center gap-0.5 rounded-[12px] border-0 bg-(--lift-150) p-0.5"
+      className="m-0 flex shrink-0 items-center gap-0.5 rounded-card border-0 bg-(--lift-150) p-0.5"
     >
       {children}
     </fieldset>

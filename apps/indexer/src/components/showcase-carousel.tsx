@@ -39,7 +39,7 @@ export function ShowcaseCarousel({ screenshots, name, accentColor }: CarouselPro
   if (count === 0) {
     return (
       <div
-        className="flex h-full w-full items-center justify-center rounded-[20px]"
+        className="flex h-full w-full items-center justify-center rounded-card"
         style={{ backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)` }}
       >
         <div className="flex flex-col items-center gap-2 text-(--text-muted)">
@@ -52,7 +52,7 @@ export function ShowcaseCarousel({ screenshots, name, accentColor }: CarouselPro
 
   return (
     <div
-      className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[20px]"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-card"
       style={{ backgroundColor: `color-mix(in srgb, ${accent} 12%, transparent)` }}
       onTouchStart={(event) => {
         touchStartX.current = event.touches[0]?.clientX ?? null;

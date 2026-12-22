@@ -152,7 +152,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           type="button"
           onClick={backToYears}
           className="flex items-center gap-1.5 w-full px-3 py-2 text-sm text-(--text-secondary)
-                     hover:text-(--text) transition-colors rounded-[14px]
+                     hover:text-(--text) transition-colors rounded-control
                      hover:bg-(--surface-150)"
         >
           <CaretLeftIcon size={13} />
@@ -166,7 +166,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           type="button"
           onClick={backToMonths}
           className="flex items-center gap-1.5 w-full px-3 py-2 text-sm text-(--text-secondary)
-                     hover:text-(--text) transition-colors rounded-[14px]
+                     hover:text-(--text) transition-colors rounded-control
                      hover:bg-(--surface-150)"
         >
           <CaretLeftIcon size={13} />
@@ -193,7 +193,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           <button
             type="button"
             onClick={() => applyYear(row.year)}
-            className="flex-1 flex items-center justify-between px-3 py-2 text-sm rounded-l-[14px]
+            className="flex-1 flex items-center justify-between px-3 py-2 text-sm rounded-l-control
                        hover:bg-(--surface-150) transition-colors text-left"
           >
             <span className="font-medium">{row.year}</span>
@@ -202,7 +202,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           <button
             type="button"
             onClick={() => drillIntoYear(row.year)}
-            className="flex items-center justify-center w-8 h-9 rounded-r-[14px]
+            className="flex items-center justify-center w-8 h-9 rounded-r-control
                        hover:bg-(--surface-150) transition-colors text-(--text-subtle)
                        hover:text-(--text-secondary)"
             aria-label={`Show months for ${row.year}`}
@@ -219,7 +219,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           <button
             type="button"
             onClick={() => applyMonth(row.month)}
-            className="flex-1 flex items-center justify-between px-3 py-2 text-sm rounded-l-[14px]
+            className="flex-1 flex items-center justify-between px-3 py-2 text-sm rounded-l-control
                        hover:bg-(--surface-150) transition-colors text-left"
           >
             <span>{MONTH_NAMES[row.month - 1]}</span>
@@ -228,7 +228,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           <button
             type="button"
             onClick={() => drillIntoMonth(row.month)}
-            className="flex items-center justify-center w-8 h-9 rounded-r-[14px]
+            className="flex items-center justify-center w-8 h-9 rounded-r-control
                        hover:bg-(--surface-150) transition-colors text-(--text-subtle)
                        hover:text-(--text-secondary)"
             aria-label={`Show days for ${MONTH_NAMES[row.month - 1]}`}
@@ -245,7 +245,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
           key={row.day}
           type="button"
           onClick={() => applyDay(row.day)}
-          className="flex w-full items-center justify-between px-3 py-2 text-sm rounded-[14px]
+          className="flex w-full items-center justify-between px-3 py-2 text-sm rounded-control
                      hover:bg-(--surface-150) transition-colors text-left"
         >
           <span>{row.day}</span>
@@ -263,7 +263,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
         <button
           type="button"
           className={cn(
-            "flex h-11 w-11 items-center justify-center rounded-[10px] transition-colors",
+            "flex h-11 w-11 items-center justify-center rounded-control transition-colors",
             scope
               ? "bg-(--surface-200) text-(--teal-400)"
               : "bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200)"
@@ -278,7 +278,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
         <Popover.Content
           align="end"
           sideOffset={8}
-          className="z-50 min-w-[220px] rounded-[22px] bg-(--card) p-2
+          className="z-50 min-w-[220px] rounded-card bg-(--card) p-2
                      shadow-(--shadow-modal)
                      animate-[overlay-in_0.3s_ease-in-out] outline-none"
         >
@@ -293,7 +293,7 @@ export function CalendarDrillDown({ scope, onScopeChange, filters }: Props) {
                   setOpen(false);
                 }}
                 className="flex items-center gap-1.5 w-full px-3 py-2 text-sm text-(--text-muted)
-                           hover:text-(--text) transition-colors rounded-[14px]
+                           hover:text-(--text) transition-colors rounded-control
                            hover:bg-(--surface-150)"
               >
                 <XIcon size={13} />

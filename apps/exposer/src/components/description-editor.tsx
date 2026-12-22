@@ -10,7 +10,7 @@ import {
 
 // The description field's chrome, composed with the shared prose styling.
 const EXPOSER_EDITOR_CLASS = cn(
-  "min-h-[80px] rounded-[10px] bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none",
+  "min-h-[80px] rounded-control bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none",
   EDITOR_PROSE_CLASS
 );
 
