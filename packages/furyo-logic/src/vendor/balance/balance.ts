@@ -216,7 +216,7 @@ export const balance = {
      * unchanged. The pilot: Train (ticket 02), then Cram (ticket 03), each
      * listed once its game is built. `stars`: the score each star needs (1, 2, 3).
      */
-    stances: ['train', 'cram'] as const,
+    stances: ['train', 'cram', 'slack', 'squat', 'hustle'] as const,
     unplayed: 0.5,
     stars: [0, 0.6, 0.9],
     /**
