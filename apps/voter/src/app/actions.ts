@@ -1,8 +1,13 @@
 "use server";
 
+import { POOL_COOKIE } from "@/lib/pool-cookie";
 import { currentVoterId } from "@/lib/voter-id";
 import { type Matchup, voterService } from "@/service";
 import { VoterError } from "@/service/errors";
+import { POOLS } from "@/service/pools";
+import { cookies } from "next/headers";
+
+const ONE_YEAR = 60 * 60 * 24 * 365;
 
 /** Votes for one side of a matchup and returns the next one. */
 export async function voteAction(
@@ -27,4 +32,10 @@ export async function voteAction(
     }
   }
   return service.nextMatchup(matchup.poolSlug);
+}
+
+/** Remembers the pool this device votes in. */
+export async function choosePoolAction(slug: string) {
+  if (!POOLS.some((p) => p.slug === slug)) return;
+  (await cookies()).set(POOL_COOKIE, slug, { path: "/", maxAge: ONE_YEAR, sameSite: "lax" });
 }

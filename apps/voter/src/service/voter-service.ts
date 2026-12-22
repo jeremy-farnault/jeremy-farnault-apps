@@ -1,10 +1,10 @@
-import { and, eq, exists, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, notInArray, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { INITIAL_RATING, rateVote } from "../rating/glicko2";
 import type { Clock, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
 import { VoterError } from "./errors";
-import { POOLS } from "./pools";
+import { POOLS, matchesRule } from "./pools";
 
 const { entry, person, photo, pool, vote } = schema;
 
@@ -61,20 +61,40 @@ export function createVoterService({ db, clock }: VoterServiceDeps) {
   }
 
   async function ensurePools() {
-    await db
-      .insert(pool)
-      .values(POOLS.map((p) => ({ slug: p.slug, name: p.name })))
-      .onConflictDoNothing({ target: pool.slug });
+    for (const p of POOLS) {
+      await db
+        .insert(pool)
+        .values(p)
+        .onConflictDoUpdate({ target: pool.slug, set: { name: p.name, rule: p.rule } });
+    }
   }
 
-  /** Gives an approved person an entry, at the starting rating, in every pool. */
-  async function joinPools(personId: string) {
-    const pools = await db.select({ id: pool.id }).from(pool);
-    if (pools.length === 0) return;
+  /**
+   * Puts a person in exactly the pools whose rule they match: new entries start at the
+   * initial rating, entries in pools they no longer match are dropped (their votes stay).
+   */
+  async function syncMembership(personId: string) {
+    const [found] = await db.select().from(person).where(eq(person.id, personId));
+    if (!found) return;
+    const pools = await db.select().from(pool);
+    const matching =
+      found.status === "approved" ? pools.filter((p) => matchesRule(found, p.rule)) : [];
+
+    if (matching.length > 0) {
+      await db
+        .insert(entry)
+        .values(matching.map((p) => ({ poolId: p.id, personId, ...INITIAL_RATING })))
+        .onConflictDoNothing();
+    }
+    const keep = matching.map((p) => p.id);
     await db
-      .insert(entry)
-      .values(pools.map((p) => ({ poolId: p.id, personId, ...INITIAL_RATING })))
-      .onConflictDoNothing();
+      .delete(entry)
+      .where(
+        and(
+          eq(entry.personId, personId),
+          keep.length > 0 ? notInArray(entry.poolId, keep) : undefined
+        )
+      );
   }
 
   async function livePhoto(personId: string) {
@@ -96,10 +116,11 @@ export function createVoterService({ db, clock }: VoterServiceDeps) {
 
     /**
      * Adds people the admin picked, approved and with live photos. Running it again with the
-     * same people adds only the new photos.
+     * same people adds only the new photos. Returns each person's id.
      */
     async seedPeople(people: SeedPerson[]) {
       await ensurePools();
+      const ids: { wikidataId: string; personId: string }[] = [];
       for (const p of people) {
         const values = {
           wikidataId: p.wikidataId,
@@ -117,6 +138,7 @@ export function createVoterService({ db, clock }: VoterServiceDeps) {
           .onConflictDoUpdate({ target: person.wikidataId, set: values })
           .returning({ id: person.id });
         if (!saved) continue;
+        ids.push({ wikidataId: p.wikidataId, personId: saved.id });
 
         const known = await db
           .select({ url: photo.url })
@@ -134,8 +156,9 @@ export function createVoterService({ db, clock }: VoterServiceDeps) {
             }))
           );
         }
-        await joinPools(saved.id);
+        await syncMembership(saved.id);
       }
+      return ids;
     },
 
     /** Two different people from the pool, each with one of their live photos. */
@@ -232,6 +255,39 @@ export function createVoterService({ db, clock }: VoterServiceDeps) {
           createdAt: clock.now(),
         });
       });
+    },
+
+    /** The pools a voter can pick from, in display order. */
+    async listPools() {
+      await ensurePools();
+      const pools = await db.select({ slug: pool.slug, name: pool.name }).from(pool);
+      const order = POOLS.map((p) => p.slug);
+      return pools.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+    },
+
+    /** Corrects a person's data; their pool membership follows. */
+    async updatePerson(
+      personId: string,
+      changes: Partial<
+        Pick<
+          SeedPerson,
+          "name" | "gender" | "countries" | "occupations" | "birthDate" | "deathDate"
+        >
+      >
+    ) {
+      await db.update(person).set(changes).where(eq(person.id, personId));
+      await syncMembership(personId);
+    },
+
+    /** The pools a person is in, by slug. */
+    async poolsOf(personId: string) {
+      const rows = await db
+        .select({ slug: pool.slug })
+        .from(entry)
+        .innerJoin(pool, eq(pool.id, entry.poolId))
+        .where(eq(entry.personId, personId))
+        .orderBy(asc(pool.slug));
+      return rows.map((r) => r.slug);
     },
 
     /** A person's standing in one pool, or null when they aren't in it. */
