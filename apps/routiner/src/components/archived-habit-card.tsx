@@ -2,7 +2,7 @@
 
 import { HabitHeatmap } from "@/components/habit-heatmap";
 import type { Habit, HabitLog } from "@/lib/queries";
-import { CardActionButton, CardActions } from "@jf/ui";
+import { CardActionButton, CardActions, iconButtonClass } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, TrashIcon } from "@phosphor-icons/react";
 
 type Props = {
@@ -31,14 +31,14 @@ export function ArchivedHabitCard({ habit, logs, onUnarchive, onDelete }: Props)
           <CardActionButton
             label="Unarchive habit"
             tooltip="Unarchive"
-            className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+            className={iconButtonClass()}
             icon={<ArrowCounterClockwiseIcon size={18} />}
             onClick={() => onUnarchive(habit.id)}
           />
           <CardActionButton
             label="Delete habit"
             tooltip="Delete"
-            className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+            className={iconButtonClass()}
             icon={<TrashIcon size={18} />}
             onClick={() => onDelete(habit.id)}
           />

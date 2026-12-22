@@ -3,7 +3,7 @@
 import { HabitChart } from "@/components/habit-chart";
 import { HabitHeatmap } from "@/components/habit-heatmap";
 import type { Habit, HabitLog } from "@/lib/queries";
-import { CardActionButton, CardActions } from "@jf/ui";
+import { CardActionButton, CardActions, iconButtonClass } from "@jf/ui";
 import { today } from "@jf/ui/dates";
 import { ArchiveIcon, CheckCircleIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -70,28 +70,28 @@ export function HabitCard({
             <CardActionButton
               label={hasLogToday ? "Edit today's log" : "Log today"}
               tooltip={hasLogToday ? "Edit today's log" : "Log today"}
-              className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              className={iconButtonClass()}
               icon={<CheckCircleIcon size={18} weight={hasLogToday ? "fill" : "regular"} />}
               onClick={() => onLog(todayDay, todayLog)}
             />
             <CardActionButton
               label="Edit habit"
               tooltip="Edit"
-              className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              className={iconButtonClass()}
               icon={<PencilSimpleIcon size={18} />}
               onClick={onEdit}
             />
             <CardActionButton
               label="Archive habit"
               tooltip="Archive"
-              className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              className={iconButtonClass()}
               icon={<ArchiveIcon size={18} />}
               onClick={() => onArchive(habit.id)}
             />
             <CardActionButton
               label="Delete habit"
               tooltip="Delete"
-              className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              className={iconButtonClass()}
               icon={<TrashIcon size={18} />}
               onClick={() => onDelete(habit.id)}
             />
