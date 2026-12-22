@@ -1,5 +1,6 @@
 import { PhotoCarousel } from "@/components/photo-carousel";
 import type { FeedItem as FeedItemData } from "@/lib/queries";
+import { cn, iconButtonClass } from "@jf/ui";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
 
 export function FeedItem({ item, onEdit }: { item: FeedItemData; onEdit?: () => void }) {
@@ -18,7 +19,7 @@ export function FeedItem({ item, onEdit }: { item: FeedItemData; onEdit?: () => 
               type="button"
               onClick={onEdit}
               aria-label="Edit post"
-              className="ml-auto flex h-7 w-7 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
+              className={cn(iconButtonClass(), "ml-auto")}
             >
               <PencilSimpleIcon size={16} />
             </button>

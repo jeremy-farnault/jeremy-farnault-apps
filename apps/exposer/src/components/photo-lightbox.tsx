@@ -1,6 +1,7 @@
 "use client";
 
 import type { FeedPhoto } from "@/lib/queries";
+import { cn, iconButtonClass } from "@jf/ui";
 import { CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import Image from "next/image";
@@ -64,7 +65,10 @@ export function PhotoLightbox({ photos, alt, startIndex, onClose }: Props) {
           <Dialog.Close
             aria-label="Close"
             // dark-mode-fixed: the lightbox is black in both modes.
-            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20"
+            className={cn(
+              iconButtonClass({ size: "md", variant: "overlay" }),
+              "absolute right-3 top-3"
+            )}
           >
             <XIcon size={20} weight="bold" />
           </Dialog.Close>
@@ -76,7 +80,10 @@ export function PhotoLightbox({ photos, alt, startIndex, onClose }: Props) {
                 aria-label="Previous photo"
                 onClick={() => go(-1)}
                 // dark-mode-fixed: the lightbox is black in both modes.
-                className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20"
+                className={cn(
+                  iconButtonClass({ size: "md", variant: "overlay" }),
+                  "absolute left-3 top-1/2 -translate-y-1/2"
+                )}
               >
                 <CaretLeftIcon size={22} weight="bold" />
               </button>
@@ -85,7 +92,10 @@ export function PhotoLightbox({ photos, alt, startIndex, onClose }: Props) {
                 aria-label="Next photo"
                 onClick={() => go(1)}
                 // dark-mode-fixed: the lightbox is black in both modes.
-                className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20"
+                className={cn(
+                  iconButtonClass({ size: "md", variant: "overlay" }),
+                  "absolute right-3 top-1/2 -translate-y-1/2"
+                )}
               >
                 <CaretRightIcon size={22} weight="bold" />
               </button>
