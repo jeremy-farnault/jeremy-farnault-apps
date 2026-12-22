@@ -35,7 +35,7 @@ export function HandleSettings({ currentHandle }: { currentHandle: string }) {
         Your portfolio&apos;s public address. Changing it frees the old handle immediately.
       </p>
 
-      <div className="flex items-center gap-1 rounded-xl bg-(--lift-150) lift-edge px-3 py-2">
+      <div className="flex items-center gap-1 rounded-control bg-(--lift-150) lift-edge px-3 py-2">
         <span className="text-sm text-(--text-muted)">exposer.jeremyfarnault.com/</span>
         <TextInput
           value={value}

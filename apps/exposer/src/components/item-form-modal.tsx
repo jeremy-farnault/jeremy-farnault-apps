@@ -276,7 +276,7 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
                   {photos.map((photo, index) => (
                     <div
                       key={previewUrlOf(photo)}
-                      className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-(--surface-200)"
+                      className="relative h-20 w-20 shrink-0 overflow-hidden rounded-control bg-(--surface-200)"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -324,7 +324,7 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
                       type="button"
                       disabled={busy}
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-(--border-strong) text-(--text-muted) hover:text-(--text) disabled:opacity-50"
+                      className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-control border border-dashed border-(--border-strong) text-(--text-muted) hover:text-(--text) disabled:opacity-50"
                     >
                       <PlusIcon size={18} />
                       <span className="text-[10px]">Add</span>
