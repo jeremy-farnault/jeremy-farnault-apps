@@ -1,5 +1,7 @@
 "use client";
 
+import { iconButtonClass } from "@jf/ui";
+
 import type { SetAsideRow } from "@/lib/queries";
 import { XIcon } from "@phosphor-icons/react";
 
@@ -40,7 +42,7 @@ export function SetAsideValues({ values, onDiscard }: Props) {
                   type="button"
                   onClick={() => onDiscard(row.id)}
                   aria-label={`Discard ${row.label}`}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-200) hover:text-(--text)"
+                  className={iconButtonClass({ tone: "danger" })}
                 >
                   <XIcon size={14} />
                 </button>

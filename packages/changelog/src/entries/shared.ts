@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "icon-buttons-one-look",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "Icon buttons are easier to tap",
+    description:
+      "Edit, delete, close and the other icon-only buttons share one look in every app, are easier to hit on a phone, and show where you are when you move through a page with the keyboard.",
+    apps: "all",
+  },
+  {
     id: "corners-three-sizes",
     date: "2026-12-22",
     kind: "improved",

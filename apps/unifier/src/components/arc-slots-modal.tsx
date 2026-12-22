@@ -1,7 +1,7 @@
 "use client";
 
 import type { SlotRow } from "@/lib/queries";
-import { ActionModal, Button, TextInput } from "@jf/ui";
+import { ActionModal, Button, TextInput, cn, iconButtonClass } from "@jf/ui";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,8 +17,10 @@ type Props = {
   onRemove: (slotId: string) => Promise<void>;
 };
 
-const ICON_BUTTON =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-(--text-muted) transition-[color,background-color,transform] hover:bg-(--surface-200) hover:text-(--text) active:scale-90 disabled:cursor-not-allowed disabled:opacity-30";
+const ICON_BUTTON = cn(
+  iconButtonClass({ size: "md" }),
+  "transition-[color,background-color,transform] active:scale-90 disabled:cursor-not-allowed disabled:opacity-30"
+);
 
 /**
  * Edits an arc's slot template. Slots are defined once here and inherited by every

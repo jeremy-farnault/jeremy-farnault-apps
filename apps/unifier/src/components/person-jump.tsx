@@ -3,7 +3,7 @@
 import { searchPeopleAction } from "@/lib/actions";
 import type { PersonSearchRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, SearchInput, cn } from "@jf/ui";
+import { ActionModal, SearchInput, cn, iconButtonClass } from "@jf/ui";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -75,7 +75,10 @@ export function PersonJump() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Find a person"
-        className="flex h-11 w-11 items-center justify-center rounded-control text-(--text-secondary) transition-[background-color,transform] hover:bg-(--surface-200) active:scale-90"
+        className={cn(
+          iconButtonClass({ size: "md" }),
+          "transition-[background-color,transform] active:scale-90"
+        )}
       >
         <MagnifyingGlassIcon size={18} />
       </button>

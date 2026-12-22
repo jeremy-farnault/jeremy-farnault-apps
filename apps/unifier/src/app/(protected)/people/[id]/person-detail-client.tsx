@@ -22,7 +22,7 @@ import type { ArcRow, PersonRow, SetAsideRow, SlotRow, TouchRow } from "@/lib/qu
 import { normaliseLabel } from "@/lib/rebase";
 import { useTimeZone } from "@/lib/time-zone";
 import { unwrap } from "@jf/auth/action";
-import { TextInput, Textarea } from "@jf/ui";
+import { TextInput, Textarea, cn, iconButtonClass } from "@jf/ui";
 import { keyBetween } from "@jf/ui/ordering";
 import { ArrowLeftIcon, PencilSimpleIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -259,7 +259,10 @@ export function PersonDetailClient({
           type="button"
           onClick={() => setEditOpen(true)}
           aria-label={`Edit ${person.name}`}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150) hover:text-(--text)"
+          className={cn(
+            iconButtonClass(),
+            "text-(--text-subtle) transition-[color,background-color] hover:bg-(--surface-150)"
+          )}
         >
           <PencilSimpleIcon size={16} />
         </button>
