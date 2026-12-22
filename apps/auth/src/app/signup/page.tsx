@@ -77,7 +77,7 @@ function SignUpForm() {
         type="button"
         onClick={handleGoogleSignIn}
         disabled={loading}
-        className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-(--surface-200) px-3 text-sm font-medium text-(--text) shadow-sm disabled:opacity-50"
+        className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-(--surface-200) px-3 text-sm font-medium text-(--text) shadow-sm disabled:opacity-50"
       >
         <GoogleLogoIcon size={18} />
         Continue with Google
@@ -99,7 +99,7 @@ function SignUpForm() {
       <button
         type="submit"
         disabled={loading}
-        className="h-11 w-full rounded-[10px] bg-(--magenta-400) px-3 text-sm font-medium text-(--text-on-strong-hue) disabled:opacity-50"
+        className="h-11 w-full rounded-control bg-(--magenta-400) px-3 text-sm font-medium text-(--text-on-strong-hue) disabled:opacity-50"
       >
         {loading ? "Creating account…" : "Create account"}
       </button>
