@@ -109,13 +109,13 @@ function HoldingRow({
   ].filter(Boolean);
 
   return (
-    <li className="flex flex-col gap-1 rounded-[8px] bg-(--surface-150) px-2 py-1.5">
+    <li className="flex flex-col gap-1 rounded-control bg-(--surface-150) px-2 py-1.5">
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onEdit}
           aria-label={`Edit ${holding.name}`}
-          className="flex min-w-0 flex-1 flex-col items-start text-left rounded-md hover:bg-(--surface-200) px-1 -mx-1"
+          className="flex min-w-0 flex-1 flex-col items-start text-left rounded-control hover:bg-(--surface-200) px-1 -mx-1"
         >
           <span className="w-full truncate text-sm text-(--text)">{holding.name}</span>
           {details.length > 0 && (
@@ -147,7 +147,7 @@ function HoldingRow({
           type="button"
           onClick={save}
           aria-label={`Save ${holding.name}'s value`}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) ${dirty ? "" : "invisible"}`}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) ${dirty ? "" : "invisible"}`}
         >
           <CheckIcon size={16} />
         </button>
@@ -163,7 +163,7 @@ function HoldingRow({
             type="button"
             onClick={() => setShowHistory(!showHistory)}
             aria-expanded={showHistory}
-            className="flex shrink-0 items-center gap-1 rounded-md px-1 text-xs text-(--text-muted) hover:text-(--text)"
+            className="flex shrink-0 items-center gap-1 rounded-control px-1 text-xs text-(--text-muted) hover:text-(--text)"
           >
             <CaretRightIcon
               size={12}
@@ -380,7 +380,7 @@ export function PortfolioAccounts({
               key={account.id}
               id={accountAnchor(account.id)}
               style={{ borderLeft: `4px solid ${color}` }}
-              className="flex flex-col gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3 scroll-mt-4"
+              className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3 scroll-mt-4"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm font-medium text-(--text)">{account.name}</span>
@@ -406,7 +406,7 @@ export function PortfolioAccounts({
                   type="button"
                   onClick={() => handleStart(account)}
                   disabled={isStartPending}
-                  className="flex items-center justify-center gap-1.5 h-8 px-3 rounded-[8px] text-xs font-medium text-(--text) bg-(--surface-150) hover:bg-(--surface-200) transition-colors disabled:opacity-60"
+                  className="flex items-center justify-center gap-1.5 h-8 px-3 rounded-control text-xs font-medium text-(--text) bg-(--surface-150) hover:bg-(--surface-200) transition-colors disabled:opacity-60"
                 >
                   <ArrowCounterClockwiseIcon size={14} />
                   {startingId === account.id
@@ -449,7 +449,7 @@ export function PortfolioAccounts({
               <button
                 type="button"
                 onClick={() => openAdd(account)}
-                className="flex items-center gap-1 self-start h-7 px-3 rounded-[8px] text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
+                className="flex items-center gap-1 self-start h-7 px-3 rounded-control text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
               >
                 <PlusIcon size={12} />
                 Add holding

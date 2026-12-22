@@ -8,7 +8,7 @@ import { ArrowLeftIcon, CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { monthCloseHref } from "./month-close";
 
-const CARD = "flex flex-col gap-2 rounded-[16px] bg-(--lift-150) px-4 py-3";
+const CARD = "flex flex-col gap-2 rounded-card bg-(--lift-150) px-4 py-3";
 const LABEL = "text-xs font-medium text-(--text-muted)";
 
 /**
@@ -108,7 +108,7 @@ export function MonthCloseReport({ report, close }: { report: MonthReport; close
               <li key={`${gap.step}:${gap.id}:${gap.detail ?? ""}`}>
                 <Link
                   href={monthCloseHref(report.month, gap.step)}
-                  className="flex items-center gap-2 rounded-[8px] px-2 py-1.5 text-sm hover:bg-(--surface-200)"
+                  className="flex items-center gap-2 rounded-control px-2 py-1.5 text-sm hover:bg-(--surface-200)"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="font-medium text-(--text)">{gap.name}</span>

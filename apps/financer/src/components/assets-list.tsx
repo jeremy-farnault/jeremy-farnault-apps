@@ -7,7 +7,7 @@ function Rows({ rows, owed }: { rows: AssetRow[]; owed?: boolean }) {
       {rows.map(({ sourceId, name, currency, total }) => (
         <li
           key={sourceId ?? name}
-          className="flex items-center justify-between rounded-[12px] bg-(--lift-100) surface-blur px-4 py-3"
+          className="flex items-center justify-between rounded-card bg-(--lift-100) surface-blur px-4 py-3"
         >
           <span className="text-sm font-medium text-(--text)">{name}</span>
           <span className="text-sm font-semibold text-(--text)">

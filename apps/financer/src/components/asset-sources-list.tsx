@@ -211,7 +211,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
             <li
               key={source.id}
               style={{ borderLeft: `4px solid ${effectiveColor}` }}
-              className="flex flex-col gap-2 rounded-[12px] bg-(--lift-100) surface-blur p-3"
+              className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <button
@@ -246,7 +246,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
               {(entriesBySource.get(source.id) ?? []).map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between rounded-[8px] bg-(--surface-150) px-2 py-1"
+                  className="flex items-center justify-between rounded-control bg-(--surface-150) px-2 py-1"
                 >
                   <span className="text-sm text-(--text-secondary)">
                     {Math.abs(entry.value).toLocaleString("en-US", {
@@ -262,7 +262,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                         type="button"
                         onClick={() => openEditEntry(entry)}
                         aria-label="Edit entry"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                        className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
                       >
                         <PencilSimpleIcon size={14} />
                       </button>
@@ -270,7 +270,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                         type="button"
                         onClick={() => setDeletingEntryId(entry.id)}
                         aria-label="Delete entry"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                        className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
                       >
                         <TrashIcon size={14} />
                       </button>
@@ -283,7 +283,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                   type="button"
                   onClick={() => openEdit(source)}
                   aria-label="Edit source"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                  className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
                 >
                   <PencilSimpleIcon size={16} />
                 </button>
@@ -291,14 +291,14 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                   type="button"
                   onClick={() => setDeletingSource(source)}
                   aria-label="Delete source"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                  className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
                 >
                   <TrashIcon size={16} />
                 </button>
                 {source.kind === "holdings" ? (
                   <Link
                     href={`/?view=portfolio&sub=allocation&month=${month}`}
-                    className="ml-auto flex h-7 items-center gap-1 px-3 rounded-[8px] text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
+                    className="ml-auto flex h-7 items-center gap-1 px-3 rounded-control text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
                   >
                     Holdings
                     <ArrowRightIcon size={12} />
@@ -307,7 +307,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                   <button
                     type="button"
                     onClick={() => openLog(source)}
-                    className="ml-auto h-7 px-3 rounded-[8px] text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
+                    className="ml-auto h-7 px-3 rounded-control text-xs font-medium text-(--text-secondary) bg-(--surface-150) hover:bg-(--surface-200) transition-colors"
                   >
                     + Log
                   </button>

@@ -88,7 +88,7 @@ export function FlowField({
             onClick={save}
             disabled={isPending}
             aria-label={`Save ${name}'s net flow`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
           >
             <CheckIcon size={16} />
           </button>
@@ -98,7 +98,7 @@ export function FlowField({
             onClick={clear}
             disabled={isPending}
             aria-label={`Clear ${name}'s net flow`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
           >
             <XIcon size={14} />
           </button>

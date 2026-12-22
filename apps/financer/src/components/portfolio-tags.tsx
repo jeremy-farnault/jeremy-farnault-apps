@@ -340,7 +340,7 @@ function DimensionEditor({
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-(--text-secondary)">{title}</p>
-        <div className="flex gap-0.5 rounded-[8px] bg-(--surface-150) p-0.5">
+        <div className="flex gap-0.5 rounded-control bg-(--surface-150) p-0.5">
           {(["one", "split"] as const).map((mode) => (
             <button
               key={mode}
@@ -348,7 +348,7 @@ function DimensionEditor({
               onClick={() => setMode(mode)}
               aria-pressed={draft.mode === mode}
               className={cn(
-                "h-6 rounded-[6px] px-2 text-[11px] font-medium transition-colors",
+                "h-6 rounded-control px-2 text-[11px] font-medium transition-colors",
                 draft.mode === mode
                   ? "bg-(--primary) text-(--text-on-strong-hue)"
                   : "text-(--text-secondary) hover:bg-(--surface-200)"
@@ -398,7 +398,7 @@ function DimensionEditor({
                   onChange({ ...draft, rows: draft.rows.filter((r) => r.id !== row.id) })
                 }
                 aria-label="Remove row"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
               >
                 <MinusIcon size={14} />
               </button>
@@ -408,7 +408,7 @@ function DimensionEditor({
             <button
               type="button"
               onClick={() => onChange({ ...draft, rows: [...draft.rows, draftRow()] })}
-              className="flex h-7 items-center gap-1 rounded-[8px] bg-(--surface-150) px-3 text-xs font-medium text-(--text-secondary) hover:bg-(--surface-200)"
+              className="flex h-7 items-center gap-1 rounded-control bg-(--surface-150) px-3 text-xs font-medium text-(--text-secondary) hover:bg-(--surface-200)"
             >
               <PlusIcon size={12} />
               Add row

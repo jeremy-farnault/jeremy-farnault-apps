@@ -59,7 +59,7 @@ export function SpendingHeatmap({
                   {row.cells.map((cell) => (
                     <td
                       key={cell.month}
-                      className="h-6 min-w-6 rounded-[6px]"
+                      className="h-6 min-w-6 rounded-control"
                       style={{ backgroundColor: cellColor(color, cell.intensity) }}
                       title={
                         cell.amount === null

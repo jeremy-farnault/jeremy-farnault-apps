@@ -85,7 +85,7 @@ function AssetGrid({
         <li
           key={asset.id}
           id={assetAnchor(asset.id)}
-          className="flex flex-col gap-1.5 rounded-[12px] bg-(--lift-100) surface-blur p-3 scroll-mt-4"
+          className="flex flex-col gap-1.5 rounded-card bg-(--lift-100) surface-blur p-3 scroll-mt-4"
         >
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate text-sm font-medium text-(--text)">{asset.name}</span>
