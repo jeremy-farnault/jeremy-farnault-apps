@@ -11,6 +11,8 @@ import {
   Skeleton,
   TextInput,
   Textarea,
+  cn,
+  iconButtonClass,
   useImageField,
 } from "@jf/ui";
 import { MapPinIcon, XIcon } from "@phosphor-icons/react";
@@ -95,7 +97,10 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
               onClick={onClose}
               disabled={submitting}
               aria-label="Close dialog"
-              className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full text-(--text-muted) hover:text-(--text) disabled:cursor-not-allowed disabled:opacity-50"
+              className={cn(
+                iconButtonClass(),
+                "absolute top-4 right-4 disabled:cursor-not-allowed"
+              )}
             >
               <XIcon size={16} weight="bold" />
             </button>
@@ -176,7 +181,10 @@ export function SpotFormModal({ isOpen, onClose, location, categories }: SpotFor
                       disabled={submitting}
                       aria-label="Remove photo"
                       // dark-mode-fixed: a scrim chip over the photo, in both modes.
-                      className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:cursor-not-allowed"
+                      className={cn(
+                        iconButtonClass({ variant: "overlay" }),
+                        "absolute top-2 right-2 disabled:cursor-not-allowed"
+                      )}
                     >
                       <XIcon size={14} weight="bold" />
                     </button>
