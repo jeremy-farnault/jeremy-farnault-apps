@@ -20,7 +20,7 @@ import {
   parseLabels,
   splitSum,
 } from "@jf/financer-portfolio";
-import { ActionModal, Select, SelectItem, TextInput, cn } from "@jf/ui";
+import { ActionModal, Select, SelectItem, TextInput, cn, iconButtonClass } from "@jf/ui";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { type ReactNode, createContext, useContext, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -398,7 +398,7 @@ function DimensionEditor({
                   onChange({ ...draft, rows: draft.rows.filter((r) => r.id !== row.id) })
                 }
                 aria-label="Remove row"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                className={iconButtonClass()}
               >
                 <MinusIcon size={14} />
               </button>

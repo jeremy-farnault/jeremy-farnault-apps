@@ -10,14 +10,21 @@ import { CURRENCIES, SPENDING_CATEGORIES } from "@/lib/constants";
 import type { SpendingCategoryRow, SpendingEntryRow } from "@/lib/queries";
 import type { SpendingBreakdown as Breakdown, SpendingGroup } from "@/lib/view-data";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, ConfirmDialog, Select, SelectItem, TextInput, cn } from "@jf/ui";
+import {
+  ActionModal,
+  ConfirmDialog,
+  Select,
+  SelectItem,
+  TextInput,
+  cn,
+  iconButtonClass,
+} from "@jf/ui";
 import { formatAmount } from "@jf/ui/numbers";
 import { CaretDownIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-const iconButton =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)";
+const iconButton = iconButtonClass();
 
 /**
  * Month › Spending: the month's total, then one row per category ranked by amount, each drawn as

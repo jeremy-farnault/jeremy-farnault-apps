@@ -2,7 +2,7 @@
 
 import { clearFlow, setFlow } from "@/lib/actions";
 import { unwrap } from "@jf/auth/action";
-import { TextInput } from "@jf/ui";
+import { TextInput, iconButtonClass } from "@jf/ui";
 import { CheckIcon, XIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -88,7 +88,7 @@ export function FlowField({
             onClick={save}
             disabled={isPending}
             aria-label={`Save ${name}'s net flow`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+            className={iconButtonClass()}
           >
             <CheckIcon size={16} />
           </button>
@@ -98,7 +98,7 @@ export function FlowField({
             onClick={clear}
             disabled={isPending}
             aria-label={`Clear ${name}'s net flow`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200) hover:text-(--text)"
+            className={iconButtonClass()}
           >
             <XIcon size={14} />
           </button>

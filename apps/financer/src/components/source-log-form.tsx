@@ -1,7 +1,7 @@
 "use client";
 
 import { type ActionResult, unwrap } from "@jf/auth/action";
-import { Select, SelectItem, TextInput } from "@jf/ui";
+import { Select, SelectItem, TextInput, cn, iconButtonClass } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -146,7 +146,7 @@ export function SourceLogFields({
                 type="button"
                 onClick={() => form.removeRow(idx)}
                 aria-label="Remove row"
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) ${idx === 0 ? "invisible" : ""}`}
+                className={cn(iconButtonClass(), idx === 0 && "invisible")}
               >
                 <MinusIcon size={16} />
               </button>
