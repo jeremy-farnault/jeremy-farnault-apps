@@ -41,7 +41,7 @@ export function AppRoot({
         <ThemeScript />
       </head>
       <body
-        className={`${bricolage.variable} ${geistMono.variable} font-sans antialiased bg-(--surface-200) flex flex-col items-center justify-start`}
+        className={`${bricolage.variable} ${geistMono.variable} font-sans antialiased bg-(--ground) flex flex-col items-center justify-start`}
       >
         {children}
         <ThemedToaster {...toaster} />
