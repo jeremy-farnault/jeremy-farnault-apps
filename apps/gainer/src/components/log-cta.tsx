@@ -134,7 +134,7 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
       {/* Dual floating CTAs (idle) or countdown pill (running) */}
       {remaining !== null ? (
         <div
-          className="fixed bottom-[calc(2rem_+_env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2 flex items-center gap-3 h-14 px-6 rounded-xl vivid bg-(--primary) text-(--text-on-strong-hue) shadow-(--shadow-modal)"
+          className="fixed bottom-[calc(2rem_+_env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2 flex items-center gap-3 h-14 px-6 rounded-card vivid bg-(--primary) text-(--text-on-strong-hue) shadow-(--shadow-modal)"
           style={{ animation: "cta-slide-up 0.3s cubic-bezier(0.34,1.56,0.64,1) both" }}
         >
           <span className="text-sm font-semibold tabular-nums">
@@ -190,7 +190,7 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
                     setSelectedPreset(preset);
                     setCustomInput("");
                   }}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  className={`flex-1 py-2 rounded-control text-sm font-medium transition-colors cursor-pointer ${
                     selectedPreset === preset && !customInput
                       ? "bg-(--primary) text-(--text-on-strong-hue)"
                       : "bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200)"
@@ -257,7 +257,7 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
                       setSelected(exercise.name);
                       setIsNewExercise(false);
                     }}
-                    className={`text-left px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer ${
+                    className={`text-left px-3 py-2 rounded-control text-sm transition-colors cursor-pointer ${
                       selected === exercise.name && !isNewExercise
                         ? "bg-(--primary) text-(--text-on-strong-hue)"
                         : "hover:bg-(--surface-150) text-(--text)"
@@ -270,7 +270,7 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
                   <button
                     type="button"
                     onClick={handleSelectCustom}
-                    className="text-left px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer hover:bg-(--surface-150) text-(--text-secondary)"
+                    className="text-left px-3 py-2 rounded-control text-sm transition-colors cursor-pointer hover:bg-(--surface-150) text-(--text-secondary)"
                   >
                     Add &quot;{query.trim()}&quot; as custom
                   </button>
@@ -291,7 +291,7 @@ export function LogCta({ sessionId, exercises }: LogCtaProps) {
                   key={opt.value}
                   type="button"
                   onClick={() => setNewExerciseType(opt.value)}
-                  className={`text-left px-3 py-3 rounded-lg text-sm transition-colors cursor-pointer ${
+                  className={`text-left px-3 py-3 rounded-control text-sm transition-colors cursor-pointer ${
                     newExerciseType === opt.value
                       ? "bg-(--primary) text-(--text-on-strong-hue)"
                       : "bg-(--surface-150) hover:bg-(--surface-200) text-(--text)"
