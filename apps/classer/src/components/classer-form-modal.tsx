@@ -150,7 +150,7 @@ export function ClasserFormModal({ isOpen, onClose, onSuccess, classer }: Props)
                 <img
                   src={image.previewUrl}
                   alt="Preview"
-                  className="h-40 w-full rounded-[12px] object-cover"
+                  className="h-40 w-full rounded-card object-cover"
                 />
                 <button
                   type="button"
@@ -171,7 +171,7 @@ export function ClasserFormModal({ isOpen, onClose, onSuccess, classer }: Props)
                 accept={IMAGE_ACCEPT}
                 disabled={submitting}
                 onChange={image.pick}
-                className="text-sm text-(--text-secondary) file:mr-3 file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) file:cursor-pointer hover:file:bg-(--surface-200)"
+                className="text-sm text-(--text-secondary) file:mr-3 file:rounded-control file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) file:cursor-pointer hover:file:bg-(--surface-200)"
               />
             )}
           </div>

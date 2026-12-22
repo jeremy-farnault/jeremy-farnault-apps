@@ -90,7 +90,7 @@ export function ClasserDetailClient({ classer, items }: Props) {
 
         <header className="mb-6">
           {classer.imageUrl && (
-            <div className="relative mb-4 h-48 w-full overflow-hidden rounded-[22px]">
+            <div className="relative mb-4 h-48 w-full overflow-hidden rounded-card">
               <Image
                 src={classer.imageUrl}
                 alt={classer.name}
