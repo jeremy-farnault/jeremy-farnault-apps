@@ -254,15 +254,15 @@ export function UnifierClient({
     <main className="flex w-full flex-1 flex-col px-4 pb-floating">
       {orderedArcs.length > 0 && (
         <div className="flex justify-center pt-2">
-          <div className="flex gap-1 rounded-[12px] bg-(--lift-150) p-1">
+          <div className="flex gap-1 rounded-card bg-(--lift-150) p-1">
             <button
               type="button"
               onClick={() => setView("orbit")}
               aria-pressed={view === "orbit"}
               className={
                 view === "orbit"
-                  ? "flex items-center gap-1.5 rounded-[9px] bg-(--card) px-3 py-1.5 text-sm font-medium text-(--text)"
-                  : "flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-sm text-(--text-secondary) hover:text-(--text)"
+                  ? "flex items-center gap-1.5 rounded-control bg-(--card) px-3 py-1.5 text-sm font-medium text-(--text)"
+                  : "flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm text-(--text-secondary) hover:text-(--text)"
               }
             >
               <TargetIcon size={16} /> Orbit
@@ -273,8 +273,8 @@ export function UnifierClient({
               aria-pressed={view === "list"}
               className={
                 view === "list"
-                  ? "flex items-center gap-1.5 rounded-[9px] bg-(--card) px-3 py-1.5 text-sm font-medium text-(--text)"
-                  : "flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-sm text-(--text-secondary) hover:text-(--text)"
+                  ? "flex items-center gap-1.5 rounded-control bg-(--card) px-3 py-1.5 text-sm font-medium text-(--text)"
+                  : "flex items-center gap-1.5 rounded-control px-3 py-1.5 text-sm text-(--text-secondary) hover:text-(--text)"
               }
             >
               <ListIcon size={16} /> List

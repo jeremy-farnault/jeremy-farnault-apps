@@ -75,7 +75,7 @@ export function PersonJump() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Find a person"
-        className="flex h-11 w-11 items-center justify-center rounded-[10px] text-(--text-secondary) transition-[background-color,transform] hover:bg-(--surface-200) active:scale-90"
+        className="flex h-11 w-11 items-center justify-center rounded-control text-(--text-secondary) transition-[background-color,transform] hover:bg-(--surface-200) active:scale-90"
       >
         <MagnifyingGlassIcon size={18} />
       </button>
@@ -137,7 +137,7 @@ export function PersonJump() {
                         onClick={() => go(person)}
                         onMouseEnter={() => setActive(i)}
                         className={cn(
-                          "flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-2 text-left transition-colors",
+                          "flex min-h-11 w-full items-center gap-2.5 rounded-control px-2 text-left transition-colors",
                           i === active ? "bg-(--surface-150)" : "hover:bg-(--surface-150)"
                         )}
                       >

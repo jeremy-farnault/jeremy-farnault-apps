@@ -46,7 +46,7 @@ export function CriticalFlag({ important, flaggedAt, onToggle }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[12px] bg-(--red-100) px-3 py-2">
+    <div className="flex flex-wrap items-center gap-3 rounded-card bg-(--red-100) px-3 py-2">
       <SealWarningIcon size={20} weight="fill" className="shrink-0 text-(--red-500)" />
       <div className="flex flex-1 flex-col">
         <span className="text-sm font-semibold text-(--red-600)">Critical</span>
@@ -61,7 +61,7 @@ export function CriticalFlag({ important, flaggedAt, onToggle }: Props) {
         onClick={() => void toggle()}
         disabled={busy}
         aria-pressed
-        className="min-h-11 shrink-0 rounded-[10px] px-3 text-xs font-medium text-(--red-600) transition-[background-color,transform] hover:bg-(--critical-hover) active:scale-95 disabled:opacity-50"
+        className="min-h-11 shrink-0 rounded-control px-3 text-xs font-medium text-(--red-600) transition-[background-color,transform] hover:bg-(--critical-hover) active:scale-95 disabled:opacity-50"
       >
         Resolved
       </button>
