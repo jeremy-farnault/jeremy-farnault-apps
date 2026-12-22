@@ -47,7 +47,7 @@ export function SelectionPopup({
               type="button"
               onClick={() => !actionDisabled && onAction(poi)}
               disabled={actionDisabled}
-              className="w-full rounded-lg bg-(--hud-ink)/10 hover:bg-(--hud-ink)/20 disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold py-1.5 transition-colors"
+              className="w-full rounded-control bg-(--hud-ink)/10 hover:bg-(--hud-ink)/20 disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold py-1.5 transition-colors"
             >
               {actionLabel}
             </button>
@@ -60,7 +60,7 @@ export function SelectionPopup({
           type="button"
           onClick={() => !disabled && onGoHere(poi)}
           disabled={disabled}
-          className="w-full rounded-lg bg-(--hud-danger) hover:bg-(--hud-danger-hover) disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold py-1.5 transition-colors"
+          className="w-full rounded-control bg-(--hud-danger) hover:bg-(--hud-danger-hover) disabled:opacity-40 disabled:cursor-not-allowed text-(--hud-ink) text-xs font-semibold py-1.5 transition-colors"
         >
           {isHome ? "Go home" : "Go here"}
         </button>
