@@ -52,6 +52,8 @@ export const photo = pgTable(
     credit: text("credit").notNull(),
     // Where the photo was found, for takedowns.
     source: text("source"),
+    // The account that uploaded it; null for photos the admin seeded.
+    uploadedBy: text("uploaded_by"),
     status: photoStatusEnum("status").notNull().default("live"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

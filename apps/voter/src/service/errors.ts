@@ -10,7 +10,9 @@ export class VoterError extends Error {
       | "not_a_person"
       | "minor"
       | "duplicate"
-      | "age_unconfirmed",
+      | "age_unconfirmed"
+      | "photo_limit"
+      | "unsafe_photo",
     message: string
   ) {
     super(message);

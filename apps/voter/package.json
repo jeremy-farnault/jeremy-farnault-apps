@@ -16,8 +16,10 @@
     "seed": "tsx --env-file-if-exists=.env scripts/seed.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-rekognition": "^3.0.0",
     "@jf/app-shell": "workspace:*",
     "@jf/auth": "workspace:*",
+    "@jf/storage": "workspace:*",
     "@jf/ui": "workspace:*",
     "@neondatabase/serverless": "^0.10.4",
     "@phosphor-icons/react": "^2.1.7",

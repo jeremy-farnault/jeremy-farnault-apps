@@ -14,7 +14,7 @@ import {
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { INITIAL_RATING, rateVote } from "../rating/glicko2";
-import type { Clock, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
+import type { Clock, PhotoStore, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
 import { VoterError } from "./errors";
 import { pairKey, pickPair } from "./matchmaking";
 import { POOLS, matchesRule } from "./pools";
@@ -30,10 +30,20 @@ export interface VoterServiceDeps {
   clock: Clock;
   wikidata: WikidataAdapter;
   safetyCheck: SafetyCheckAdapter;
+  photoStore: PhotoStore;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
   /** Defaults to SETTINGS.leaderboard.minVotes; tests lower it. */
   minLeaderboardVotes?: number;
+}
+
+export interface NewPhoto {
+  userId: string;
+  personId: string;
+  image: Uint8Array;
+  contentType: string;
+  credit: string;
+  source?: string | null;
 }
 
 /** A Wikidata search result, and whether Voter already has them. */
@@ -175,6 +185,8 @@ export function createVoterService({
   db,
   clock,
   wikidata,
+  safetyCheck,
+  photoStore,
   random = Math.random,
   minLeaderboardVotes = SETTINGS.leaderboard.minVotes,
 }: VoterServiceDeps) {
@@ -604,6 +616,46 @@ export function createVoterService({
         .set({ status: "rejected", rejectionReason: reason })
         .where(eq(person.id, personId));
       await syncMembership(personId);
+    },
+
+    /**
+     * A signed-in user adds a photo of an approved person. It goes live as soon as it passes
+     * the automated safety check; a failing photo is never stored.
+     */
+    async addPhoto({ userId, personId, image, contentType, credit, source = null }: NewPhoto) {
+      const [found] = await db
+        .select({ id: person.id })
+        .from(person)
+        .where(and(eq(person.id, personId), eq(person.status, "approved")));
+      if (!found) throw new VoterError("unknown_person", "No such person");
+
+      const [mine] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(photo)
+        .where(and(eq(photo.personId, personId), eq(photo.uploadedBy, userId)));
+      if ((mine?.count ?? 0) >= SETTINGS.photos.perPersonPerUser) {
+        throw new VoterError(
+          "photo_limit",
+          `You can add up to ${SETTINGS.photos.perPersonPerUser} photos of each person`
+        );
+      }
+
+      const verdict = await safetyCheck.check(image);
+      if (!verdict.ok) throw new VoterError("unsafe_photo", verdict.reason);
+
+      const url = await photoStore.put(image, contentType, userId);
+      const [saved] = await db
+        .insert(photo)
+        .values({
+          personId,
+          url,
+          credit: credit.trim(),
+          source: source?.trim() || null,
+          uploadedBy: userId,
+          createdAt: clock.now(),
+        })
+        .returning({ id: photo.id, url: photo.url });
+      return saved;
     },
 
     /** The pools a voter can pick from, in display order. */
