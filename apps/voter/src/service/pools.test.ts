@@ -35,10 +35,10 @@ describe("Pools by rules", () => {
     ]);
 
     for (let i = 0; i < 20; i++) {
-      const m = await service.nextMatchup("female");
+      const m = await service.nextMatchup("female", "device-1");
       expect([m?.left.name, m?.right.name]).not.toContain("Person 3");
     }
-    await expect(service.nextMatchup("male")).resolves.toBeNull();
+    await expect(service.nextMatchup("male", "device-1")).resolves.toBeNull();
   });
 
   it("keeps a vote in one pool from changing the rating in another", async () => {
@@ -47,7 +47,7 @@ describe("Pools by rules", () => {
       seedPerson(1, { gender: "female" }),
       seedPerson(2, { gender: "female" }),
     ]);
-    const m = await service.nextMatchup("female");
+    const m = await service.nextMatchup("female", "device-1");
     if (!m) throw new Error("no matchup");
 
     await service.castVote({

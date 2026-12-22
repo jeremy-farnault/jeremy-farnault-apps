@@ -9,29 +9,37 @@ import { cookies } from "next/headers";
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
-/** Votes for one side of a matchup and returns the next one. */
+/** Votes for one side of a matchup, or skips it, and returns the next one. */
 export async function voteAction(
   matchup: Matchup,
-  pick: "left" | "right"
+  pick: "left" | "right" | "skip"
 ): Promise<Matchup | null> {
   const voterId = await currentVoterId();
+  if (!voterId) return null;
   const service = voterService();
-  if (voterId) {
-    const [winner, loser] =
-      pick === "left" ? [matchup.left, matchup.right] : [matchup.right, matchup.left];
-    try {
+  const { left, right, poolSlug } = matchup;
+  try {
+    if (pick === "skip") {
+      await service.skipMatchup({
+        voterId,
+        poolSlug,
+        left: { personId: left.personId, photoId: left.photo.id },
+        right: { personId: right.personId, photoId: right.photo.id },
+      });
+    } else {
+      const [winner, loser] = pick === "left" ? [left, right] : [right, left];
       await service.castVote({
         voterId,
-        poolSlug: matchup.poolSlug,
+        poolSlug,
         winner: { personId: winner.personId, photoId: winner.photo.id },
         loser: { personId: loser.personId, photoId: loser.photo.id },
       });
-    } catch (error) {
-      // A stale matchup (a photo removed meanwhile) just moves on to a fresh one.
-      if (!(error instanceof VoterError)) throw error;
     }
+  } catch (error) {
+    // A stale matchup (a photo removed meanwhile) just moves on to a fresh one.
+    if (!(error instanceof VoterError)) throw error;
   }
-  return service.nextMatchup(matchup.poolSlug);
+  return service.nextMatchup(poolSlug, voterId);
 }
 
 /** Remembers the pool this device votes in. */

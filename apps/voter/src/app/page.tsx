@@ -1,6 +1,7 @@
 import { MatchupView } from "@/components/matchup-view";
 import { PoolPicker } from "@/components/pool-picker";
 import { POOL_COOKIE } from "@/lib/pool-cookie";
+import { currentVoterId } from "@/lib/voter-id";
 import { voterService } from "@/service";
 import { DEFAULT_POOL } from "@/service/pools";
 import { cookies } from "next/headers";
@@ -15,7 +16,9 @@ export default async function HomePage() {
   const current = pools.some((p) => p.slug === remembered)
     ? (remembered ?? DEFAULT_POOL)
     : DEFAULT_POOL;
-  const matchup = await service.nextMatchup(current);
+  // The middleware gives every device an id before this renders.
+  const voterId = (await currentVoterId()) ?? "";
+  const matchup = await service.nextMatchup(current, voterId);
 
   return (
     <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
@@ -28,7 +31,7 @@ export default async function HomePage() {
         <MatchupView key={current} initial={matchup} />
       ) : (
         <p className="py-16 text-center text-(--text-subtle)">
-          Nobody to vote on yet. Check back soon.
+          Nothing left to vote on here. Check back soon.
         </p>
       )}
     </main>

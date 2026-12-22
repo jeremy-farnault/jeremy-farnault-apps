@@ -15,6 +15,13 @@
       "when": 1797961772973,
       "tag": "0001_pool_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797961897804,
+      "tag": "0002_skips",
+      "breakpoints": true
     }
   ]
 }

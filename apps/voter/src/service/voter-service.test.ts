@@ -19,7 +19,7 @@ describe("Swipe loop", () => {
     const { service } = await testService();
     await service.seedPeople([seedPerson(1), seedPerson(2)]);
 
-    const matchup = await service.nextMatchup("mixed");
+    const matchup = await service.nextMatchup("mixed", "device-1");
 
     expect(matchup).not.toBeNull();
     expect(matchup?.left.personId).not.toBe(matchup?.right.personId);
@@ -30,7 +30,7 @@ describe("Swipe loop", () => {
   it("raises the winner and lowers the loser", async () => {
     const { service } = await testService();
     await service.seedPeople([seedPerson(1), seedPerson(2)]);
-    const matchup = await service.nextMatchup("mixed");
+    const matchup = await service.nextMatchup("mixed", "device-1");
     if (!matchup) throw new Error("no matchup");
     const { left, right } = matchup;
 
@@ -54,7 +54,7 @@ describe("Swipe loop", () => {
     await service.seedPeople([seedPerson(1), seedPerson(2), seedPerson(3, { photos: [] })]);
 
     for (let i = 0; i < 20; i++) {
-      const matchup = await service.nextMatchup("mixed");
+      const matchup = await service.nextMatchup("mixed", "device-1");
       expect([matchup?.left.name, matchup?.right.name]).not.toContain("Person 3");
     }
   });
@@ -63,13 +63,13 @@ describe("Swipe loop", () => {
     const { service } = await testService();
     await service.seedPeople([seedPerson(1)]);
 
-    await expect(service.nextMatchup("mixed")).resolves.toBeNull();
+    await expect(service.nextMatchup("mixed", "device-1")).resolves.toBeNull();
   });
 
   it("refuses a vote whose photo belongs to someone else", async () => {
     const { service } = await testService();
     await service.seedPeople([seedPerson(1), seedPerson(2)]);
-    const matchup = await service.nextMatchup("mixed");
+    const matchup = await service.nextMatchup("mixed", "device-1");
     if (!matchup) throw new Error("no matchup");
     const { left, right } = matchup;
 
@@ -97,7 +97,7 @@ describe("Swipe loop", () => {
 
     const urls = new Set<string>();
     for (let i = 0; i < 40; i++) {
-      const matchup = await service.nextMatchup("mixed");
+      const matchup = await service.nextMatchup("mixed", "device-1");
       for (const side of [matchup?.left, matchup?.right]) {
         if (side?.name === "Person 1") urls.add(side.photo.url);
       }

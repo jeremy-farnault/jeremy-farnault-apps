@@ -4,9 +4,10 @@ import * as schema from "../db/schema";
 import { INITIAL_RATING, rateVote } from "../rating/glicko2";
 import type { Clock, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
 import { VoterError } from "./errors";
+import { pairKey, pickPair } from "./matchmaking";
 import { POOLS, matchesRule } from "./pools";
 
-const { entry, person, photo, pool, vote } = schema;
+const { entry, person, photo, pool, skip, vote } = schema;
 
 /** Any Postgres driver Drizzle supports: Neon in the app, PGlite in tests. */
 export type VoterDb = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -16,6 +17,8 @@ export interface VoterServiceDeps {
   clock: Clock;
   wikidata: WikidataAdapter;
   safetyCheck: SafetyCheckAdapter;
+  /** Defaults to Math.random; tests may pin it. */
+  random?: () => number;
 }
 
 /** A person as an admin seeds them: already approved, with photos already found. */
@@ -42,6 +45,13 @@ export interface Matchup {
   right: MatchupSide;
 }
 
+export interface SkipMatchup {
+  voterId: string;
+  poolSlug: string;
+  left: { personId: string; photoId: string };
+  right: { personId: string; photoId: string };
+}
+
 export interface CastVote {
   voterId: string;
   poolSlug: string;
@@ -53,7 +63,7 @@ export interface CastVote {
  * Everything Voter does, in one module: routes and pages call this and nothing below it.
  * Tests drive the same interface against a real schema in memory.
  */
-export function createVoterService({ db, clock }: VoterServiceDeps) {
+export function createVoterService({ db, clock, random = Math.random }: VoterServiceDeps) {
   async function poolBySlug(slug: string) {
     const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
     if (!found) throw new VoterError("unknown_pool", `No pool "${slug}"`);
@@ -161,11 +171,19 @@ export function createVoterService({ db, clock }: VoterServiceDeps) {
       return ids;
     },
 
-    /** Two different people from the pool, each with one of their live photos. */
-    async nextMatchup(poolSlug: string): Promise<Matchup | null> {
+    /**
+     * The next pair for this voter: under-voted people first, opponents mostly close in
+     * rating, never a pair they already voted on or skipped. Null when there's none left.
+     */
+    async nextMatchup(poolSlug: string, voterId: string): Promise<Matchup | null> {
       const target = await poolBySlug(poolSlug);
-      const pair = await db
-        .select({ personId: person.id, name: person.name })
+      const candidates = await db
+        .select({
+          personId: person.id,
+          name: person.name,
+          rating: entry.rating,
+          deviation: entry.deviation,
+        })
         .from(entry)
         .innerJoin(person, eq(person.id, entry.personId))
         .where(
@@ -179,19 +197,41 @@ export function createVoterService({ db, clock }: VoterServiceDeps) {
                 .where(and(eq(photo.personId, person.id), eq(photo.status, "live")))
             )
           )
-        )
-        .orderBy(sql`random()`)
-        .limit(2);
+        );
 
-      const [a, b] = pair;
-      if (!a || !b) return null;
+      const mine = (table: typeof vote | typeof skip) =>
+        and(eq(table.voterId, voterId), eq(table.poolId, target.id));
+      const [voted, skipped] = await Promise.all([
+        db.select({ a: vote.winnerId, b: vote.loserId }).from(vote).where(mine(vote)),
+        db.select({ a: skip.leftId, b: skip.rightId }).from(skip).where(mine(skip)),
+      ]);
+      const seen = new Set([...voted, ...skipped].map((p) => pairKey(p.a, p.b)));
+
+      const pair = pickPair(candidates, seen, random);
+      if (!pair) return null;
+      // Which side each person lands on is random too.
+      const [a, b] = random() < 0.5 ? pair : [pair[1], pair[0]];
       const [photoA, photoB] = await Promise.all([livePhoto(a.personId), livePhoto(b.personId)]);
       if (!photoA || !photoB) return null;
       return {
         poolSlug,
-        left: { ...a, photo: photoA },
-        right: { ...b, photo: photoB },
+        left: { personId: a.personId, name: a.name, photo: photoA },
+        right: { personId: b.personId, name: b.name, photo: photoB },
       };
+    },
+
+    /** Moves past a matchup without voting: no rating changes, and the pair won't come back. */
+    async skipMatchup({ voterId, poolSlug, left, right }: SkipMatchup) {
+      const target = await poolBySlug(poolSlug);
+      await db.insert(skip).values({
+        voterId,
+        poolId: target.id,
+        leftId: left.personId,
+        rightId: right.personId,
+        leftPhotoId: left.photoId,
+        rightPhotoId: right.photoId,
+        createdAt: clock.now(),
+      });
     },
 
     /** Records one vote and updates both people's ratings in that pool. */
