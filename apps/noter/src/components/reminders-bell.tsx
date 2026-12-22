@@ -2,7 +2,7 @@
 
 import { updateReminder } from "@/lib/reminder-actions";
 import { unwrap } from "@jf/auth/action";
-import { cn } from "@jf/ui";
+import { cn, iconButtonClass } from "@jf/ui";
 import { BellIcon, CheckIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -113,9 +113,9 @@ export function RemindersBell() {
           type="button"
           aria-label="Reminders"
           className={cn(
-            "relative flex h-10 w-10 items-center justify-center rounded-full",
-            "bg-(--lift-150) text-(--text-secondary)",
-            "hover:bg-(--surface-200) hover:text-(--text)"
+            // Round, like the other header buttons (the app switcher, the user menu).
+            iconButtonClass({ size: "md", variant: "soft" }),
+            "rounded-full"
           )}
         >
           <BellIcon size={20} />
