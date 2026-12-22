@@ -1,18 +1,31 @@
 import { MatchupView } from "@/components/matchup-view";
+import { PoolPicker } from "@/components/pool-picker";
+import { POOL_COOKIE } from "@/lib/pool-cookie";
 import { voterService } from "@/service";
+import { DEFAULT_POOL } from "@/service/pools";
+import { cookies } from "next/headers";
 
 // A fresh random matchup on every visit.
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const matchup = await voterService().nextMatchup("mixed");
+  const service = voterService();
+  const pools = await service.listPools();
+  const remembered = (await cookies()).get(POOL_COOKIE)?.value;
+  const current = pools.some((p) => p.slug === remembered)
+    ? (remembered ?? DEFAULT_POOL)
+    : DEFAULT_POOL;
+  const matchup = await service.nextMatchup(current);
+
   return (
     <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
+      <PoolPicker pools={pools} current={current} />
       <p className="text-center text-sm text-(--text-subtle)">
         Who's better looking? Swipe or tap to vote.
       </p>
       {matchup ? (
-        <MatchupView initial={matchup} />
+        // Keyed by pool, so switching pools starts from the server's fresh matchup.
+        <MatchupView key={current} initial={matchup} />
       ) : (
         <p className="py-16 text-center text-(--text-subtle)">
           Nobody to vote on yet. Check back soon.

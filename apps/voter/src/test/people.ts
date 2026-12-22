@@ -14,3 +14,11 @@ export function seedPerson(n: number, overrides: Partial<SeedPerson> = {}): Seed
     ...overrides,
   };
 }
+
+/** Seeds people and returns their ids in the same order. */
+export async function seed(
+  service: { seedPeople(people: SeedPerson[]): Promise<{ personId: string }[]> },
+  people: SeedPerson[]
+): Promise<string[]> {
+  return (await service.seedPeople(people)).map((p) => p.personId);
+}

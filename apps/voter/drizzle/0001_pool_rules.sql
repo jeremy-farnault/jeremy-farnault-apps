@@ -1,0 +1,1 @@
+ALTER TABLE "pool" ADD COLUMN "rule" jsonb DEFAULT '{}'::jsonb NOT NULL;

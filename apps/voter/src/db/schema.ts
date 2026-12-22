@@ -3,6 +3,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -10,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { PoolRule } from "../service/pools";
 
 // Voter's tables. They live in Voter's own Neon project, never in the shared @jf/db schema,
 // so the app can leave the monorepo at launch with its data untouched.
@@ -55,6 +57,8 @@ export const pool = pgTable("pool", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
+  // Who belongs: see PoolRule. People join and leave as their data changes.
+  rule: jsonb("rule").$type<PoolRule>().notNull().default({}),
 });
 
 /** A person within a pool: that pool's Glicko-2 rating. */
