@@ -105,6 +105,28 @@ export const vote = pgTable(
   },
   (table) => [
     index("vote_pool_id_created_at_idx").on(table.poolId, table.createdAt),
-    index("vote_voter_id_idx").on(table.voterId),
+    index("vote_voter_id_pool_id_idx").on(table.voterId, table.poolId),
   ]
+);
+
+/** A matchup a voter skipped: no rating change, but the pair isn't offered to them again. */
+export const skip = pgTable(
+  "skip",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    voterId: text("voter_id").notNull(),
+    poolId: uuid("pool_id")
+      .notNull()
+      .references(() => pool.id, { onDelete: "cascade" }),
+    leftId: uuid("left_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    rightId: uuid("right_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    leftPhotoId: uuid("left_photo_id").references(() => photo.id, { onDelete: "set null" }),
+    rightPhotoId: uuid("right_photo_id").references(() => photo.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("skip_voter_id_pool_id_idx").on(table.voterId, table.poolId)]
 );

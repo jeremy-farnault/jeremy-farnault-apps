@@ -55,6 +55,7 @@ export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db"
     clock,
     wikidata: overrides.wikidata ?? fakeWikidata(),
     safetyCheck: overrides.safetyCheck ?? passingSafetyCheck,
+    ...(overrides.random && { random: overrides.random }),
   });
   return { service, db, client, clock };
 }

@@ -2,21 +2,22 @@
 
 import { voteAction } from "@/app/actions";
 import type { Matchup, MatchupSide } from "@/service";
+import { Button } from "@jf/ui";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 /** How far a horizontal drag must travel to count as a swipe, in pixels. */
 const SWIPE_DISTANCE = 60;
 
-type Pick = "left" | "right";
+type Pick = "left" | "right" | "skip";
 
 /**
  * Two people side by side. Swiping left votes for the left one, swiping right for the right
- * one; tapping a card or pressing an arrow key does the same.
+ * one, swiping up skips; tapping a card or pressing an arrow key does the same.
  */
 export function MatchupView({ initial }: { initial: Matchup }) {
   const [matchup, setMatchup] = useState<Matchup | null>(initial);
   const [isPending, startTransition] = useTransition();
-  const dragStart = useRef<number | null>(null);
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
 
   const pick = (side: Pick) => {
     if (!matchup || isPending) return;
@@ -33,6 +34,7 @@ export function MatchupView({ initial }: { initial: Matchup }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "ArrowLeft") pickRef.current("left");
       if (event.key === "ArrowRight") pickRef.current("right");
+      if (event.key === "ArrowUp") pickRef.current("skip");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -41,26 +43,34 @@ export function MatchupView({ initial }: { initial: Matchup }) {
   if (!matchup) return <EmptyState />;
 
   return (
-    <div
-      className={`grid w-full touch-pan-y grid-cols-2 gap-3 transition-opacity ${
-        isPending ? "opacity-60" : ""
-      }`}
-      onPointerDown={(event) => {
-        dragStart.current = event.clientX;
-      }}
-      onPointerUp={(event) => {
-        if (dragStart.current === null) return;
-        const distance = event.clientX - dragStart.current;
-        dragStart.current = null;
-        if (distance <= -SWIPE_DISTANCE) pick("left");
-        else if (distance >= SWIPE_DISTANCE) pick("right");
-      }}
-      onPointerCancel={() => {
-        dragStart.current = null;
-      }}
-    >
-      <Card side={matchup.left} onPick={() => pick("left")} disabled={isPending} />
-      <Card side={matchup.right} onPick={() => pick("right")} disabled={isPending} />
+    <div className="flex w-full flex-col items-center gap-3">
+      <div
+        className={`grid w-full touch-pan-y grid-cols-2 gap-3 transition-opacity ${
+          isPending ? "opacity-60" : ""
+        }`}
+        onPointerDown={(event) => {
+          dragStart.current = { x: event.clientX, y: event.clientY };
+        }}
+        onPointerUp={(event) => {
+          if (dragStart.current === null) return;
+          const dx = event.clientX - dragStart.current.x;
+          const dy = event.clientY - dragStart.current.y;
+          dragStart.current = null;
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            if (dx <= -SWIPE_DISTANCE) pick("left");
+            else if (dx >= SWIPE_DISTANCE) pick("right");
+          } else if (dy <= -SWIPE_DISTANCE) pick("skip");
+        }}
+        onPointerCancel={() => {
+          dragStart.current = null;
+        }}
+      >
+        <Card side={matchup.left} onPick={() => pick("left")} disabled={isPending} />
+        <Card side={matchup.right} onPick={() => pick("right")} disabled={isPending} />
+      </div>
+      <Button variant="ghost" size="sm" onClick={() => pick("skip")} disabled={isPending}>
+        Skip
+      </Button>
     </div>
   );
 }
@@ -101,7 +111,7 @@ function Card({
 function EmptyState() {
   return (
     <p className="py-16 text-center text-(--text-subtle)">
-      Nobody to vote on yet. Check back soon.
+      Nothing left to vote on here. Check back soon.
     </p>
   );
 }
