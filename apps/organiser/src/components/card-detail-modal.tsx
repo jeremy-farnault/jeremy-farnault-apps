@@ -12,6 +12,7 @@ import {
   Switch,
   TextInput,
   cn,
+  iconButtonClass,
 } from "@jf/ui";
 import {
   EDITOR_PROSE_CLASS,
@@ -119,7 +120,7 @@ export function CardDetailModal({
             type="button"
             aria-label="Delete card"
             onClick={() => setConfirmingDelete(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-(--text-muted) hover:text-(--red-500)"
+            className={iconButtonClass({ tone: "danger" })}
           >
             <TrashIcon size={16} />
           </button>
