@@ -13,7 +13,16 @@ import {
 } from "@/lib/item-actions";
 import { type Tag, getUserTags } from "@/lib/tag-actions";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, ConfirmDialog, DatePicker, Switch, TextInput, uploadImage } from "@jf/ui";
+import {
+  ActionModal,
+  ConfirmDialog,
+  DatePicker,
+  Switch,
+  TextInput,
+  cn,
+  iconButtonClass,
+  uploadImage,
+} from "@jf/ui";
 import { today } from "@jf/ui/dates";
 import { extractPlainText } from "@jf/ui/rich-text";
 import {
@@ -252,7 +261,7 @@ export function ItemFormModal({ isOpen, itemId, onClose, onSaved }: Props) {
               aria-label="Delete post"
               disabled={busy}
               onClick={() => setConfirmingDelete(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-(--red-500) hover:text-(--red-600) disabled:opacity-50"
+              className={cn(iconButtonClass({ tone: "danger" }), "text-(--red-500)")}
             >
               <TrashIcon size={16} weight="bold" />
             </button>

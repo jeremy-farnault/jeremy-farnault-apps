@@ -8,7 +8,14 @@ import {
   setTagColorAction,
 } from "@/lib/tag-actions";
 import { unwrap } from "@jf/auth/action";
-import { Button, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
+import {
+  Button,
+  COLOR_PALETTE,
+  ColorPicker,
+  ConfirmDialog,
+  TextInput,
+  iconButtonClass,
+} from "@jf/ui";
 import { PaletteIcon, TrashIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -106,7 +113,7 @@ function TagRow({
           aria-label="Set color"
           disabled={disabled}
           onClick={() => setColorOpen((v) => !v)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200)"
+          className={iconButtonClass()}
         >
           {tag.color ? (
             <span
@@ -138,7 +145,7 @@ function TagRow({
           aria-label={`Delete ${tag.name}`}
           disabled={disabled}
           onClick={() => setConfirmDelete(true)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-muted) hover:bg-(--surface-200) hover:text-(--red-500)"
+          className={iconButtonClass({ tone: "danger" })}
         >
           <TrashIcon size={16} />
         </button>
