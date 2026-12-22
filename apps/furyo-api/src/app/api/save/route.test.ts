@@ -40,7 +40,7 @@ function loggedInAs(userId: string | null) {
 }
 
 // A save from a newer game than the vendored logic: stored on its version alone.
-const ken = { version: 12, name: "Ken", stats: { belly: 80 } };
+const ken = { version: 999, name: "Ken", stats: { belly: 80 } };
 
 beforeEach(async () => {
   mockedGetSession.mockReset();

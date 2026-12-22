@@ -58,12 +58,17 @@ export type GameEvent =
   | { type: 'loanRepaid'; amount: number; repaid: number; at: number }
   /** He graduated: what he became (careers ticket 01). */
   | { type: 'graduated'; career: CareerId; at: number }
+  /** The running stance's mini-game was played (mini-games ticket 01): `gained` is the top-up to what it gave so far. */
+  | { type: 'miniGamePlayed'; stance: StanceId; score: number; gained: number; at: number }
   | { type: 'commandRefused'; command: Command; reason: RefusalReason; at: number }
 
 export type RefusalReason =
   | 'gameOver'
   | 'noneLeft'
   | 'stanceRunning'
+  | 'noMiniGame'
+  | 'alreadyPlayed'
+  | 'badScore'
   | 'noStance'
   | 'notEnoughYen'
   | 'emptyCart'
@@ -101,6 +106,8 @@ export type Command =
   | { type: 'buy'; cart: Cart }
   | { type: 'startStance'; stance: StanceId; duration: DurationId }
   | { type: 'stopStance' }
+  /** The running stance's mini-game finished with `score`, 0 to 1 (trusted). */
+  | { type: 'playMiniGame'; score: number }
   /** Ends sleep early, at the early-wake cost. */
   | { type: 'wakeUp' }
   /**
@@ -243,6 +250,26 @@ export function cartTotal(cart: Cart): number {
   let total = 0
   for (const [item, count] of Object.entries(cart) as [ItemId, number][]) total += balance.items[item].price * count
   return total
+}
+
+/** Whether a stance has a mini-game (mini-games ticket 01). */
+export function hasMiniGame(stance: StanceId): boolean {
+  return (balance.miniGames.stances as readonly StanceId[]).includes(stance)
+}
+
+/**
+ * The share of its gain a stance pays: all of it without a mini-game; with one,
+ * `unplayed` until played, then up to all of it with a perfect score.
+ */
+export function gainShare(stance: Pick<ActiveStance, 'id' | 'score'>): number {
+  if (!hasMiniGame(stance.id)) return 1
+  const { unplayed } = balance.miniGames
+  return stance.score === null ? unplayed : unplayed + (1 - unplayed) * stance.score
+}
+
+/** The stars a mini-game's score earns, 1 to 3. */
+export function starsFor(score: number): number {
+  return balance.miniGames.stars.filter((needed) => score >= needed).length
 }
 
 /** What a stance gives and costs in all, for one duration. */
@@ -551,7 +578,7 @@ function run(state: FuryoState, until: number, events: GameEvent[]): FuryoState 
     const { gain: gainTotal, cost: costTotal } = stanceTotals(stance.id, stance.duration)
     const p0 = fraction(stance, from)
     const p1 = fraction(stance, until)
-    stats[gain] = clampStat(gain, stats[gain] + gainTotal * (backLoaded(p1) - backLoaded(p0)))
+    stats[gain] = clampStat(gain, stats[gain] + gainTotal * gainShare(stance) * (backLoaded(p1) - backLoaded(p0)))
     const costRate = costTotal / (stance.endsAt - stance.startedAt)
     if (isVital(cost)) crossing(cost, stats[cost], costRate, from, until, events)
     stats[cost] = clampStat(cost, stats[cost] - costTotal * (p1 - p0))
@@ -608,7 +635,7 @@ function endStance(state: FuryoState, completed: boolean, at: number, events: Ga
     type: 'stanceEnded',
     stance: stance.id,
     completed,
-    gained: gainTotal * backLoaded(p),
+    gained: gainTotal * gainShare(stance) * backLoaded(p),
     paid: costTotal * p,
     at,
   })
@@ -655,7 +682,27 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
       if (state.stance) return refuse('stanceRunning')
       const endsAt = now + balance.durations[command.duration] * MS_PER_MINUTE
       const events: GameEvent[] = [{ type: 'stanceStarted', stance: command.stance, duration: command.duration, at: now }]
-      return { state: { ...state, stance: { id: command.stance, duration: command.duration, startedAt: now, endsAt } }, events }
+      return { state: { ...state, stance: { id: command.stance, duration: command.duration, startedAt: now, endsAt, score: null } }, events }
+    }
+
+    case 'playMiniGame': {
+      const stance = state.stance
+      if (state.sleep.asleep) return refuse('asleep')
+      if (!stance) return refuse('noStance')
+      if (!hasMiniGame(stance.id)) return refuse('noMiniGame')
+      if (stance.score !== null) return refuse('alreadyPlayed')
+      const { score } = command
+      if (typeof score !== 'number' || !(score >= 0 && score <= 1)) return refuse('badScore')
+      // The score scales the whole stance: what it gave so far is topped up at once.
+      const played = { ...stance, score }
+      const { gain } = balance.stances[stance.id]
+      const soFar = stanceTotals(stance.id, stance.duration).gain * backLoaded(fraction(stance, now))
+      const before = state.stats[gain]
+      const after = clampStat(gain, before + soFar * (gainShare(played) - gainShare(stance)))
+      return {
+        state: { ...state, stance: played, stats: { ...state.stats, [gain]: after } },
+        events: [{ type: 'miniGamePlayed', stance: stance.id, score, gained: after - before, at: now }],
+      }
     }
 
     case 'stopStance': {
