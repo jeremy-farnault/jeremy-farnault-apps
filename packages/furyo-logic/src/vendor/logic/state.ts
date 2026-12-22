@@ -3,7 +3,7 @@ import { localDay, moment, MS_PER_DAY, MS_PER_MINUTE } from './localTime'
 import { nightAt, type SleepWindow } from './sleep'
 
 /** Bumped whenever the saved shape changes; `migrate` brings older saves up to date. */
-export const STATE_VERSION = 11
+export const STATE_VERSION = 12
 
 export type Gender = 'male' | 'female'
 
@@ -61,6 +61,8 @@ export interface ActiveStance {
   duration: DurationId
   startedAt: number
   endsAt: number
+  /** The mini-game's score, 0 to 1, once played; null until then (mini-games ticket 01). */
+  score: number | null
 }
 
 /**
@@ -278,6 +280,8 @@ export function clampStat(stat: StatId, value: number): number {
  * - v10 (careers ticket 01) had no graduation: it's due 4 weeks after the
  *   save's last update (an old furyo gets a fair run, not a graduation at
  *   once).
+ * - v11 (mini-games ticket 01) had no mini-game scores: a stance running at
+ *   the update keeps its full gain, as if played perfectly.
  */
 export function migrate(stored: unknown): FuryoState | null {
   if (typeof stored !== 'object' || stored === null) return null
@@ -321,6 +325,10 @@ export function migrate(stored: unknown): FuryoState | null {
     const sleep = s.sleep as SleepSettings
     s = { ...s, version: 11, graduation: { at: graduationAt(s.lastUpdated as number, sleep.timeZone), career: null, seen: false } }
   }
+  if (s.version === 11 && s.stance) {
+    s = { ...s, stance: { ...(s.stance as object), score: 1 } }
+  }
+  if (s.version === 11) s = { ...s, version: 12 }
 
   return s.version === STATE_VERSION ? (s as unknown as FuryoState) : null
 }

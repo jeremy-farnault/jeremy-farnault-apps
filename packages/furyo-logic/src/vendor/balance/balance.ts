@@ -208,6 +208,19 @@ export const balance = {
     },
   },
 
+  miniGames: {
+    /**
+     * Mini-games (v2): the stances that have one, played at the spot. Unplayed,
+     * such a stance pays `unplayed` of its gain; a score from 0 to 1 scales it up
+     * to the full gain (`unplayed + (1 - unplayed) × score`). The cost is
+     * unchanged. The pilot has Train and Cram. `stars`: the score each star
+     * needs (1, 2, 3).
+     */
+    stances: ['train', 'cram'] as const,
+    unplayed: 0.5,
+    stars: [0, 0.6, 0.9],
+  },
+
   /**
    * Careers (careers ticket 01): he graduates `afterDays` days after the day
    * he was born, at `time` (minutes after local midnight, his time zone),
