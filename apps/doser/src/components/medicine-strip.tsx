@@ -4,7 +4,7 @@ import { clearDayOverrideAction, setDayOverrideAction, setDoseTakenAction } from
 import { getGridColumnCount, getGridPosition } from "@/lib/cycle";
 import type { Medicine, MedicineDayState } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
-import { cn } from "@jf/ui";
+import { cn, iconButtonClass } from "@jf/ui";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import { useRouter } from "next/navigation";
@@ -282,7 +282,7 @@ export function MedicineStrip({ medicine, days: initialDays, today, year, month,
           type="button"
           onClick={onEdit}
           aria-label={`Edit ${medicine.name}`}
-          className="flex h-8 w-8 items-center justify-center text-(--text-muted) hover:text-(--text)"
+          className={iconButtonClass()}
         >
           <PencilSimpleIcon size={16} />
         </button>
