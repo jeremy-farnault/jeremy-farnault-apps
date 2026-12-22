@@ -93,7 +93,7 @@ export function ItemsGrid({
 
   return (
     <OptimisticItemsContext value={applyOptimistic}>
-      <div className="w-full px-4 pt-6 pb-24">
+      <div className="w-full px-4 pt-6 pb-floating">
         {breadcrumb}
 
         <Toolbar

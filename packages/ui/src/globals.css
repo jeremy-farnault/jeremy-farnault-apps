@@ -288,7 +288,7 @@
     /*
      * The page ground and lifted fills (design review). Light mode is as it always was: these
      * point at the surfaces they replaced (translucent white cards were tried on 2026-12-22 and
-     * dropped). Dark mode (2026-12-22, on trial) lowers the ground to nearly the bare page and
+     * dropped). Dark mode (2026-12-22, kept) lowers the ground to nearly the bare page and
      * lifts cards and controls a little, so they stand out from it. To undo the dark change,
      * set the `.dark` values back to --ground: var(--surface-200); --lift-100:
      * var(--surface-100); --lift-150: var(--surface-150).
@@ -633,6 +633,12 @@
  * too adds nothing; give them a translucent fill instead.
  */
 /* The edge of a lifted input: see --lift-edge. */
+/* Room at the bottom of a page with a floating button (FloatingCTA, FloatingActions): the
+   button's 56px, its 32px from the edge, 24px of air, and the phone's home bar. */
+@utility pb-floating {
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+}
+
 @utility lift-edge {
   box-shadow: inset 0 0 0 1px var(--lift-edge);
 }

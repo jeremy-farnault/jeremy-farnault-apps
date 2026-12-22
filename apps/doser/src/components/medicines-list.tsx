@@ -56,7 +56,7 @@ export function MedicinesList({
     : undefined;
 
   return (
-    <div className="flex w-full flex-col gap-4 px-4 pt-8 pb-24">
+    <div className="flex w-full flex-col gap-4 px-4 pt-8 pb-floating">
       {monthViews.length === 0 || !days ? (
         <p className="py-16 text-center text-(--text-secondary)">No medicines yet.</p>
       ) : (
@@ -87,7 +87,7 @@ export function MedicinesList({
         </>
       )}
 
-      <FloatingCTA icon={<PillIcon size={22} />} onClick={openCreate} />
+      <FloatingCTA label="New medicine" icon={<PillIcon size={22} />} onClick={openCreate} />
 
       <MedicineFormModal
         isOpen={isModalOpen}

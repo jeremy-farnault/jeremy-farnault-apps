@@ -13,7 +13,7 @@ import {
 } from "@/lib/summary";
 import { useOnline } from "@/lib/use-online";
 import { Button, FloatingCTA, Select, SelectItem, cn } from "@jf/ui";
-import { ArrowsClockwiseIcon, BarcodeIcon, PlusIcon, ShoppingBagIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, BarcodeIcon, ShoppingBagIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -122,7 +122,7 @@ export function WishlistClient({ items, rates, homeCurrency, sort }: Props) {
   const busy = checking.size > 0;
 
   return (
-    <div className="flex w-full max-w-3xl flex-1 flex-col px-4 pb-32 pt-4">
+    <div className="flex w-full max-w-3xl flex-1 flex-col px-4 pb-floating pt-4">
       {items.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
           <BarcodeIcon size={48} className="text-(--primary)" weight="duotone" />
@@ -186,8 +186,8 @@ export function WishlistClient({ items, rates, homeCurrency, sort }: Props) {
 
       {items.length > 0 && (
         <FloatingCTA
-          label="Add"
-          icon={<PlusIcon size={20} weight="bold" />}
+          label="Add a game"
+          icon={<BarcodeIcon size={22} />}
           onClick={() => setAdding(true)}
           disabled={!online}
         />
