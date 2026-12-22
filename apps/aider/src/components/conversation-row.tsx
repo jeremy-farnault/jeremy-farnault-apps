@@ -4,7 +4,7 @@ import { useSidebar } from "@/components/sidebar-provider";
 import { deleteConversation, updateConversationTitle } from "@/lib/actions";
 import type { ConversationListItem } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ConfirmDialog, TextInput, cn } from "@jf/ui";
+import { ConfirmDialog, TextInput, cn, iconButtonClass } from "@jf/ui";
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import Link from "next/link";
@@ -89,7 +89,8 @@ export function ConversationRow({ conversation }: { conversation: ConversationLi
             type="button"
             aria-label="Conversation options"
             className={cn(
-              "absolute right-1 flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) transition-opacity",
+              iconButtonClass(),
+              "absolute right-1",
               "hover:bg-(--surface-200) opacity-100 md:opacity-0 md:group-hover:opacity-100",
               menuOpen && "opacity-100"
             )}
