@@ -86,7 +86,7 @@ export function ItemDetailClient({ item, rates, homeCurrency, userStores, discov
           type="button"
           onClick={() => setChangingImage(true)}
           aria-label={item.imageUrl ? "Change image" : "Add an image"}
-          className="rounded-xl transition-opacity hover:opacity-80"
+          className="rounded-card transition-opacity hover:opacity-80"
         >
           <ItemImage url={item.imageUrl} size="lg" />
         </button>
@@ -102,7 +102,7 @@ export function ItemDetailClient({ item, rates, homeCurrency, userStores, discov
       </header>
 
       {item.bought ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-(--surface-sunken) px-4 py-3">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-(--surface-sunken) px-4 py-3">
           <p className="text-sm text-(--text)">
             Bought for{" "}
             <span className="font-semibold">
