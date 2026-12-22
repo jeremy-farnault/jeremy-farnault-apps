@@ -25,7 +25,7 @@ export function ViewToggle<V extends string>({ views, view, param = "view" }: Vi
 
   return (
     // When the tabs don't fit a phone, the row scrolls sideways and the tabs narrow.
-    <div className="flex max-w-full gap-1 overflow-x-auto rounded-[12px] p-1 bg-(--lift-150) self-start">
+    <div className="flex max-w-full gap-1 overflow-x-auto rounded-card p-1 bg-(--lift-150) self-start">
       {views.map((v) => (
         <button
           key={v}
@@ -33,7 +33,7 @@ export function ViewToggle<V extends string>({ views, view, param = "view" }: Vi
           aria-pressed={view === v}
           onClick={() => setView(v)}
           className={cn(
-            "h-9 shrink-0 px-3 sm:px-4 rounded-[10px] text-sm font-medium capitalize transition-colors",
+            "h-9 shrink-0 px-3 sm:px-4 rounded-control text-sm font-medium capitalize transition-colors",
             view === v
               ? "bg-(--primary) text-(--text-on-strong-hue)"
               : "text-(--text-secondary) hover:bg-(--surface-200)"

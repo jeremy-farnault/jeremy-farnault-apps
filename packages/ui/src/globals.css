@@ -17,6 +17,15 @@
  */
 @theme inline {
   --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  /*
+   * Corners, one radius per level (design review, 2026-12-22): `rounded-control` for inputs,
+   * buttons, icon buttons and menu items; `rounded-card` for cards, rows, tiles, menus and
+   * segmented groups; `rounded-sheet` for dialogs and side panels; `rounded-full` for pills,
+   * chips and avatars. Something nested in a rounded box takes the next level down.
+   */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-sheet: 20px;
 }
 
 @layer base {
@@ -625,6 +634,17 @@
   }
 }
 
+/* Room at the bottom of a page with a floating button (FloatingCTA, FloatingActions): the
+   button's 56px, its 32px from the edge, 24px of air, and the phone's home bar. */
+@utility pb-floating {
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+}
+
+/* The edge of a lifted input: see --lift-edge. */
+@utility lift-edge {
+  box-shadow: inset 0 0 0 1px var(--lift-edge);
+}
+
 /*
  * Frosted glass for a translucent container that sits over the background scene: the scene's
  * lines soften behind it instead of showing through sharp. Opt-in, on containers only (columns,
@@ -632,17 +652,6 @@
  * every scroll frame. A blurred container's children see only the container, so blurring them
  * too adds nothing; give them a translucent fill instead.
  */
-/* The edge of a lifted input: see --lift-edge. */
-/* Room at the bottom of a page with a floating button (FloatingCTA, FloatingActions): the
-   button's 56px, its 32px from the edge, 24px of air, and the phone's home bar. */
-@utility pb-floating {
-  padding-bottom: calc(112px + env(safe-area-inset-bottom));
-}
-
-@utility lift-edge {
-  box-shadow: inset 0 0 0 1px var(--lift-edge);
-}
-
 @utility surface-blur {
   backdrop-filter: blur(4px);
 }

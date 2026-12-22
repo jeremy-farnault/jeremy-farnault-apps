@@ -183,7 +183,7 @@ export function DatePicker({
     <PopoverPrimitive.Root open={open && !disabled} onOpenChange={setOpen}>
       <div
         className={cn(
-          "flex h-11 w-full items-center gap-1 rounded-[10px]",
+          "flex h-11 w-full items-center gap-1 rounded-control",
           "bg-(--lift-150) lift-edge pl-3 pr-1 text-sm",
           "focus-within:bg-(--surface-200)",
           disabled && "pointer-events-none cursor-not-allowed opacity-50",
@@ -219,7 +219,7 @@ export function DatePicker({
             disabled={disabled}
             aria-label="Open calendar"
             className={cn(
-              "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-control",
               "text-(--text-secondary) hover:bg-(--surface-300) focus:outline-none",
               "disabled:pointer-events-none"
             )}
@@ -234,7 +234,7 @@ export function DatePicker({
           sideOffset={6}
           className={cn(
             "relative z-[9100] w-[284px]",
-            "rounded-[16px] bg-(--card) p-4",
+            "rounded-card bg-(--card) p-4",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}

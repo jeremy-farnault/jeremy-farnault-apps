@@ -10,7 +10,7 @@ interface SkeletonProps {
 export function Skeleton({ height, width = "100%", amount = 1, className }: SkeletonProps) {
   const item = (
     <div
-      className={cn("animate-pulse rounded-[22px] bg-(--muted)", className)}
+      className={cn("animate-pulse rounded-card bg-(--muted)", className)}
       style={{ height, width }}
     />
   );
@@ -23,7 +23,7 @@ export function Skeleton({ height, width = "100%", amount = 1, className }: Skel
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: static list
           key={i}
-          className={cn("animate-pulse rounded-[22px] bg-(--muted)", className)}
+          className={cn("animate-pulse rounded-card bg-(--muted)", className)}
           style={{ height, width }}
         />
       ))}
