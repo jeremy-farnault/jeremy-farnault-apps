@@ -49,7 +49,7 @@ export function NoteCard({
   return (
     <div
       className={cn(
-        "note-fill group relative flex flex-col rounded-[22px] border p-4",
+        "note-fill group relative flex flex-col rounded-card border p-4",
         hasBody ? "h-[150px]" : "h-fit self-start",
         "hover:brightness-95 transition-[filter] duration-300 ease-in-out",
         note.pinned ? "shadow-(--shadow-modal)" : "shadow-sm"
@@ -71,7 +71,7 @@ export function NoteCard({
           pointerDownOnCard.current = false;
           onNoteClick(note);
         }}
-        className="absolute inset-0 rounded-[22px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="absolute inset-0 rounded-card cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
       />
 
       <div
@@ -127,7 +127,7 @@ export function NoteCard({
             aria-label="Go to folder"
             style={{ color: textSoft }}
             className={cn(
-              "pointer-events-auto flex h-7 w-7 items-center justify-center rounded-lg",
+              "pointer-events-auto flex h-7 w-7 items-center justify-center rounded-control",
               strongFill ? "hover:bg-(--strong-fill-chip)" : "hover:bg-(--surface-150)"
             )}
           >

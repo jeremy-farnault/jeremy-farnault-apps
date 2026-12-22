@@ -51,7 +51,7 @@ export function ArchivedNoteCard({ note }: Props) {
   }
 
   const iconBtnClass = cn(
-    "flex h-7 w-7 items-center justify-center rounded-lg",
+    "flex h-7 w-7 items-center justify-center rounded-control",
     strongFill
       ? "bg-(--strong-fill-chip) hover:bg-(--strong-fill-chip-hover) text-(--strong-fill-text)"
       : "bg-(--surface-150) hover:bg-(--surface-200) text-(--text-secondary)"
@@ -60,7 +60,7 @@ export function ArchivedNoteCard({ note }: Props) {
   return (
     <>
       <div
-        className="note-fill relative flex h-[150px] flex-col rounded-[22px] border p-4 shadow-sm"
+        className="note-fill relative flex h-[150px] flex-col rounded-card border p-4 shadow-sm"
         style={
           {
             ...noteFillStyle(bgColor),
@@ -103,7 +103,7 @@ export function ArchivedNoteCard({ note }: Props) {
               aria-label="Note actions"
               style={{ color: textSoft }}
               className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-lg",
+                "flex h-7 w-7 items-center justify-center rounded-control",
                 strongFill ? "hover:bg-(--strong-fill-chip)" : "hover:bg-(--surface-150)"
               )}
             >

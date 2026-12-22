@@ -32,7 +32,7 @@ export function FolderCard({ folder, allFolders }: Props) {
 
   return (
     <div
-      className="note-fill group relative flex h-[150px] w-full flex-col rounded-[22px] border p-4 shadow-sm hover:brightness-95 transition-[filter] duration-300 ease-in-out"
+      className="note-fill group relative flex h-[150px] w-full flex-col rounded-card border p-4 shadow-sm hover:brightness-95 transition-[filter] duration-300 ease-in-out"
       style={noteFillStyle(bgColor)}
       onMouseEnter={() => setMenuVisible(true)}
       onMouseLeave={() => setMenuVisible(false)}
@@ -48,7 +48,7 @@ export function FolderCard({ folder, allFolders }: Props) {
           pointerDownOnCard.current = false;
           router.push(`/${folder.id}`);
         }}
-        className="absolute inset-0 rounded-[22px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="absolute inset-0 rounded-card cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
       />
 
       <div className="relative flex flex-1 flex-col pointer-events-none">
