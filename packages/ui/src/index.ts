@@ -17,6 +17,7 @@ export * from "./components/changelog-modal";
 export * from "./components/divider";
 export * from "./components/floating-actions";
 export * from "./components/floating-cta";
+export * from "./components/icon-button";
 export * from "./components/furyo-badge";
 export * from "./components/grid";
 export * from "./components/month-nav";
