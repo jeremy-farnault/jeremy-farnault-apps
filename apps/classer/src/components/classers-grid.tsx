@@ -4,7 +4,7 @@ import { archiveClasserAction, fetchClassersAction, searchClassersAction } from 
 import type { ClasserResult } from "@/lib/actions";
 import type { ClasserCursor, SortOption } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
-import { FloatingCTA, Grid, SearchInput, Select, SelectItem } from "@jf/ui";
+import { FloatingCTA, Grid, SearchInput, Toolbar } from "@jf/ui";
 import { ListNumbersIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -145,20 +145,12 @@ export function ClassersGrid({ initialClassers, initialNextCursor, sort }: Props
     <>
       <div>
         <Breadcrumb crumbs={[]} />
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6">
-          <SearchInput
-            onDebouncedChange={handleDebouncedSearch}
-            placeholder="Search classers…"
-            className="min-w-[250px] max-w-[300px]"
-          />
-          <Select value={sort} onValueChange={handleSortChange} className="w-[250px]">
-            {SORT_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
-          </Select>
-        </div>
+        <Toolbar
+          search={
+            <SearchInput onDebouncedChange={handleDebouncedSearch} placeholder="Search classers…" />
+          }
+          sort={{ value: sort, onValueChange: handleSortChange, options: SORT_OPTIONS }}
+        />
 
         {isEmpty && !searchLoading ? (
           <div className="flex justify-center pt-16">

@@ -4,7 +4,7 @@ import { searchNotesAction } from "@/lib/actions";
 import { type SortOption, splitItems } from "@/lib/grid-utils";
 import type { Folder, Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { Divider, FloatingActions, Grid, SearchInput, Select, SelectItem } from "@jf/ui";
+import { Divider, FloatingActions, Grid, SearchInput, Toolbar, toolbarButtonClass } from "@jf/ui";
 import { ArchiveIcon, FolderPlusIcon, NotePencilIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -96,29 +96,22 @@ export function ItemsGrid({
       <div className="w-full px-4 pt-6 pb-24">
         {breadcrumb}
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6">
-          <SearchInput
-            placeholder="Search notes…"
-            onDebouncedChange={handleDebouncedSearch}
-            className="min-w-[250px] max-w-[300px]"
-          />
-          <div className="flex items-center gap-2">
-            <Select value={sort} onValueChange={handleSortChange} className="w-[250px]">
-              {SORT_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </Select>
+        <Toolbar
+          search={
+            <SearchInput placeholder="Search notes…" onDebouncedChange={handleDebouncedSearch} />
+          }
+          sort={{ value: sort, onValueChange: handleSortChange, options: SORT_OPTIONS }}
+          actions={
             <Link
               href="/archive"
               title="Archive"
-              className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              aria-label="Archive"
+              className={toolbarButtonClass()}
             >
               <ArchiveIcon size={20} />
             </Link>
-          </div>
-        </div>
+          }
+        />
 
         {isSearching ? (
           <SearchResults

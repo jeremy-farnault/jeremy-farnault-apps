@@ -1,15 +1,34 @@
 "use client";
 
 import type { SortOption } from "@/lib/queries";
-import { DatePicker, SearchInput, Select, SelectItem } from "@jf/ui";
-import { ArchiveIcon, ChartLineIcon, GridFourIcon } from "@phosphor-icons/react";
+import {
+  DatePicker,
+  FilterPopover,
+  SearchInput,
+  Toolbar,
+  ToolbarButton,
+  ToolbarGroup,
+  toolbarButtonClass,
+} from "@jf/ui";
+import { ArchiveIcon, CalendarBlankIcon, ChartLineIcon, GridFourIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: "createdAt", label: "Date Created" },
+  { value: "createdAt", label: "Date created" },
   { value: "name", label: "Name A–Z" },
-  { value: "lastLogged", label: "Last Logged" },
+  { value: "lastLogged", label: "Last logged" },
 ];
+
+const dayLabel = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** "12 Nov – 11 Dec", from two `YYYY-MM-DD` dates. */
+function rangeLabel({ from, to }: { from: string; to: string }): string {
+  return `${dayLabel.format(new Date(from))} – ${dayLabel.format(new Date(to))}`;
+}
 
 type Props = {
   sort: SortOption;
@@ -31,89 +50,64 @@ export function HabitsFilterBar({
   onDateRangeChange,
 }: Props) {
   return (
-    <div className="mb-6 flex flex-col gap-3">
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <SearchInput
-          placeholder="Search habits…"
-          onDebouncedChange={onSearch}
-          className="min-w-[250px] max-w-[300px]"
-        />
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Select
-              value={sort}
-              onValueChange={(v) => onSortChange(v as SortOption)}
-              className="w-[180px]"
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </Select>
-            <Link
-              href="/archive"
-              title="Archive"
-              className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
-            >
-              <ArchiveIcon size={20} />
-            </Link>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Grid view"
-              aria-pressed={viewMode === "heatmap"}
-              onClick={() => onViewModeChange("heatmap")}
-              className={`flex h-11 w-11 items-center justify-center rounded-[10px] ${
-                viewMode === "heatmap"
-                  ? "bg-(--surface-200) text-(--text)"
-                  : "text-(--text-secondary) hover:bg-(--surface-150) hover:text-(--text)"
-              }`}
-            >
-              <GridFourIcon size={18} />
-            </button>
-            <button
-              type="button"
-              aria-label="Chart view"
-              aria-pressed={viewMode === "chart"}
-              onClick={() => onViewModeChange("chart")}
-              className={`flex h-11 w-11 items-center justify-center rounded-[10px] ${
-                viewMode === "chart"
-                  ? "bg-(--surface-200) text-(--text)"
-                  : "text-(--text-secondary) hover:bg-(--surface-150) hover:text-(--text)"
-              }`}
-            >
-              <ChartLineIcon size={18} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {viewMode === "chart" && (
-        <div className="flex flex-row flex-wrap gap-x-4 gap-y-2">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-(--text-muted)">From</span>
-            <div className="w-full max-w-[284px]">
+    <Toolbar
+      search={<SearchInput placeholder="Search habits…" onDebouncedChange={onSearch} />}
+      sort={{ value: sort, onValueChange: onSortChange, options: SORT_OPTIONS }}
+      inlineFilters
+      {...(viewMode === "chart" && {
+        filters: (
+          <FilterPopover
+            icon={<CalendarBlankIcon size={16} />}
+            label={rangeLabel(dateRange)}
+            className="w-[300px]"
+          >
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-(--text-muted)">From</span>
               <DatePicker
                 value={dateRange.from}
                 onChange={(from) => onDateRangeChange({ ...dateRange, from })}
                 placeholder="Start date"
               />
             </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-xs text-(--text-muted)">To</span>
-            <div className="w-full max-w-[284px]">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-(--text-muted)">To</span>
               <DatePicker
                 value={dateRange.to}
                 onChange={(to) => onDateRangeChange({ ...dateRange, to })}
                 placeholder="End date"
               />
             </div>
-          </div>
-        </div>
-      )}
-    </div>
+          </FilterPopover>
+        ),
+      })}
+      actions={
+        <>
+          <Link
+            href="/archive"
+            title="Archive"
+            aria-label="Archive"
+            className={toolbarButtonClass()}
+          >
+            <ArchiveIcon size={20} />
+          </Link>
+          <ToolbarGroup label="View">
+            <ToolbarButton
+              grouped
+              icon={GridFourIcon}
+              label="Grid view"
+              pressed={viewMode === "heatmap"}
+              onClick={() => onViewModeChange("heatmap")}
+            />
+            <ToolbarButton
+              grouped
+              icon={ChartLineIcon}
+              label="Chart view"
+              pressed={viewMode === "chart"}
+              onClick={() => onViewModeChange("chart")}
+            />
+          </ToolbarGroup>
+        </>
+      }
+    />
   );
 }

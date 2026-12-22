@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "lists-shared-toolbar",
+    date: "2026-12-22",
+    kind: "improved",
+    title: "One search and filter bar everywhere",
+    description:
+      "Notes, collections, habits, the journal and the board share one bar: search on the left, filters as pills you tap, sort and views on the right. On a phone it takes two short rows, with sort and filters in one row you swipe.",
+    apps: ["noter", "classer", "routiner", "journaler", "organiser"],
+  },
+  {
     id: "all-dark-ground",
     date: "2026-12-22",
     kind: "improved",
