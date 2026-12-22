@@ -22,7 +22,7 @@ const MARKDOWN_CLASSES = [
   "[&_blockquote]:my-1 [&_blockquote]:border-l-2 [&_blockquote]:border-(--surface-300) [&_blockquote]:pl-3 [&_blockquote]:text-(--text-muted)",
   "[&_hr]:my-3 [&_hr]:border-(--surface-300)",
   "[&_code]:rounded [&_code]:bg-(--surface-200) [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em]",
-  "[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-[8px] [&_pre]:bg-(--surface-200) [&_pre]:p-3",
+  "[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-control [&_pre]:bg-(--surface-200) [&_pre]:p-3",
   "[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[0.85em]",
   "[&_table]:my-2 [&_table]:block [&_table]:w-fit [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:text-xs",
   "[&_th]:border [&_th]:border-(--surface-300) [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold",
