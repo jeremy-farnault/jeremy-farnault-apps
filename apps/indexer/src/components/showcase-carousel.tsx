@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@jf/ui";
+import { cn, iconButtonClass } from "@jf/ui";
 import { CaretLeftIcon, CaretRightIcon, ImageIcon } from "@phosphor-icons/react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -85,7 +85,10 @@ export function ShowcaseCarousel({ screenshots, name, accentColor }: CarouselPro
             type="button"
             aria-label="Previous screenshot"
             onClick={() => go(-1)}
-            className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-(--card)/80 text-(--text) shadow-sm backdrop-blur hover:bg-(--card)"
+            className={cn(
+              iconButtonClass({ size: "md", variant: "overlay" }),
+              "absolute left-2 top-1/2 -translate-y-1/2"
+            )}
           >
             <CaretLeftIcon size={20} weight="bold" />
           </button>
@@ -93,7 +96,10 @@ export function ShowcaseCarousel({ screenshots, name, accentColor }: CarouselPro
             type="button"
             aria-label="Next screenshot"
             onClick={() => go(1)}
-            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-(--card)/80 text-(--text) shadow-sm backdrop-blur hover:bg-(--card)"
+            className={cn(
+              iconButtonClass({ size: "md", variant: "overlay" }),
+              "absolute right-2 top-1/2 -translate-y-1/2"
+            )}
           >
             <CaretRightIcon size={20} weight="bold" />
           </button>
