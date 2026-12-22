@@ -19,7 +19,7 @@ import { INITIAL_RATING, rateVote } from "../rating/glicko2";
 import type { Clock, PhotoStore, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
 import { VoterError } from "./errors";
 import { pairKey, photoWeight, pickPair, weightedPick } from "./matchmaking";
-import { POOLS, matchesRule } from "./pools";
+import { POOLS, type PoolRule, isPoolSlug, matchesRule, poolOrder } from "./pools";
 import { SETTINGS } from "./settings";
 
 const {
@@ -647,7 +647,6 @@ export function createVoterService({
         db.select().from(person).where(eq(person.status, "pending")).orderBy(asc(person.createdAt)),
         db.select().from(pool),
       ]);
-      const order = POOLS.map((p) => p.slug);
       return people.map((p) => ({
         personId: p.id,
         wikidataId: p.wikidataId,
@@ -662,7 +661,7 @@ export function createVoterService({
         pools: pools
           .filter((pl) => matchesRule(p, pl.rule))
           .map((pl) => pl.slug)
-          .sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+          .sort((a, b) => poolOrder(a) - poolOrder(b)),
       }));
     },
 
@@ -884,12 +883,67 @@ export function createVoterService({
         .onConflictDoUpdate({ target: setting.key, set: { value } });
     },
 
+    /**
+     * Creates a pool from a rule, e.g. living actors, or one country. Every approved person
+     * matching it joins, and their ratings are rebuilt by replaying, in time order, every
+     * stored vote between two of them, whichever pool it was cast in. New people matching
+     * the rule join it from then on, like the built-in pools.
+     */
+    async createPool({ slug, name, rule }: { slug: string; name: string; rule: PoolRule }) {
+      if (!isPoolSlug(slug)) throw new VoterError("unknown_pool", "Use lowercase words and dashes");
+      await ensurePools();
+      const [existing] = await db.select({ id: pool.id }).from(pool).where(eq(pool.slug, slug));
+      if (existing) throw new VoterError("pool_exists", `A pool "${slug}" already exists`);
+
+      const members = (await db.select().from(person).where(eq(person.status, "approved"))).filter(
+        (p) => matchesRule(p, rule)
+      );
+      const ids = members.map((m) => m.id);
+
+      const ratings = new Map(ids.map((id) => [id, { ...INITIAL_RATING, voteCount: 0 }]));
+      if (ids.length > 1) {
+        const history = await db
+          .select({ winnerId: vote.winnerId, loserId: vote.loserId, weight: vote.weight })
+          .from(vote)
+          .where(and(inArray(vote.winnerId, ids), inArray(vote.loserId, ids)))
+          .orderBy(asc(vote.createdAt));
+        for (const { winnerId, loserId, weight } of history) {
+          const w = ratings.get(winnerId);
+          const l = ratings.get(loserId);
+          if (!w || !l) continue;
+          const rated = rateVote(w, l, weight);
+          ratings.set(winnerId, { ...rated.winner, voteCount: w.voteCount + 1 });
+          ratings.set(loserId, { ...rated.loser, voteCount: l.voteCount + 1 });
+        }
+      }
+
+      await db.transaction(async (tx) => {
+        const [created] = await tx
+          .insert(pool)
+          .values({ slug, name: name.trim(), rule })
+          .returning({ id: pool.id });
+        if (!created || ids.length === 0) return;
+        await tx.insert(entry).values(
+          [...ratings].map(([personId, r]) => ({
+            poolId: created.id,
+            personId,
+            rating: r.rating,
+            deviation: r.deviation,
+            volatility: r.volatility,
+            voteCount: r.voteCount,
+          }))
+        );
+      });
+      return { members: ids.length };
+    },
+
     /** The pools a voter can pick from, in display order. */
     async listPools() {
       await ensurePools();
       const pools = await db.select({ slug: pool.slug, name: pool.name }).from(pool);
-      const order = POOLS.map((p) => p.slug);
-      return pools.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+      return pools.sort(
+        (a, b) => poolOrder(a.slug) - poolOrder(b.slug) || a.name.localeCompare(b.name)
+      );
     },
 
     /** Corrects a person's data; their pool membership follows. */
@@ -1025,8 +1079,7 @@ export function createVoterService({
         .from(entry)
         .innerJoin(pool, eq(pool.id, entry.poolId))
         .where(eq(entry.personId, personId));
-      const order = POOLS.map((p) => p.slug);
-      memberships.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+      memberships.sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug));
 
       const wins = await db
         .select({ poolId: vote.poolId, count: sql<number>`count(*)::int` })

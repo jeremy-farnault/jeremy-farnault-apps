@@ -38,3 +38,14 @@ export const POOLS: { slug: string; name: string; rule: PoolRule }[] = [
 ];
 
 export const DEFAULT_POOL = "mixed";
+
+/** Where a pool sits in pickers and lists: the built-in pools first, then the others. */
+export function poolOrder(slug: string): number {
+  const index = POOLS.findIndex((p) => p.slug === slug);
+  return index === -1 ? POOLS.length : index;
+}
+
+/** Whether a slug can name a new pool: lowercase words joined by dashes. */
+export function isPoolSlug(slug: string): boolean {
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
+}

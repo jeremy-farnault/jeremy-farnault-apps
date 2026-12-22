@@ -1,3 +1,4 @@
+import { CreatePoolForm } from "@/components/create-pool-form";
 import { PendingPersonCard } from "@/components/pending-person-card";
 import { ReportCard } from "@/components/report-card";
 import { VoteWeightControl } from "@/components/vote-weight-control";
@@ -42,6 +43,14 @@ export default async function AdminPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl font-semibold">New pool</h2>
+        <p className="text-sm text-(--text-subtle)">
+          Everyone matching the rule joins; past votes between them are replayed into it.
+        </p>
+        <CreatePoolForm />
       </section>
 
       <section className="flex flex-col gap-3">

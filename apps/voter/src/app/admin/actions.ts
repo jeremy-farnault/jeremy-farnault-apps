@@ -3,6 +3,7 @@
 import { isAdmin } from "@/lib/auth-guards";
 import { type PersonEdits, voterService } from "@/service";
 import { VoterError } from "@/service/errors";
+import type { PoolRule } from "@/service/pools";
 import { revalidatePath } from "next/cache";
 
 export type AdminResult = { ok: true } | { ok: false; message: string };
@@ -49,4 +50,14 @@ export async function revokeUploadsAction(userId: string): Promise<AdminResult> 
 
 export async function setAnonymousVoteWeightAction(weight: number): Promise<AdminResult> {
   return asAdmin(() => voterService().setAnonymousVoteWeight(weight));
+}
+
+export async function createPoolAction(input: {
+  slug: string;
+  name: string;
+  rule: PoolRule;
+}): Promise<AdminResult> {
+  return asAdmin(async () => {
+    await voterService().createPool(input);
+  });
 }

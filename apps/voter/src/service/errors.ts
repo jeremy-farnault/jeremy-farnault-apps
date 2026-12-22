@@ -14,7 +14,8 @@ export class VoterError extends Error {
       | "photo_limit"
       | "unsafe_photo"
       | "upload_banned"
-      | "unknown_report",
+      | "unknown_report"
+      | "pool_exists",
     message: string
   ) {
     super(message);
