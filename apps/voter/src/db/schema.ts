@@ -55,6 +55,10 @@ export const photo = pgTable(
     // The account that uploaded it; null for photos the admin seeded.
     uploadedBy: text("uploaded_by"),
     status: photoStatusEnum("status").notNull().default("live"),
+    // How often it was shown in a vote, and how often its person won: better photos are
+    // shown more.
+    appearances: integer("appearances").notNull().default(0),
+    wins: integer("wins").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [index("photo_person_id_idx").on(table.personId)]

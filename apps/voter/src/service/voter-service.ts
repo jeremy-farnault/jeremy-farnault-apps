@@ -16,7 +16,7 @@ import * as schema from "../db/schema";
 import { INITIAL_RATING, rateVote } from "../rating/glicko2";
 import type { Clock, PhotoStore, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
 import { VoterError } from "./errors";
-import { pairKey, pickPair } from "./matchmaking";
+import { pairKey, photoWeight, pickPair, weightedPick } from "./matchmaking";
 import { POOLS, matchesRule } from "./pools";
 import { SETTINGS } from "./settings";
 
@@ -233,14 +233,20 @@ export function createVoterService({
       );
   }
 
+  /** One of a person's live photos for a matchup, favouring the ones that win more. */
   async function livePhoto(personId: string) {
-    const [found] = await db
-      .select({ id: photo.id, url: photo.url, credit: photo.credit })
+    const photos = await db
+      .select({
+        id: photo.id,
+        url: photo.url,
+        credit: photo.credit,
+        wins: photo.wins,
+        appearances: photo.appearances,
+      })
       .from(photo)
-      .where(and(eq(photo.personId, personId), eq(photo.status, "live")))
-      .orderBy(sql`random()`)
-      .limit(1);
-    return found;
+      .where(and(eq(photo.personId, personId), eq(photo.status, "live")));
+    const picked = weightedPick(photos, photoWeight, random);
+    return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : undefined;
   }
 
   /** A pool's ranked people (enough votes only), best first, with what filters need. */
@@ -475,6 +481,15 @@ export function createVoterService({
             })
             .where(and(eq(entry.poolId, target.id), eq(entry.personId, personId)));
         }
+
+        await tx
+          .update(photo)
+          .set({ appearances: sql`${photo.appearances} + 1`, wins: sql`${photo.wins} + 1` })
+          .where(eq(photo.id, winner.photoId));
+        await tx
+          .update(photo)
+          .set({ appearances: sql`${photo.appearances} + 1` })
+          .where(eq(photo.id, loser.photoId));
 
         await tx.insert(vote).values({
           voterId,

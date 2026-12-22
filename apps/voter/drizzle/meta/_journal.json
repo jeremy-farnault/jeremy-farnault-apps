@@ -50,6 +50,13 @@
       "when": 1797962863342,
       "tag": "0006_photo_uploader",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797963005901,
+      "tag": "0007_photo_stats",
+      "breakpoints": true
     }
   ]
 }
