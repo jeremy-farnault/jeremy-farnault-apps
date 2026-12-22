@@ -12,7 +12,11 @@ export function pairKey(a: string, b: string): string {
 }
 
 /** Picks one item, each weighted by `weight`. */
-function weightedPick<T>(items: T[], weight: (item: T) => number, random: () => number): T | null {
+export function weightedPick<T>(
+  items: T[],
+  weight: (item: T) => number,
+  random: () => number
+): T | null {
   const total = items.reduce((sum, item) => sum + weight(item), 0);
   let target = random() * total;
   for (const item of items) {
@@ -54,4 +58,12 @@ export function pickPair<T extends Candidate>(
     remaining.splice(remaining.indexOf(first), 1);
   }
   return null;
+}
+
+/**
+ * A photo's chance of being shown: its win rate, smoothed so a new photo starts at even odds
+ * and keeps getting shown until its record says otherwise.
+ */
+export function photoWeight(photo: { wins: number; appearances: number }): number {
+  return (photo.wins + 1) / (photo.appearances + 2);
 }
