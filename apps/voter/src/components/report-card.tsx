@@ -30,12 +30,12 @@ export function ReportCard({ report }: { report: OpenReport }) {
     });
 
   return (
-    <li className="flex gap-3 rounded-xl bg-(--surface-200) p-4">
+    <li className="flex gap-3 rounded-card bg-(--surface-200) p-4">
       {report.photo && (
         <img
           src={report.photo.url}
           alt={report.person.name}
-          className="h-28 w-20 shrink-0 rounded-lg object-cover"
+          className="h-28 w-20 shrink-0 rounded-control object-cover"
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">

@@ -37,7 +37,7 @@ export function SuggestSearch() {
         {results.map((r) => (
           <li
             key={r.wikidataId}
-            className="flex items-center justify-between gap-3 rounded-xl bg-(--surface-200) px-4 py-3"
+            className="flex items-center justify-between gap-3 rounded-card bg-(--surface-200) px-4 py-3"
           >
             <div className="flex min-w-0 flex-col">
               <span className="font-medium">{r.name}</span>

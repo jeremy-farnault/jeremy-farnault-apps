@@ -69,7 +69,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <Link
             key={s.poolSlug}
             href={`/leaderboard?pool=${s.poolSlug}`}
-            className="flex items-center justify-between gap-3 rounded-xl bg-(--surface-200) px-4 py-3"
+            className="flex items-center justify-between gap-3 rounded-card bg-(--surface-200) px-4 py-3"
           >
             <div className="flex flex-col">
               <span className="font-semibold">
@@ -97,7 +97,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <img
               src={p.url}
               alt={page.name}
-              className="aspect-[3/4] w-full rounded-2xl object-cover"
+              className="aspect-[3/4] w-full rounded-card object-cover"
               loading="lazy"
             />
             <figcaption className="truncate px-1 text-xs text-(--text-subtle)">

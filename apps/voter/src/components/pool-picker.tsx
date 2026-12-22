@@ -19,7 +19,7 @@ export function PoolPicker({
   };
 
   return (
-    <div role="tablist" className="flex gap-1 rounded-xl bg-(--surface-200) p-1">
+    <div role="tablist" className="flex gap-1 rounded-card bg-(--surface-200) p-1">
       {pools.map((pool) => (
         <button
           key={pool.slug}
@@ -27,7 +27,7 @@ export function PoolPicker({
           role="tab"
           aria-selected={pool.slug === current}
           onClick={() => choose(pool.slug)}
-          className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${
+          className={`rounded-control px-4 py-1.5 text-sm font-medium transition-colors ${
             pool.slug === current
               ? "bg-(--primary) text-(--primary-foreground)"
               : "text-(--text-subtle) hover:text-(--text)"

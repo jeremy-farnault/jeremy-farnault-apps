@@ -30,7 +30,7 @@ export function PendingPersonCard({ person }: { person: PendingPerson }) {
     });
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl bg-(--surface-200) p-4">
+    <li className="flex flex-col gap-3 rounded-card bg-(--surface-200) p-4">
       <div className="flex items-baseline justify-between gap-3">
         <a
           href={`https://www.wikidata.org/wiki/${person.wikidataId}`}

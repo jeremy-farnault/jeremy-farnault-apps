@@ -25,7 +25,9 @@ export default async function TakedownPage({
           ? `You're asking for this photo of ${page.name} to be removed.`
           : `You're asking for ${page.name} to be removed from Voter.`}
       </p>
-      {target && <img src={target.url} alt={page.name} className="w-40 rounded-xl object-cover" />}
+      {target && (
+        <img src={target.url} alt={page.name} className="w-40 rounded-card object-cover" />
+      )}
       <TakedownForm personId={page.personId} photoId={target?.id ?? null} />
     </main>
   );

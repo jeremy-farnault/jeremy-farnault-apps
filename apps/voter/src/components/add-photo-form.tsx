@@ -41,7 +41,7 @@ export function AddPhotoForm({ personId }: { personId: string }) {
     });
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl bg-(--surface-200) p-4">
+    <section className="flex flex-col gap-2 rounded-card bg-(--surface-200) p-4">
       <h2 className="font-semibold">Add a photo</h2>
       <p className="text-xs text-(--text-subtle)">
         Only photos you're allowed to share: your own, or freely licensed ones (CC0, CC BY, CC
