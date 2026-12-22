@@ -4,7 +4,7 @@ import { createSpendingEntries } from "@/lib/actions";
 import { CURRENCIES } from "@/lib/constants";
 import { categoryTotals, parseQuickEntry } from "@/lib/quick-entry";
 import { unwrap } from "@jf/auth/action";
-import { Select, SelectItem, TextInput } from "@jf/ui";
+import { Select, SelectItem, TextInput, iconButtonClass } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount } from "@jf/ui/numbers";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
@@ -276,7 +276,7 @@ export function SpendingLogFields({
                 type="button"
                 onClick={() => form.removeRow(idx)}
                 aria-label="Remove row"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                className={iconButtonClass()}
               >
                 <MinusIcon size={16} />
               </button>

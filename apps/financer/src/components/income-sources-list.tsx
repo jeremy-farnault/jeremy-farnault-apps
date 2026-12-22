@@ -11,7 +11,14 @@ import {
 import { FALLBACK_COLOR, INCOME_SOURCE_COLORS } from "@/lib/constants";
 import type { IncomeEntryRow, IncomeSourceRow } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
-import { ActionModal, COLOR_PALETTE, ColorPicker, ConfirmDialog, TextInput } from "@jf/ui";
+import {
+  ActionModal,
+  COLOR_PALETTE,
+  ColorPicker,
+  ConfirmDialog,
+  TextInput,
+  iconButtonClass,
+} from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -213,7 +220,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
                       type="button"
                       onClick={() => openEditEntry(entry)}
                       aria-label="Edit entry"
-                      className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                      className={iconButtonClass()}
                     >
                       <PencilSimpleIcon size={14} />
                     </button>
@@ -221,7 +228,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
                       type="button"
                       onClick={() => setDeletingEntryId(entry.id)}
                       aria-label="Delete entry"
-                      className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                      className={iconButtonClass()}
                     >
                       <TrashIcon size={14} />
                     </button>
@@ -233,7 +240,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
                   type="button"
                   onClick={() => openEdit(source)}
                   aria-label="Edit source"
-                  className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                  className={iconButtonClass()}
                 >
                   <PencilSimpleIcon size={16} />
                 </button>
@@ -241,7 +248,7 @@ export function IncomeSourcesList({ sources, month, entries }: IncomeSourcesList
                   type="button"
                   onClick={() => setDeletingSource(source)}
                   aria-label="Delete source"
-                  className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                  className={iconButtonClass()}
                 >
                   <TrashIcon size={16} />
                 </button>

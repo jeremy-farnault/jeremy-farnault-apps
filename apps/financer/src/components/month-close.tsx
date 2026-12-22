@@ -6,7 +6,7 @@ import {
   STEP_TITLES,
   firstIncompleteStep,
 } from "@/lib/month-close";
-import { cn } from "@jf/ui";
+import { cn, iconButtonClass } from "@jf/ui";
 import { addMonths, formatMonth } from "@jf/ui/dates";
 import {
   ArrowLeftIcon,
@@ -47,8 +47,7 @@ function statusText(step: MonthCloseStep, spendingRows: number): string {
   return step.id === "tags" ? `${n} to fix` : `${n} missing`;
 }
 
-const MONTH_ARROW =
-  "flex h-9 w-9 items-center justify-center rounded-control bg-(--lift-150) text-(--text-secondary) transition-colors hover:bg-(--surface-200)";
+const MONTH_ARROW = iconButtonClass({ variant: "soft" });
 
 /** The start screen: the month's steps and where each stands, with Continue. */
 export function MonthCloseStart({ close }: { close: MonthClose }) {

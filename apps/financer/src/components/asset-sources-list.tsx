@@ -28,6 +28,7 @@ import {
   SelectItem,
   Switch,
   TextInput,
+  iconButtonClass,
 } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { ArrowRightIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
@@ -262,7 +263,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                         type="button"
                         onClick={() => openEditEntry(entry)}
                         aria-label="Edit entry"
-                        className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                        className={iconButtonClass()}
                       >
                         <PencilSimpleIcon size={14} />
                       </button>
@@ -270,7 +271,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                         type="button"
                         onClick={() => setDeletingEntryId(entry.id)}
                         aria-label="Delete entry"
-                        className="flex h-7 w-7 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                        className={iconButtonClass()}
                       >
                         <TrashIcon size={14} />
                       </button>
@@ -283,7 +284,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                   type="button"
                   onClick={() => openEdit(source)}
                   aria-label="Edit source"
-                  className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                  className={iconButtonClass()}
                 >
                   <PencilSimpleIcon size={16} />
                 </button>
@@ -291,7 +292,7 @@ export function AssetSourcesList({ sources, month, entries }: AssetSourcesListPr
                   type="button"
                   onClick={() => setDeletingSource(source)}
                   aria-label="Delete source"
-                  className="flex h-8 w-8 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                  className={iconButtonClass()}
                 >
                   <TrashIcon size={16} />
                 </button>

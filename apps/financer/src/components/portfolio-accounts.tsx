@@ -14,7 +14,7 @@ import type { HoldingPoint } from "@/lib/performance";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { NO_SPLITS, type Splits } from "@jf/financer-portfolio";
-import { ActionModal, Select, SelectItem, TextInput } from "@jf/ui";
+import { ActionModal, Select, SelectItem, TextInput, cn, iconButtonClass } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount } from "@jf/ui/numbers";
 import {
@@ -147,7 +147,7 @@ function HoldingRow({
           type="button"
           onClick={save}
           aria-label={`Save ${holding.name}'s value`}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text) ${dirty ? "" : "invisible"}`}
+          className={cn(iconButtonClass(), !dirty && "invisible")}
         >
           <CheckIcon size={16} />
         </button>
