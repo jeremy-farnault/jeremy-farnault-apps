@@ -43,7 +43,7 @@ export function LoadoutPanel() {
   );
 
   return (
-    <div className="rounded-xl bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) select-none text-left w-full">
+    <div className="rounded-card bg-(--hud-glass)/90 backdrop-blur-sm border border-(--error) select-none text-left w-full">
       <button
         type="button"
         className="w-full flex items-center justify-between p-4 cursor-pointer"
