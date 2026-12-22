@@ -92,7 +92,7 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
                       type="button"
                       onClick={() => setIcon(key)}
                       aria-label={key}
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-control transition-colors ${
                         icon === key
                           ? "bg-(--primary) text-(--primary-foreground)"
                           : "text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
@@ -112,9 +112,12 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
                   {categories.map((cat) => {
                     const IconComp = CATEGORY_ICONS[cat.icon];
                     return (
-                      <li key={cat.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5">
+                      <li
+                        key={cat.id}
+                        className="flex items-center gap-2 rounded-control px-2 py-1.5"
+                      >
                         <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-control"
                           style={{ backgroundColor: cat.color }}
                         >
                           {IconComp && (
@@ -126,7 +129,7 @@ export function CategoryModal({ isOpen, onClose, categories }: CategoryModalProp
                           type="button"
                           onClick={() => setDeletingCategory(cat)}
                           aria-label={`Delete ${cat.name}`}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
                         >
                           <TrashIcon size={14} />
                         </button>

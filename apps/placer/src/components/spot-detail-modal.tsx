@@ -107,13 +107,13 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
         <img
           src={spot.photoUrl}
           alt={spot.name}
-          className="h-40 w-full rounded-[12px] object-cover"
+          className="h-40 w-full rounded-card object-cover"
         />
       )}
       {spot.category && (
         <div className="flex items-center gap-2">
           <span
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-control"
             style={{ backgroundColor: spot.category.color }}
           >
             {IconComp && <IconComp size={14} className="text-(--text-on-strong-hue)" />}
@@ -142,7 +142,7 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
             <img
               src={image.previewUrl}
               alt="Preview"
-              className="h-40 w-full rounded-[12px] object-cover"
+              className="h-40 w-full rounded-card object-cover"
             />
             <button
               type="button"
@@ -160,7 +160,7 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
             type="file"
             accept={IMAGE_ACCEPT}
             onChange={image.pick}
-            className="text-sm text-(--text-secondary) file:mr-3 file:cursor-pointer file:rounded-[8px] file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) hover:file:bg-(--surface-200)"
+            className="text-sm text-(--text-secondary) file:mr-3 file:cursor-pointer file:rounded-control file:border-0 file:bg-(--surface-150) file:px-3 file:py-1.5 file:text-sm file:text-(--text) hover:file:bg-(--surface-200)"
           />
         )}
       </div>
@@ -213,7 +213,7 @@ export function SpotDetailModal({ spot, categories, onClose }: SpotDetailModalPr
           type="button"
           onClick={() => setLocationSearchOpen(true)}
           disabled={submitting}
-          className="flex h-10 items-center justify-center rounded-xl border border-(--border) text-sm text-(--text-secondary) hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-10 items-center justify-center rounded-control border border-(--border) text-sm text-(--text-secondary) hover:bg-(--surface-150) disabled:cursor-not-allowed disabled:opacity-50"
         >
           Change location
         </button>

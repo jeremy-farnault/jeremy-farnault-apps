@@ -71,7 +71,7 @@ export function LocationSearchModal({ isOpen, onClose, onSelect }: LocationSearc
                       <button
                         type="button"
                         onClick={() => handleSelect(r)}
-                        className="w-full rounded-lg px-3 py-2 text-left text-sm text-(--text-secondary) hover:bg-(--surface-150) hover:text-(--text)"
+                        className="w-full rounded-control px-3 py-2 text-left text-sm text-(--text-secondary) hover:bg-(--surface-150) hover:text-(--text)"
                       >
                         <span className="truncate">{short}</span>
                       </button>
