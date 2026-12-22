@@ -1,0 +1,60 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from "../db/schema";
+import type {
+  Clock,
+  SafetyCheckAdapter,
+  WikidataAdapter,
+  WikidataPerson,
+} from "../service/adapters";
+import { type VoterServiceDeps, createVoterService } from "../service/voter-service";
+
+const MIGRATIONS = resolve(__dirname, "../../drizzle");
+
+/** An in-process Postgres with every Voter migration applied, in order. */
+export async function testDb() {
+  const client = new PGlite();
+  const files = readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  for (const file of files) {
+    const migration = readFileSync(resolve(MIGRATIONS, file), "utf8");
+    await client.exec(migration.replace(/--> statement-breakpoint/g, ""));
+  }
+  return { db: drizzle(client, { schema }), client };
+}
+
+/** A clock that only moves when the test says so. */
+export function fakeClock(start = new Date("2026-12-22T12:00:00Z")): Clock & {
+  advance(ms: number): void;
+} {
+  let now = start.getTime();
+  return {
+    now: () => new Date(now),
+    advance: (ms) => {
+      now += ms;
+    },
+  };
+}
+
+/** Wikidata that knows only the given people. */
+export function fakeWikidata(people: WikidataPerson[] = []): WikidataAdapter {
+  return { getPerson: async (id) => people.find((p) => p.wikidataId === id) ?? null };
+}
+
+export const passingSafetyCheck: SafetyCheckAdapter = { check: async () => ({ ok: true }) };
+
+/** A Voter service on a fresh in-memory database, with fakes for the outside world. */
+export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db">> = {}) {
+  const { db, client } = await testDb();
+  const clock = overrides.clock ?? fakeClock();
+  const service = createVoterService({
+    db,
+    clock,
+    wikidata: overrides.wikidata ?? fakeWikidata(),
+    safetyCheck: overrides.safetyCheck ?? passingSafetyCheck,
+  });
+  return { service, db, client, clock };
+}
