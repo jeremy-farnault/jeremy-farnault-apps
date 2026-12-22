@@ -679,7 +679,7 @@ function LinkButton({ editor }: { editor: Editor }) {
               }
             }}
             className={cn(
-              "h-9 w-full rounded-[10px] bg-(--surface-150) px-3 text-sm text-(--text) outline-none",
+              "h-9 w-full rounded-[10px] bg-(--lift-150) lift-edge px-3 text-sm text-(--text) outline-none",
               "placeholder:text-(--text-subtle)",
               error && "ring-1 ring-(--red-400)"
             )}

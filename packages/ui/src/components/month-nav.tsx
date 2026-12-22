@@ -13,7 +13,7 @@ interface MonthNavProps {
 }
 
 const ARROW =
-  "flex h-9 w-9 items-center justify-center rounded-[10px] bg-(--surface-150) text-(--text-secondary) transition-colors hover:bg-(--surface-200)";
+  "flex h-9 w-9 items-center justify-center rounded-[10px] bg-(--lift-150) text-(--text-secondary) transition-colors hover:bg-(--surface-200)";
 
 /** Previous / next month, kept in the URL's `?month=` so the server renders that month. */
 export function MonthNav({ month, currentMonth }: MonthNavProps) {

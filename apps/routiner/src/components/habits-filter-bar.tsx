@@ -54,7 +54,7 @@ export function HabitsFilterBar({
             <Link
               href="/archive"
               title="Archive"
-              className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+              className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
             >
               <ArchiveIcon size={20} />
             </Link>

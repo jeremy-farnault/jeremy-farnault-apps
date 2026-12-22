@@ -61,7 +61,7 @@ export function FeedFilterBar({ tags, value, onChange }: Props) {
       </div>
 
       {open && (
-        <div className="flex flex-col gap-4 rounded-xl bg-(--surface-150) p-4">
+        <div className="flex flex-col gap-4 rounded-xl bg-(--lift-150) p-4">
           {tags.length > 0 && (
             <div className="flex flex-col gap-2">
               <span className="text-xs font-medium text-(--text-muted)">

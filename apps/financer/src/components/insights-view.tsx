@@ -34,7 +34,7 @@ function Section({
 
 export function InsightCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 rounded-[22px] bg-(--surface-150) surface-blur p-5">
+    <div className="flex flex-col gap-3 rounded-[22px] bg-(--lift-150) surface-blur p-5">
       <h3 className="text-sm font-medium text-(--text-secondary)">{title}</h3>
       {children}
     </div>

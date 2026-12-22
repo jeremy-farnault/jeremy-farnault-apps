@@ -513,7 +513,7 @@ export function AllocationChart({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-1 self-start rounded-[12px] bg-(--surface-150) p-1">
+      <div className="flex gap-1 self-start rounded-[12px] bg-(--lift-150) p-1">
         {(["investable", "total"] as const).map((v) => (
           <button
             key={v}

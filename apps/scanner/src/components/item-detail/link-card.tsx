@@ -41,7 +41,7 @@ export function LinkCard({
   return (
     <div
       className={cn(
-        "card-raised flex flex-col gap-3 rounded-2xl bg-(--surface-100) p-4 surface-blur",
+        "card-raised flex flex-col gap-3 rounded-2xl bg-(--lift-100) p-4 surface-blur",
         lowest && "ring-2 ring-(--primary)"
       )}
     >

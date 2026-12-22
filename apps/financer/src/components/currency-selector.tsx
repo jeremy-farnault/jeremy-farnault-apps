@@ -21,7 +21,7 @@ export function CurrencySelector({ homeCurrency }: { homeCurrency: string }) {
         <button
           type="button"
           aria-label="Select home currency"
-          className="flex h-10 min-w-10 items-center justify-center rounded-full bg-(--surface-150) px-3 text-xs font-semibold text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
+          className="flex h-10 min-w-10 items-center justify-center rounded-full bg-(--lift-150) px-3 text-xs font-semibold text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)"
         >
           {homeCurrency}
         </button>

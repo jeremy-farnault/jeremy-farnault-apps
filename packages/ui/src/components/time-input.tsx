@@ -245,7 +245,7 @@ export function TimeInput({
           disabled={disabled}
           className={cn(
             "flex h-11 w-full items-center justify-between rounded-[10px]",
-            "bg-(--surface-150) px-3 text-sm",
+            "bg-(--lift-150) lift-edge px-3 text-sm",
             "hover:bg-(--surface-200) focus:outline-none focus:ring-0",
             "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
             formatted ? "text-(--text)" : "text-(--text-muted)"

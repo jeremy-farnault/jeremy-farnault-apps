@@ -32,7 +32,7 @@ type FormErrors = {
 };
 
 const numberInputClass =
-  "h-11 w-full rounded-[10px] bg-(--surface-150) px-3 text-sm outline-none placeholder:text-(--text-subtle)";
+  "h-11 w-full rounded-[10px] bg-(--lift-150) lift-edge px-3 text-sm outline-none placeholder:text-(--text-subtle)";
 
 function makeEmptyType(): TypeRow {
   return { key: crypto.randomUUID(), name: "", color: DEFAULT_PILL_TYPE_COLOR, days: "" };

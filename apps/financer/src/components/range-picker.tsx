@@ -23,7 +23,7 @@ export function RangePicker({ range }: { range: InsightsRange }) {
   }
 
   return (
-    <div className="flex gap-1 rounded-[12px] p-1 bg-(--surface-150) self-start">
+    <div className="flex gap-1 rounded-[12px] p-1 bg-(--lift-150) self-start">
       {INSIGHTS_RANGES.map((v) => (
         <button
           key={v}

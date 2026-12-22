@@ -235,7 +235,7 @@ function ManageTagsButton({ onClick, className }: { onClick: () => void; classNa
       onClick={onClick}
       className={cn(
         "inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-sm",
-        "bg-(--surface-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)",
+        "bg-(--lift-150) text-(--text-secondary) hover:bg-(--surface-200) hover:text-(--text)",
         className
       )}
     >

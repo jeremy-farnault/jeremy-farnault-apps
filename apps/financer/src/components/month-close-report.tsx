@@ -8,7 +8,7 @@ import { ArrowLeftIcon, CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { monthCloseHref } from "./month-close";
 
-const CARD = "flex flex-col gap-2 rounded-[16px] bg-(--surface-150) px-4 py-3";
+const CARD = "flex flex-col gap-2 rounded-[16px] bg-(--lift-150) px-4 py-3";
 const LABEL = "text-xs font-medium text-(--text-muted)";
 
 /**

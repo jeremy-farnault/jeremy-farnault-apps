@@ -67,7 +67,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
   }
 
   return (
-    <details className="group flex flex-col gap-3 rounded-[22px] bg-(--surface-150) surface-blur p-5">
+    <details className="group flex flex-col gap-3 rounded-[22px] bg-(--lift-150) surface-blur p-5">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-(--text-secondary) hover:text-(--text)">
         <CaretRightIcon size={14} className="shrink-0 transition-transform group-open:rotate-90" />
         Past flows
@@ -82,7 +82,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
           <table className="border-separate border-spacing-x-1 border-spacing-y-1 text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 bg-(--surface-150)" />
+                <th className="sticky left-0 z-10 bg-(--lift-150)" />
                 {table.months.map((month) => (
                   <th
                     key={month}
@@ -103,7 +103,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
                   <tr key={row.id}>
                     <th
                       scope="row"
-                      className="sticky left-0 z-10 bg-(--surface-150) pr-2 text-left font-normal"
+                      className="sticky left-0 z-10 bg-(--lift-150) pr-2 text-left font-normal"
                     >
                       <span className="flex max-w-36 items-center gap-2">
                         <span

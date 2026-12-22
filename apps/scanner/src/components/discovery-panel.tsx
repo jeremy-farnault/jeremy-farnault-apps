@@ -134,7 +134,7 @@ export function DiscoveryPanel({ item, offered, others, online, onClose, onAdded
   const ready = pending.length > 0 && pending.every((p) => !p.needsEdition || p.editionId);
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl bg-(--surface-100) p-4 card-raised surface-blur">
+    <section className="flex flex-col gap-4 rounded-2xl bg-(--lift-100) p-4 card-raised surface-blur">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold text-(--text)">Find in other stores</h2>
         <button

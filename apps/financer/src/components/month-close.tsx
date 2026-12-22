@@ -48,7 +48,7 @@ function statusText(step: MonthCloseStep, spendingRows: number): string {
 }
 
 const MONTH_ARROW =
-  "flex h-9 w-9 items-center justify-center rounded-[10px] bg-(--surface-150) text-(--text-secondary) transition-colors hover:bg-(--surface-200)";
+  "flex h-9 w-9 items-center justify-center rounded-[10px] bg-(--lift-150) text-(--text-secondary) transition-colors hover:bg-(--surface-200)";
 
 /** The start screen: the month's steps and where each stands, with Continue. */
 export function MonthCloseStart({ close }: { close: MonthClose }) {
@@ -88,7 +88,7 @@ export function MonthCloseStart({ close }: { close: MonthClose }) {
           <li key={step.id}>
             <Link
               href={monthCloseHref(close.month, step.id)}
-              className="flex items-center gap-3 rounded-[16px] bg-(--surface-150) px-4 py-3 transition-colors hover:bg-(--surface-200)"
+              className="flex items-center gap-3 rounded-[16px] bg-(--lift-150) px-4 py-3 transition-colors hover:bg-(--surface-200)"
             >
               {step.status === "done" ? (
                 <CheckCircleIcon size={20} weight="fill" className="shrink-0 text-(--green-400)" />

@@ -193,7 +193,7 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
               value={localTitle}
               onChange={(e) => setLocalTitle(e.target.value)}
               placeholder="Reminder title"
-              className="rounded-[10px] bg-(--surface-150) px-3 py-2 text-sm outline-none"
+              className="rounded-[10px] bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none"
             />
             <Select
               value={localRepeat}

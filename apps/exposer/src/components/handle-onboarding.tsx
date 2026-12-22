@@ -39,7 +39,7 @@ export function HandleOnboarding({ name }: { name: string }) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-1 rounded-xl bg-(--surface-150) px-3 py-2">
+          <div className="flex items-center gap-1 rounded-xl bg-(--lift-150) lift-edge px-3 py-2">
             <span className="text-sm text-(--text-muted)">exposer.jeremyfarnault.com/</span>
             <TextInput
               value={value}
