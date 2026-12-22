@@ -286,19 +286,21 @@
     --error: var(--red-600);
 
     /*
-     * Lifted fills (design review, 2026-12-22): cards and controls that sit on the page ground.
-     * Light mode draws them translucent white, so they lift off the grey and the scene still
-     * shows faintly through. Each one replaced the surface step in its name, so to undo the
-     * change, point these back at it: --lift-100: var(--surface-100); --lift-150:
-     * var(--surface-150); --lift-edge: transparent. Dark mode keeps the surfaces as they were.
+     * The page ground and lifted fills (design review). Light mode is as it always was: these
+     * point at the surfaces they replaced (translucent white cards were tried on 2026-12-22 and
+     * dropped). Dark mode (2026-12-22, on trial) lowers the ground to nearly the bare page and
+     * lifts cards and controls a little, so they stand out from it. To undo the dark change,
+     * set the `.dark` values back to --ground: var(--surface-200); --lift-100:
+     * var(--surface-100); --lift-150: var(--surface-150).
      *
-     *   --lift-100 / --lift-150  the fill (was --surface-100 / --surface-150)
-     *   --lift-edge              the 1px inset edge of a lifted input (`lift-edge`), which
-     *                            would vanish into a white card or modal without it
+     *   --ground                 the page behind everything (the body)
+     *   --lift-100 / --lift-150  cards and controls on the ground (were --surface-100 / -150)
+     *   --lift-edge              a 1px inset edge on lifted inputs (`lift-edge`), off for now
      */
-    --lift-100: color-mix(in oklab, #ffffff 82%, transparent);
-    --lift-150: color-mix(in oklab, #ffffff 82%, transparent);
-    --lift-edge: var(--border);
+    --ground: var(--surface-200);
+    --lift-100: var(--surface-100);
+    --lift-150: var(--surface-150);
+    --lift-edge: transparent;
 
     /* Semantic aliases (shadcn-style) — they point at roles, so they follow the theme. */
     --radius: 0.625rem;
@@ -486,8 +488,9 @@
     --shadow-lifted: 0 2px 4px #0000004d, 0 8px 18px #00000059;
     --shadow-modal: 0 25px 36px 0 #00000066;
     --error: #d29c9b;
-    --lift-100: var(--surface-100);
-    --lift-150: var(--surface-150);
+    --ground: var(--surface-100);
+    --lift-100: #ffffff0f;
+    --lift-150: #ffffff0f;
     --lift-edge: transparent;
   }
 

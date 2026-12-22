@@ -3,12 +3,12 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
-    id: "all-lifted-cards",
+    id: "all-dark-ground",
     date: "2026-12-22",
     kind: "improved",
-    title: "Cards that lift off the page",
+    title: "Clearer cards in dark mode",
     description:
-      "In light mode, cards, fields and buttons are now a soft translucent white, so they stand out from the grey page while the background drawing still shows through.",
+      "In dark mode the page behind everything is darker, and cards, fields and buttons sit a little lighter on it, so they stand out instead of blending in.",
     apps: "all",
   },
   {
