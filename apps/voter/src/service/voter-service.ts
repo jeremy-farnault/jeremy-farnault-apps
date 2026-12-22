@@ -20,7 +20,7 @@ import { pairKey, pickPair } from "./matchmaking";
 import { POOLS, matchesRule } from "./pools";
 import { SETTINGS } from "./settings";
 
-const { entry, leaderboardSnapshot, person, photo, pool, skip, vote } = schema;
+const { entry, leaderboardSnapshot, person, photo, pool, skip, vote, voterPreference } = schema;
 
 /** Any Postgres driver Drizzle supports: Neon in the app, PGlite in tests. */
 export type VoterDb = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -103,15 +103,24 @@ export interface Matchup {
   right: MatchupSide;
 }
 
-export interface SkipMatchup {
+/** Who's voting: a signed-in user, or an anonymous device (rate-limited). */
+export interface Voter {
   voterId: string;
+  anonymous?: boolean;
+}
+
+export interface Preferences {
+  poolSlug: string | null;
+  livingOnly: boolean;
+}
+
+export interface SkipMatchup extends Voter {
   poolSlug: string;
   left: { personId: string; photoId: string };
   right: { personId: string; photoId: string };
 }
 
-export interface CastVote {
-  voterId: string;
+export interface CastVote extends Voter {
   poolSlug: string;
   winner: { personId: string; photoId: string };
   loser: { personId: string; photoId: string };
@@ -202,6 +211,24 @@ export function createVoterService({
         )
       )
       .orderBy(desc(entry.rating));
+  }
+
+  /** Stops an anonymous device that votes or skips faster than a person could. */
+  async function checkRate({ voterId, anonymous = false }: Voter) {
+    if (!anonymous) return;
+    const since = new Date(clock.now().getTime() - 60_000);
+    const [votes, skips] = await Promise.all(
+      [vote, skip].map((table) =>
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(table)
+          .where(and(eq(table.voterId, voterId), gte(table.createdAt, since)))
+      )
+    );
+    const recent = (votes?.[0]?.count ?? 0) + (skips?.[0]?.count ?? 0);
+    if (recent >= SETTINGS.anonymous.actionsPerMinute) {
+      throw new VoterError("rate_limited", "Slow down a little");
+    }
   }
 
   /** One live photo per person for lists: their oldest, so it stays put between visits. */
@@ -329,8 +356,9 @@ export function createVoterService({
     },
 
     /** Moves past a matchup without voting: no rating changes, and the pair won't come back. */
-    async skipMatchup({ voterId, poolSlug, left, right }: SkipMatchup) {
+    async skipMatchup({ voterId, anonymous, poolSlug, left, right }: SkipMatchup) {
       const target = await poolBySlug(poolSlug);
+      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
       await db.insert(skip).values({
         voterId,
         poolId: target.id,
@@ -343,11 +371,12 @@ export function createVoterService({
     },
 
     /** Records one vote and updates both people's ratings in that pool. */
-    async castVote({ voterId, poolSlug, winner, loser }: CastVote) {
+    async castVote({ voterId, anonymous, poolSlug, winner, loser }: CastVote) {
       if (winner.personId === loser.personId) {
         throw new VoterError("invalid_matchup", "A person can't face themselves");
       }
       const target = await poolBySlug(poolSlug);
+      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
 
       await db.transaction(async (tx) => {
         // Locked, so two votes on the same person can't both read the old rating.
@@ -599,6 +628,55 @@ export function createVoterService({
         countries: sorted(people.flatMap((p) => p.countries)),
         occupations: sorted(people.flatMap((p) => p.occupations)),
       };
+    },
+
+    /**
+     * Moves a device's votes, skips and preferences to the account that just signed in on
+     * it. Safe to call on every visit: once merged there's nothing left to move.
+     */
+    async mergeVoter(deviceVoterId: string, userVoterId: string) {
+      if (deviceVoterId === userVoterId) return;
+      await db.transaction(async (tx) => {
+        await tx.update(vote).set({ voterId: userVoterId }).where(eq(vote.voterId, deviceVoterId));
+        await tx.update(skip).set({ voterId: userVoterId }).where(eq(skip.voterId, deviceVoterId));
+        const [device] = await tx
+          .select()
+          .from(voterPreference)
+          .where(eq(voterPreference.voterId, deviceVoterId));
+        if (device) {
+          // The account's own preferences win; a first sign-in takes the device's.
+          await tx
+            .insert(voterPreference)
+            .values({ ...device, voterId: userVoterId })
+            .onConflictDoNothing();
+          await tx.delete(voterPreference).where(eq(voterPreference.voterId, deviceVoterId));
+        }
+      });
+    },
+
+    async getPreferences(voterId: string): Promise<Preferences> {
+      const [found] = await db
+        .select({ poolSlug: voterPreference.poolSlug, livingOnly: voterPreference.livingOnly })
+        .from(voterPreference)
+        .where(eq(voterPreference.voterId, voterId));
+      return found ?? { poolSlug: null, livingOnly: false };
+    },
+
+    async setPreferences(voterId: string, changes: Partial<Preferences>) {
+      if (Object.keys(changes).length === 0) return;
+      await db
+        .insert(voterPreference)
+        .values({ voterId, ...changes })
+        .onConflictDoUpdate({ target: voterPreference.voterId, set: changes });
+    },
+
+    /** How many votes this voter has cast, in every pool. */
+    async voteCount(voterId: string) {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(vote)
+        .where(eq(vote.voterId, voterId));
+      return row?.count ?? 0;
     },
 
     /** A person's standing in one pool, or null when they aren't in it. */

@@ -6,6 +6,10 @@ export const SETTINGS = {
     /** A close opponent is drawn from this many nearest ratings. */
     nearestOpponents: 10,
   },
+  anonymous: {
+    /** Votes and skips an anonymous device may make per minute. */
+    actionsPerMinute: 30,
+  },
   leaderboard: {
     /** People with fewer votes than this in a pool aren't listed yet. */
     minVotes: 10,

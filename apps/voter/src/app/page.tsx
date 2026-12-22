@@ -2,27 +2,27 @@ import { LivingOnlyToggle } from "@/components/living-only-toggle";
 import { MatchupView } from "@/components/matchup-view";
 import { NavTabs } from "@/components/nav-tabs";
 import { PoolPicker } from "@/components/pool-picker";
-import { LIVING_COOKIE } from "@/lib/living-cookie";
-import { POOL_COOKIE } from "@/lib/pool-cookie";
-import { currentVoterId } from "@/lib/voter-id";
+import { currentVoter } from "@/lib/voter";
 import { voterService } from "@/service";
 import { DEFAULT_POOL } from "@/service/pools";
-import { cookies } from "next/headers";
 
-// A fresh random matchup on every visit.
+// A fresh matchup on every visit.
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const service = voterService();
-  const pools = await service.listPools();
-  const jar = await cookies();
-  const remembered = jar.get(POOL_COOKIE)?.value;
-  const livingOnly = jar.get(LIVING_COOKIE)?.value === "1";
-  const current = pools.some((p) => p.slug === remembered)
-    ? (remembered ?? DEFAULT_POOL)
-    : DEFAULT_POOL;
   // The middleware gives every device an id before this renders.
-  const voterId = (await currentVoterId()) ?? "";
+  const voter = await currentVoter();
+  const voterId = voter?.voterId ?? "";
+  const [pools, preferences, votes] = await Promise.all([
+    service.listPools(),
+    service.getPreferences(voterId),
+    service.voteCount(voterId),
+  ]);
+  const current = pools.some((p) => p.slug === preferences.poolSlug)
+    ? (preferences.poolSlug ?? DEFAULT_POOL)
+    : DEFAULT_POOL;
+  const { livingOnly } = preferences;
   const matchup = await service.nextMatchup(current, voterId, { livingOnly });
 
   return (
@@ -35,7 +35,7 @@ export default async function HomePage() {
       </p>
       {matchup ? (
         // Keyed by pool and filter, so switching starts from the server's fresh matchup.
-        <MatchupView key={`${current}-${livingOnly}`} initial={matchup} />
+        <MatchupView key={`${current}-${livingOnly}`} initial={matchup} initialVotes={votes} />
       ) : (
         <p className="py-16 text-center text-(--text-subtle)">
           Nothing left to vote on here. Check back soon.

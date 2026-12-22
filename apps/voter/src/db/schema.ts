@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   doublePrecision,
   index,
@@ -148,3 +149,10 @@ export const leaderboardSnapshot = pgTable(
   },
   (table) => [index("leaderboard_snapshot_pool_id_taken_at_idx").on(table.poolId, table.takenAt)]
 );
+
+/** A voter's choices, saved so they follow a signed-in voter across devices. */
+export const voterPreference = pgTable("voter_preference", {
+  voterId: text("voter_id").primaryKey(),
+  poolSlug: text("pool_slug"),
+  livingOnly: boolean("living_only").notNull().default(false),
+});
