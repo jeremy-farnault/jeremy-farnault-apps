@@ -1,4 +1,106 @@
+import {
+  date,
+  doublePrecision,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+
 // Voter's tables. They live in Voter's own Neon project, never in the shared @jf/db schema,
-// so the app can leave the monorepo at launch with its data untouched. Domain tables arrive
-// with the tickets that need them (people, photos, pools, entries, votes).
-export {};
+// so the app can leave the monorepo at launch with its data untouched.
+
+export const personStatusEnum = pgEnum("person_status", ["pending", "approved", "rejected"]);
+export const photoStatusEnum = pgEnum("photo_status", ["live", "removed"]);
+
+/** One profile per public figure, shared by every pool they belong to. */
+export const person = pgTable("person", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  wikidataId: text("wikidata_id").notNull().unique(),
+  name: text("name").notNull(),
+  // Wikidata's sex or gender, as a lowercase label ("female", "male", …).
+  gender: text("gender"),
+  countries: text("countries").array().notNull().default([]),
+  occupations: text("occupations").array().notNull().default([]),
+  birthDate: date("birth_date"),
+  deathDate: date("death_date"),
+  status: personStatusEnum("status").notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const photo = pgTable(
+  "photo",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    // Shown wherever the photo appears: the photographer and the licence.
+    credit: text("credit").notNull(),
+    // Where the photo was found, for takedowns.
+    source: text("source"),
+    status: photoStatusEnum("status").notNull().default("live"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("photo_person_id_idx").on(table.personId)]
+);
+
+/** A set of people voted on together, each with their own rating in it. */
+export const pool = pgTable("pool", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+});
+
+/** A person within a pool: that pool's Glicko-2 rating. */
+export const entry = pgTable(
+  "entry",
+  {
+    poolId: uuid("pool_id")
+      .notNull()
+      .references(() => pool.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    rating: doublePrecision("rating").notNull(),
+    deviation: doublePrecision("deviation").notNull(),
+    volatility: doublePrecision("volatility").notNull(),
+    voteCount: integer("vote_count").notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.poolId, table.personId] })]
+);
+
+/**
+ * Every vote, raw and forever: new pools are rated by replaying these, so nothing here is
+ * ever updated or summarised away.
+ */
+export const vote = pgTable(
+  "vote",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // A signed-in user's id, or an anonymous device id.
+    voterId: text("voter_id").notNull(),
+    poolId: uuid("pool_id")
+      .notNull()
+      .references(() => pool.id, { onDelete: "cascade" }),
+    winnerId: uuid("winner_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    loserId: uuid("loser_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    winnerPhotoId: uuid("winner_photo_id").references(() => photo.id, { onDelete: "set null" }),
+    loserPhotoId: uuid("loser_photo_id").references(() => photo.id, { onDelete: "set null" }),
+    weight: doublePrecision("weight").notNull().default(1),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("vote_pool_id_created_at_idx").on(table.poolId, table.createdAt),
+    index("vote_voter_id_idx").on(table.voterId),
+  ]
+);

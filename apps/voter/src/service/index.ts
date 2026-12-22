@@ -20,4 +20,4 @@ export function voterService(): VoterService {
   return _service;
 }
 
-export type { VoterService } from "./voter-service";
+export type { Matchup, MatchupSide, VoterService } from "./voter-service";
