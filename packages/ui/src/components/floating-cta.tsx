@@ -26,7 +26,7 @@ export function FloatingCTA({ label, icon, onClick, disabled, loading }: Floatin
         aria-label={label}
         title={label}
         className={cn(
-          "flex h-14 w-14 items-center justify-center rounded-xl",
+          "flex h-14 w-14 items-center justify-center rounded-card",
           "vivid bg-(--primary) text-(--primary-foreground)",
           "shadow-(--shadow-modal)",
           "hover:bg-(--secondary)",

@@ -13,7 +13,7 @@ interface MonthNavProps {
 }
 
 const ARROW =
-  "flex h-9 w-9 items-center justify-center rounded-[10px] bg-(--lift-150) text-(--text-secondary) transition-colors hover:bg-(--surface-200)";
+  "flex h-9 w-9 items-center justify-center rounded-control bg-(--lift-150) text-(--text-secondary) transition-colors hover:bg-(--surface-200)";
 
 /** Previous / next month, kept in the URL's `?month=` so the server renders that month. */
 export function MonthNav({ month, currentMonth }: MonthNavProps) {
@@ -57,7 +57,7 @@ export function MonthNav({ month, currentMonth }: MonthNavProps) {
           disabled={isCurrentMonth}
           aria-label="Go to current month"
           className={cn(
-            "rounded-[10px] px-3 py-2 text-sm font-medium transition-colors",
+            "rounded-control px-3 py-2 text-sm font-medium transition-colors",
             isCurrentMonth
               ? "cursor-default text-(--text-subtle)"
               : "text-(--text-secondary) hover:bg-(--surface-150)"

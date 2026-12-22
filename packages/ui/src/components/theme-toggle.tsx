@@ -49,7 +49,7 @@ export function ThemeToggle({ onChange }: ThemeToggleProps) {
 
   return (
     <div className="px-2 py-1.5">
-      <fieldset className="flex gap-1 rounded-[14px] bg-(--surface-sunken) p-1">
+      <fieldset className="flex gap-1 rounded-card bg-(--surface-sunken) p-1">
         <legend className="sr-only">Theme</legend>
         {THEMES.map((theme) => {
           const { label, Icon } = OPTIONS[theme];
@@ -58,7 +58,7 @@ export function ThemeToggle({ onChange }: ThemeToggleProps) {
             <label
               key={theme}
               className={cn(
-                "flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium",
+                "flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-control px-2.5 text-xs font-medium",
                 "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-(--ring)",
                 checked
                   ? "card-raised bg-(--surface-raised) text-(--text)"

@@ -74,7 +74,7 @@ function TimeScrollPanel({
             onClick={() => onHourChange(h)}
             style={h === hour ? { backgroundColor: "var(--dt-accent)" } : undefined}
             className={cn(
-              "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-all duration-200 select-none focus:outline-none",
+              "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-control transition-all duration-200 select-none focus:outline-none",
               h !== hour &&
                 "hover:[background-color:color-mix(in_srgb,var(--dt-accent)_17%,transparent)]"
             )}
@@ -104,7 +104,7 @@ function TimeScrollPanel({
             onClick={() => onMinuteChange(m)}
             style={m === minute ? { backgroundColor: "var(--dt-accent)" } : undefined}
             className={cn(
-              "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-all duration-200 select-none focus:outline-none",
+              "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-control transition-all duration-200 select-none focus:outline-none",
               m !== minute &&
                 "hover:[background-color:color-mix(in_srgb,var(--dt-accent)_17%,transparent)]"
             )}
@@ -244,7 +244,7 @@ export function TimeInput({
           type="button"
           disabled={disabled}
           className={cn(
-            "flex h-11 w-full items-center justify-between rounded-[10px]",
+            "flex h-11 w-full items-center justify-between rounded-control",
             "bg-(--lift-150) lift-edge px-3 text-sm",
             "hover:bg-(--surface-200) focus:outline-none focus:ring-0",
             "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
@@ -261,7 +261,7 @@ export function TimeInput({
           sideOffset={6}
           className={cn(
             "z-50",
-            "rounded-[16px] bg-(--card) p-4",
+            "rounded-card bg-(--card) p-4",
             "shadow-(--shadow-modal)",
             "animate-[overlay-in_0.3s_ease-in-out]"
           )}

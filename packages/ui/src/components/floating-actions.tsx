@@ -34,7 +34,7 @@ export function FloatingActions({ secondary, primary, className }: FloatingActio
         onClick={secondary.onClick}
         aria-label={secondary.label}
         title={secondary.label}
-        className="flex h-14 w-14 items-center justify-center rounded-xl border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
+        className="flex h-14 w-14 items-center justify-center rounded-card border border-(--border) bg-(--card) text-(--text-secondary) shadow-(--shadow-modal) hover:bg-(--surface-150)"
       >
         {secondary.icon}
       </button>
@@ -43,7 +43,7 @@ export function FloatingActions({ secondary, primary, className }: FloatingActio
         onClick={primary.onClick}
         aria-label={primary.label}
         title={primary.label}
-        className="vivid flex h-14 w-14 items-center justify-center rounded-xl bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
+        className="vivid flex h-14 w-14 items-center justify-center rounded-card bg-(--primary) text-(--primary-foreground) shadow-(--shadow-modal) hover:bg-(--secondary) hover:text-(--text-on-strong-hue)"
       >
         {primary.icon}
       </button>
