@@ -5,6 +5,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 import { apps, isLockedFor } from "../config/apps";
 import { cn } from "../lib/utils";
+import { iconButtonClass } from "./icon-button";
 import { useViewerRole } from "./viewer-role";
 
 interface AppSwitcherProps {
@@ -22,9 +23,8 @@ export function AppSwitcher({ currentAppId, className }: AppSwitcherProps) {
         <button
           aria-label="Open app switcher"
           className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-full",
-            "bg-(--lift-150) text-(--text-secondary)",
-            "hover:bg-(--surface-200) hover:text-(--text)",
+            iconButtonClass({ size: "md", variant: "soft" }),
+            "rounded-full",
             className
           )}
           type="button"
