@@ -34,7 +34,7 @@ export function LockedApp({ appName, reason, requested, onRequestAccess }: Locke
 
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-12">
-      <Card className="flex max-w-md flex-col items-center gap-4 text-center">
+      <Card className="max-w-md items-center gap-4 p-8 text-center">
         <LockSimpleIcon size={32} className="text-(--text-secondary)" aria-hidden />
         <h1 className="text-lg font-semibold text-(--text)">{appName} needs approval</h1>
         <p className="text-sm text-(--text-secondary)">
