@@ -4,7 +4,7 @@ import { clearDayOverrideAction, setDayOverrideAction, setDoseTakenAction } from
 import { getGridColumnCount, getGridPosition } from "@/lib/cycle";
 import type { Medicine, MedicineDayState } from "@/lib/queries";
 import { errorMessage, unwrap } from "@jf/auth/action";
-import { cn, iconButtonClass } from "@jf/ui";
+import { cardClass, cn, iconButtonClass } from "@jf/ui";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import { useRouter } from "next/navigation";
@@ -275,7 +275,7 @@ export function MedicineStrip({ medicine, days: initialDays, today, year, month,
   const columnCount = getGridColumnCount(year, month);
 
   return (
-    <div className="flex flex-col gap-3 rounded-card bg-(--lift-150) surface-blur p-4 shadow-sm">
+    <div className={cardClass("tile")}>
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-(--text)">{medicine.name}</span>
         <button
