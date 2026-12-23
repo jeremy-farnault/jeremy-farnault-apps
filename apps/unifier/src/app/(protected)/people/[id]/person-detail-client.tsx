@@ -22,7 +22,7 @@ import type { ArcRow, PersonRow, SetAsideRow, SlotRow, TouchRow } from "@/lib/qu
 import { normaliseLabel } from "@/lib/rebase";
 import { useTimeZone } from "@/lib/time-zone";
 import { unwrap } from "@jf/auth/action";
-import { TextInput, Textarea, cn, iconButtonClass } from "@jf/ui";
+import { TextInput, Textarea, cardClass, cn, iconButtonClass } from "@jf/ui";
 import { keyBetween } from "@jf/ui/ordering";
 import { ArrowLeftIcon, PencilSimpleIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -286,7 +286,7 @@ export function PersonDetailClient({
       {/* The glance layer. Every slot in the arc's template renders for every person,
           in template order, blank ones included — that fixed order and fixed set is
           what lets the same field be scanned down a whole arc. */}
-      <section className="flex flex-col gap-2 rounded-card bg-(--lift-150) surface-blur p-5">
+      <section className={cardClass("panel")}>
         {orderedSlots.length === 0 ? (
           <PlainButton
             onClick={() => setSlotsOpen(true)}

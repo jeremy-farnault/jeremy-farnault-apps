@@ -1,7 +1,7 @@
 "use client";
 
 import type { ArcRow, PersonRow, SlotRow } from "@/lib/queries";
-import { TextInput, cn, iconButtonClass } from "@jf/ui";
+import { TextInput, cardClass, cn, iconButtonClass } from "@jf/ui";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -92,7 +92,7 @@ export function ArcSection({
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-(--lift-150) surface-blur p-5">
+    <section className={cardClass("panel")}>
       <div className="flex items-center gap-2.5">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
