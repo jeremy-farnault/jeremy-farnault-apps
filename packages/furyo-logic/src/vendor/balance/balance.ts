@@ -80,8 +80,8 @@ export const balance = {
    * v1, when an Onigiri took two hours of work), ¥200 for 2 h.
    */
   stances: {
-    nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(50, 10) },
-    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(50, 1) },
+    nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(60, 10) },
+    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(60, 1) },
     cram: { spot: 'desk', gain: 'smarts', cost: 'guts', totals: totals(10, 5) },
     slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(20, 50) },
     squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(10, 3) },
@@ -216,7 +216,7 @@ export const balance = {
      * unchanged. The pilot: Train (ticket 02), then Cram (ticket 03), each
      * listed once its game is built. `stars`: the score each star needs (1, 2, 3).
      */
-    stances: ['train', 'cram', 'slack', 'squat', 'hustle'] as const,
+    stances: ['train', 'cram', 'slack', 'squat', 'hustle', 'nap', 'cook', 'sento'] as const,
     unplayed: 0.5,
     stars: [0, 0.6, 0.9],
     /**
@@ -236,6 +236,92 @@ export const balance = {
      * player taps them back in order. The score is how far they got. About
      * 10–15 s.
      */
+    /**
+     * Look busy, Slack's game (mini-games 2 ticket 01): hold to slack off and
+     * fill the meter (`fillMs` of holding fills it); the landlord peeks
+     * `peeks` times, each a `creakMs` warning then `lookMs` looking, spread at
+     * random over `durationMs` (at least `gapMs` between them). Holding while
+     * he looks costs `caughtCost` of the meter. A full meter ends it early.
+     */
+    lookBusy: {
+      durationMs: 15_000,
+      fillMs: 7_000,
+      peeks: 4,
+      creakMs: 600,
+      lookMs: 1_000,
+      gapMs: 1_200,
+      caughtCost: 0.25,
+    },
+    /**
+     * Glare, Squat's game (mini-games 2 ticket 02): `passers` people walk past
+     * the konbini, one every `everyMs`, each crossing in `walkMs`; `punks` of
+     * them are punks to stare down, the rest the cop and the obaachan, to leave
+     * alone. Score: punks stared down, minus wrong glares, over the punks.
+     */
+    glare: {
+      passers: 12,
+      punks: 8,
+      everyMs: 1_050,
+      walkMs: 2_400,
+    },
+    /**
+     * Scrub, the Sento's game (mini-games 3 ticket 03): his back is a grid of
+     * `cols` × `rows` cells with `patches` seeded patches of grime (radius
+     * `minRadius`–`maxRadius`, shares of the back's width). The towel covers
+     * the cells within `towelRadius` of the finger; a grimy cell comes clean
+     * after `passes` passes of it (each time the towel comes onto it). The game
+     * ends when it's all clean, or after `durationMs`. Score: the share cleaned.
+     */
+    scrub: {
+      cols: 10,
+      rows: 8,
+      patches: 4,
+      minRadius: 0.12,
+      maxRadius: 0.2,
+      towelRadius: 0.09,
+      passes: 3,
+      durationMs: 12_000,
+    },
+    /**
+     * Gyoza pan, Cook's game (mini-games 3 ticket 02): `count` gyoza go into the
+     * pan `everyMs` apart; each turns golden after its own seeded time between
+     * `goldenMs` and ×`spread`, stays golden for `windowMs`, then burns. A tap
+     * while golden takes it off right; too early or burnt is a miss. Score: the
+     * share taken off golden.
+     */
+    gyoza: {
+      count: 6,
+      everyMs: 900,
+      goldenMs: 3_500,
+      spread: 1.8,
+      windowMs: 1_100,
+    },
+    /**
+     * Swat the mosquito, Nap's game (mini-games 3 ticket 01): `rounds` times a
+     * mosquito flies in along `waypoints` seeded points and bites his face at
+     * the end; the first flight takes `firstMs`, the last `lastMs`. A tap within
+     * `hitRadius` (a share of the play area's width) swats it; the next comes
+     * `gapMs` later. Score: the share swatted.
+     */
+    mosquito: {
+      rounds: 6,
+      waypoints: 4,
+      firstMs: 2_600,
+      lastMs: 1_600,
+      gapMs: 500,
+      hitRadius: 0.1,
+    },
+    /**
+     * Sort the trash, Hustle's game (mini-games 2 ticket 03): `items` cans and
+     * bottles drop one at a time; each must be sorted before it lands, which
+     * takes `firstMs` for the first and speeds up to `lastMs` for the last. The
+     * next drops as soon as one is sorted. Score: the share sorted right.
+     */
+    trash: {
+      items: 16,
+      firstMs: 1_600,
+      lastMs: 750,
+    },
     cram: {
       length: 5,
       flashMs: 750,

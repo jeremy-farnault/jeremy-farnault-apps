@@ -58,4 +58,6 @@ export const descriptions: Record<string, string> = {
     "Early build. An idle conquest game on a real map of Tokyo, in real time: travel by foot or train, train your character, and fight for control of the city one zone at a time. Every trip takes as long as it would in life, so it plays in the background while you get on with your day.",
   unifier:
     "Keep your people close. Sort the ones who matter into arcs (family, friends, work...) and log a contact in a tap. The orbit puts you at the centre and everyone else at the distance they've drifted, so the person you haven't spoken to in months is impossible to miss.",
+  voter:
+    "Rank famous faces with everyone else. Two people at a time, swipe for the one you find better looking: every vote moves live leaderboards for women, men or everyone, which you can filter by country, occupation or living only. No sign-up needed to start voting.",
 };
