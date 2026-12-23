@@ -8,7 +8,7 @@ import {
 } from "@/lib/discovery-client";
 import { formatPrice, storeLabel } from "@/lib/format";
 import type { StoreRegion } from "@/lib/summary";
-import { Button, Checkbox, TextInput, cn, iconButtonClass } from "@jf/ui";
+import { Button, Checkbox, TextInput, cardClass, cn, iconButtonClass } from "@jf/ui";
 import {
   CheckCircleIcon,
   CircleNotchIcon,
@@ -134,7 +134,7 @@ export function DiscoveryPanel({ item, offered, others, online, onClose, onAdded
   const ready = pending.length > 0 && pending.every((p) => !p.needsEdition || p.editionId);
 
   return (
-    <section className="flex flex-col gap-4 rounded-card bg-(--lift-100) p-4 card-raised surface-blur">
+    <section className={cardClass("panel")}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold text-(--text)">Find in other stores</h2>
         <button type="button" onClick={onClose} aria-label="Close" className={iconButtonClass()}>

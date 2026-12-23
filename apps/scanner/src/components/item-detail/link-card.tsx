@@ -3,7 +3,7 @@
 import { formatAgo, formatPrice, formatShortDate, storeLabel } from "@/lib/format";
 import type { ItemDetail } from "@/lib/queries";
 import { type LinkSummary, convert } from "@/lib/summary";
-import { cn } from "@jf/ui";
+import { cardClass, cn } from "@jf/ui";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 
 type DetailLink = ItemDetail["links"][number];
@@ -39,12 +39,7 @@ export function LinkCard({
     convert(link.lowestSeen.price, link.lowestSeen.currency, homeCurrency, rates);
 
   return (
-    <div
-      className={cn(
-        "card-raised flex flex-col gap-3 rounded-card bg-(--lift-100) p-4 surface-blur",
-        lowest && "ring-2 ring-(--primary)"
-      )}
-    >
+    <div className={cn(cardClass("tile"), lowest && "ring-2 ring-(--primary)")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-(--text)">

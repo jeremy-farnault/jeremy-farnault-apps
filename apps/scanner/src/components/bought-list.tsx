@@ -3,7 +3,7 @@
 import { moveToWishlistAction } from "@/lib/actions";
 import { formatPrice, formatShortDate } from "@/lib/format";
 import type { BoughtRow } from "@/lib/queries";
-import { Tooltip, cn, iconButtonClass } from "@jf/ui";
+import { Tooltip, cardClass, cn, iconButtonClass } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, ArrowLeftIcon, ShoppingBagIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -50,10 +50,7 @@ export function BoughtList({ items }: { items: BoughtRow[] }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {items.map((item) => (
-            <li
-              key={item.id}
-              className="card-raised flex items-center gap-4 rounded-card bg-(--lift-100) p-3 surface-blur"
-            >
+            <li key={item.id} className={cn(cardClass("list"), "flex-row items-center gap-4")}>
               <Link href={`/items/${item.id}`} className="flex min-w-0 flex-1 items-center gap-4">
                 <ItemImage url={item.imageUrl} size="sm" />
                 <div className="min-w-0 flex-1">
