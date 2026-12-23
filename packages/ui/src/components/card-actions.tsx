@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { iconButtonClass } from "./icon-button";
+import { iconButtonClass } from "./icon-button-class";
 import { Tooltip } from "./tooltip";
 
 interface CardActionsProps {

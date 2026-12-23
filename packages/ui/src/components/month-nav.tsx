@@ -4,7 +4,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from "@phosphor-icons/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { addMonths, formatMonth } from "../lib/dates";
 import { cn } from "../lib/utils";
-import { iconButtonClass } from "./icon-button";
+import { iconButtonClass } from "./icon-button-class";
 
 interface MonthNavProps {
   /** The month shown, "YYYY-MM". */
