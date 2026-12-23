@@ -188,6 +188,15 @@
     --red-700: #8f2d2d;
     --red-800: #682121;
     --red-900: #421515;
+    --coral-100: #f4e5e2;
+    --coral-200: #fcc7bd;
+    --coral-300: #ffac9d;
+    --coral-400: #fd9280;
+    --coral-500: #fe7863;
+    --coral-600: #e8604c;
+    --coral-700: #b34838;
+    --coral-800: #7f3125;
+    --coral-900: #4b1911;
 
     /* Magenta */
     --magenta-100: #f9ebf4;
@@ -419,6 +428,15 @@
     --red-700: #dab2b2;
     --red-800: #e1c9c9;
     --red-900: #eedddd;
+    --coral-100: #412520;
+    --coral-200: #ce9990;
+    --coral-300: #cb8679;
+    --coral-400: #bf7669;
+    --coral-500: #c3796c;
+    --coral-600: #ce897c;
+    --coral-700: #d79f94;
+    --coral-800: #dcb7b0;
+    --coral-900: #e6ccc6;
 
     /* Magenta */
     --magenta-100: #49313f;
@@ -594,6 +612,8 @@
   --vivid-blue-600: #3959ad;
   --vivid-magenta-400: #d576af;
   --vivid-magenta-600: #b0367f;
+  --vivid-coral-400: #fd9280;
+  --vivid-coral-600: #e8604c;
 }
 
 /* `--secondary` (the hover fill) is a darker vivid: the muted one would flash dull, and the
