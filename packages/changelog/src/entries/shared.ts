@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "voter-in-switcher",
+    date: "2026-12-23",
+    kind: "new",
+    title: "Voter joins the apps",
+    description:
+      "Voter, where you rank famous faces two at a time, is now in the app switcher of every app and on the apps page.",
+    apps: "all",
+  },
+  {
     id: "cards-three-sizes",
     date: "2026-12-23",
     kind: "improved",
