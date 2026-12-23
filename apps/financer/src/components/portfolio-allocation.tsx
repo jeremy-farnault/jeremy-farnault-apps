@@ -15,7 +15,7 @@ import {
   type Portfolio,
   type PortfolioPictureName,
 } from "@jf/financer-portfolio";
-import { Button, TextInput, chartTooltipStyles, cn } from "@jf/ui";
+import { Button, TextInput, cardClass, chartTooltipStyles, cn } from "@jf/ui";
 import { formatAmount, formatShare } from "@jf/ui/numbers";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useId, useState, useTransition } from "react";
@@ -225,7 +225,7 @@ function LabelTotals({
     ...(unlabelled > 0 ? [{ key: "", name: "Unlabelled", amount: unlabelled, share: 0 }] : []),
   ];
   return (
-    <section className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3">
+    <section className={cardClass("list")}>
       <h2 className="text-sm font-medium text-(--text)">By label</h2>
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
@@ -291,7 +291,7 @@ function HomeBiasLine({ homeBias }: { homeBias: HomeBias }) {
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3">
+    <section className={cardClass("list")}>
       <h2 className="text-sm font-medium text-(--text)">Home bias</h2>
       {homeBias.share === null ? (
         <p className="text-sm text-(--text-muted)">

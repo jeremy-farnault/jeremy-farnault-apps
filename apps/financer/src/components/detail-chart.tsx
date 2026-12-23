@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartTooltipBox, ChartTooltipDot, cn } from "@jf/ui";
+import { ChartTooltipBox, ChartTooltipDot, cardClass, cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount, formatCompact } from "@jf/ui/numbers";
 import { useState } from "react";
@@ -250,7 +250,10 @@ export function DetailChart({
               return (
                 <div
                   key={s.name}
-                  className="flex flex-col gap-1 rounded-card bg-(--lift-150) surface-blur px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                  className={cn(
+                    cardClass("list"),
+                    "sm:flex-row sm:items-center sm:justify-between"
+                  )}
                 >
                   <div className="flex items-center gap-2 text-sm font-medium text-(--text)">
                     <span

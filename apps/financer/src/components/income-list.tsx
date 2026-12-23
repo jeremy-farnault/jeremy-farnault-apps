@@ -1,4 +1,5 @@
 import type { IncomeRow } from "@/lib/queries";
+import { cardClass, cn } from "@jf/ui";
 import { formatAmount } from "@jf/ui/numbers";
 
 export function IncomeList({
@@ -36,7 +37,7 @@ export function IncomeList({
         {data.map(({ sourceId, name, currency, total }) => (
           <li
             key={sourceId ?? name}
-            className="flex items-center justify-between rounded-card bg-(--lift-100) surface-blur px-4 py-3"
+            className={cn(cardClass("list"), "flex-row items-center justify-between")}
           >
             <span className="text-sm font-medium text-(--text)">{name}</span>
             <span className="text-sm font-semibold text-(--text)">

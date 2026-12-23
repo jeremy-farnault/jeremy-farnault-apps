@@ -2,7 +2,7 @@
 
 import type { PortfolioAccount } from "@/lib/queries";
 import type { Splits } from "@jf/financer-portfolio";
-import { Button } from "@jf/ui";
+import { Button, cardClass, cn } from "@jf/ui";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { PortfolioAccounts } from "./portfolio-accounts";
@@ -62,10 +62,7 @@ export function MonthCloseHoldings({
           {flowSources.length > 0 && (
             <ul className="flex flex-col gap-2">
               {flowSources.map((source) => (
-                <li
-                  key={source.id}
-                  className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3"
-                >
+                <li key={source.id} className={cardClass("list")}>
                   <span className="text-sm font-medium text-(--text)">{source.name}</span>
                   <FlowField
                     sourceId={source.id}
@@ -82,7 +79,7 @@ export function MonthCloseHoldings({
       )}
 
       {doneAccounts.length > 0 && (
-        <details className="group rounded-card bg-(--lift-150) px-4 py-3">
+        <details className={cn(cardClass("panel"), "group gap-0")}>
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-(--text-secondary)">
             <CaretRightIcon size={14} className="transition-transform group-open:rotate-90" />
             Done ({doneAccounts.length})
