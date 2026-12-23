@@ -1,0 +1,63 @@
+"use server";
+
+import { isAdmin } from "@/lib/auth-guards";
+import { type PersonEdits, voterService } from "@/service";
+import { VoterError } from "@/service/errors";
+import type { PoolRule } from "@/service/pools";
+import { revalidatePath } from "next/cache";
+
+export type AdminResult = { ok: true } | { ok: false; message: string };
+
+async function asAdmin(run: () => Promise<void>): Promise<AdminResult> {
+  if (!(await isAdmin())) return { ok: false, message: "Admins only" };
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof VoterError) return { ok: false, message: error.message };
+    throw error;
+  }
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function approvePersonAction(
+  personId: string,
+  edits: PersonEdits,
+  ageConfirmed: boolean
+): Promise<AdminResult> {
+  return asAdmin(() => voterService().approvePerson(personId, { edits, ageConfirmed }));
+}
+
+export async function rejectPersonAction(personId: string, reason: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().rejectPerson(personId, reason));
+}
+
+export async function dismissReportAction(reportId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().dismissReport(reportId));
+}
+
+export async function removePhotoAction(photoId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().removePhoto(photoId));
+}
+
+export async function removePersonAction(personId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().removePerson(personId, "Removed on request"));
+}
+
+export async function revokeUploadsAction(userId: string): Promise<AdminResult> {
+  return asAdmin(() => voterService().revokeUploads(userId));
+}
+
+export async function setAnonymousVoteWeightAction(weight: number): Promise<AdminResult> {
+  return asAdmin(() => voterService().setAnonymousVoteWeight(weight));
+}
+
+export async function createPoolAction(input: {
+  slug: string;
+  name: string;
+  rule: PoolRule;
+}): Promise<AdminResult> {
+  return asAdmin(async () => {
+    await voterService().createPool(input);
+  });
+}
