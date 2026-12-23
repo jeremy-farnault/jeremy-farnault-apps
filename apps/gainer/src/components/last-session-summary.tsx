@@ -2,6 +2,7 @@ import { formatDistance, formatDuration } from "@/lib/format";
 import type { ExerciseType, SessionExerciseWithSets } from "@/lib/queries";
 import { getTimeZone } from "@jf/auth/settings";
 import type { gainerSessions } from "@jf/db";
+import { cardClass } from "@jf/ui";
 import { dayOf, daysBetween, today } from "@jf/ui/dates";
 
 function formatSet(set: SessionExerciseWithSets["sets"][number], type: ExerciseType): string {
@@ -50,10 +51,7 @@ export async function LastSessionSummary({ session, exercisesWithSets }: LastSes
       ) : (
         <div className="flex flex-col gap-3">
           {exercisesWithSets.map((se) => (
-            <div
-              key={se.id}
-              className="flex flex-col gap-1 p-4 rounded-card bg-(--lift-100) surface-blur border border-(--surface-200)"
-            >
+            <div key={se.id} className={cardClass("tile")}>
               <p className="text-sm font-semibold text-(--text)">{se.exercise.name}</p>
               {se.sets.map((set) => (
                 <p key={set.id} className="text-sm text-(--text-secondary)">

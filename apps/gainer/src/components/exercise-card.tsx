@@ -5,7 +5,7 @@ import { formatDistance, formatDuration } from "@/lib/format";
 import type { ExerciseType, LastSessionSummary, SessionExerciseWithSets } from "@/lib/queries";
 import { formatWeight, parseDecimal } from "@/lib/set-input";
 import { unwrap } from "@jf/auth/action";
-import { Button, TextInput } from "@jf/ui";
+import { Button, TextInput, cardClass } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -156,7 +156,7 @@ export function ExerciseCard({ data, lastSession }: ExerciseCardProps) {
   }
 
   return (
-    <div className="flex flex-col gap-3 p-4 rounded-card bg-(--lift-100) surface-blur border border-(--surface-200)">
+    <div className={cardClass("tile")}>
       <div className="flex flex-col gap-0.5">
         <p className="text-sm font-semibold text-(--text)">{data.exercise.name}</p>
         {lastSession && (
