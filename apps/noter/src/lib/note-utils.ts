@@ -12,14 +12,18 @@ function borderFor(color: string): string {
 
 /**
  * The card's fill in dark mode: its colour's deep wash, the scale's `-100` (made for dark
- * surfaces, light text reads on it at about 10:1). A colour and its `-600` "Dark" twin share
- * one. Grey has no dark scale, so it takes the warm grey of the raised surfaces. A colour
+ * surfaces, light text reads on it at about 10:1). A `-600` "Dark" twin mixes 30% of its
+ * colour in (about 7:1), so the twins differ. Grey has no dark scale, so it takes the warm grey of the raised surfaces. A colour
  * outside the palette has none, and `.note-fill` falls back to a tint.
  */
 export function washFor(color: string): string | undefined {
-  const hue = /^var\(--([a-z]+)-(?:200|400|600)\)$/.exec(color)?.[1];
+  const match = /^var\(--([a-z]+)-(200|400|600)\)$/.exec(color);
+  if (!match) return undefined;
+  const [, hue, level] = match;
   if (hue === "grey") return "var(--moleskine-100)";
-  return hue ? `var(--${hue}-100)` : undefined;
+  // A "Dark" twin takes a stronger wash, 30% of the colour, so it doesn't match its twin.
+  if (level === "600") return `color-mix(in oklab, var(--${hue}-400) 30%, var(--${hue}-100))`;
+  return `var(--${hue}-100)`;
 }
 
 /** The custom properties `.note-fill` (app/globals.css) draws a note or folder card with. */

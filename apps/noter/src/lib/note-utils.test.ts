@@ -3,9 +3,18 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_COLOR, noteFillStyle, washFor } from "./note-utils";
 
 describe("washFor", () => {
-  it("gives a colour and its Dark twin the scale's -100", () => {
+  it("gives a colour the scale's -100, and its Dark twin a stronger wash", () => {
     expect(washFor("var(--blue-400)")).toBe("var(--blue-100)");
-    expect(washFor("var(--blue-600)")).toBe("var(--blue-100)");
+    expect(washFor("var(--blue-600)")).toBe(
+      "color-mix(in oklab, var(--blue-400) 30%, var(--blue-100))"
+    );
+  });
+
+  it("gives every colour a different wash from its Dark twin", () => {
+    const values = COLOR_PALETTE.map((item) => item.value);
+    for (const value of values.filter((v) => v.endsWith("-600)"))) {
+      expect(washFor(value)).not.toBe(washFor(value.replace("-600)", "-400)")));
+    }
   });
 
   it("gives Grey the raised surfaces' grey, and a colour outside the palette nothing", () => {
