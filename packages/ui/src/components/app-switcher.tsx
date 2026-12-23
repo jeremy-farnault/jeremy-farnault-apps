@@ -5,7 +5,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 import { apps, isLockedFor } from "../config/apps";
 import { cn } from "../lib/utils";
-import { iconButtonClass } from "./icon-button";
+import { iconButtonClass } from "./icon-button-class";
 import { useViewerRole } from "./viewer-role";
 
 interface AppSwitcherProps {
