@@ -1,7 +1,7 @@
 "use client";
 
 import type { FeedFilters, FeedTag } from "@/lib/queries";
-import { DatePicker } from "@jf/ui";
+import { DatePicker, cardClass } from "@jf/ui";
 import { FunnelIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -61,7 +61,7 @@ export function FeedFilterBar({ tags, value, onChange }: Props) {
       </div>
 
       {open && (
-        <div className="flex flex-col gap-4 rounded-card bg-(--lift-150) p-4">
+        <div className={cardClass("panel")}>
           {tags.length > 0 && (
             <div className="flex flex-col gap-2">
               <span className="text-xs font-medium text-(--text-muted)">
