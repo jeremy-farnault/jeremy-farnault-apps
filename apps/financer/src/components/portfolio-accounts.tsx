@@ -14,7 +14,7 @@ import type { HoldingPoint } from "@/lib/performance";
 import type { PortfolioAccount, PortfolioHolding } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { NO_SPLITS, type Splits } from "@jf/financer-portfolio";
-import { ActionModal, Select, SelectItem, TextInput, cn, iconButtonClass } from "@jf/ui";
+import { ActionModal, Select, SelectItem, TextInput, cardClass, cn, iconButtonClass } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatAmount } from "@jf/ui/numbers";
 import {
@@ -380,7 +380,7 @@ export function PortfolioAccounts({
               key={account.id}
               id={accountAnchor(account.id)}
               style={{ borderLeft: `4px solid ${color}` }}
-              className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3 scroll-mt-4"
+              className={cn(cardClass("list"), "scroll-mt-4")}
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm font-medium text-(--text)">{account.name}</span>

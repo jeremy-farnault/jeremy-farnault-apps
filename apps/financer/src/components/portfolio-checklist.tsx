@@ -2,6 +2,7 @@
 
 import { type ChecklistItem, checklistHeading } from "@jf/financer-portfolio";
 import { NO_SPLITS, type Splits, splitSum } from "@jf/financer-portfolio";
+import { cardClass, cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { CaretRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -61,7 +62,7 @@ export function PortfolioChecklist({
     return (
       <p
         id={CHECKLIST_ANCHOR}
-        className="flex items-center gap-2 rounded-card bg-(--lift-100) surface-blur p-3 text-sm text-(--text-secondary)"
+        className={cn(cardClass("list"), "flex-row items-center text-sm text-(--text-secondary)")}
       >
         <CheckCircleIcon size={18} className="shrink-0 text-(--green-400)" />
         Everything's in for {formatMonth(month)}.
@@ -85,10 +86,7 @@ export function PortfolioChecklist({
   }
 
   return (
-    <section
-      id={CHECKLIST_ANCHOR}
-      className="flex flex-col gap-2 rounded-card bg-(--lift-100) surface-blur p-3"
-    >
+    <section id={CHECKLIST_ANCHOR} className={cardClass("list")}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-sm font-medium text-(--text)">
           {title ?? `This month: ${checklistHeading(items)}`}

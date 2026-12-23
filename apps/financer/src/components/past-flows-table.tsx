@@ -4,6 +4,7 @@ import { setFlows } from "@/lib/actions";
 import { ASSET_SOURCE_COLORS, FALLBACK_COLOR } from "@/lib/constants";
 import type { PastFlowsTable as Table } from "@/lib/performance";
 import { unwrap } from "@jf/auth/action";
+import { cardClass, cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
@@ -67,7 +68,7 @@ export function PastFlowsTable({ table }: { table: Table }) {
   }
 
   return (
-    <details className="group flex flex-col gap-3 rounded-card bg-(--lift-150) surface-blur p-5">
+    <details className={cn(cardClass("panel"), "group")}>
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-(--text-secondary) hover:text-(--text)">
         <CaretRightIcon size={14} className="shrink-0 transition-transform group-open:rotate-90" />
         Past flows

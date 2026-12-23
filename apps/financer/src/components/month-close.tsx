@@ -6,7 +6,7 @@ import {
   STEP_TITLES,
   firstIncompleteStep,
 } from "@/lib/month-close";
-import { cn, iconButtonClass } from "@jf/ui";
+import { cardClass, cn, iconButtonClass } from "@jf/ui";
 import { addMonths, formatMonth } from "@jf/ui/dates";
 import {
   ArrowLeftIcon,
@@ -87,7 +87,10 @@ export function MonthCloseStart({ close }: { close: MonthClose }) {
           <li key={step.id}>
             <Link
               href={monthCloseHref(close.month, step.id)}
-              className="flex items-center gap-3 rounded-card bg-(--lift-150) px-4 py-3 transition-colors hover:bg-(--surface-200)"
+              className={cn(
+                cardClass("list"),
+                "flex-row items-center transition-colors hover:bg-(--surface-200)"
+              )}
             >
               {step.status === "done" ? (
                 <CheckCircleIcon size={20} weight="fill" className="shrink-0 text-(--green-400)" />

@@ -1,14 +1,14 @@
 import type { MonthClose } from "@/lib/month-close";
 import { STEP_TITLES } from "@/lib/month-close";
 import type { MonthReport } from "@/lib/month-report";
-import { cn } from "@jf/ui";
+import { cardClass, cn } from "@jf/ui";
 import { formatMonth } from "@jf/ui/dates";
 import { formatMoney, formatShare } from "@jf/ui/numbers";
 import { ArrowLeftIcon, CaretRightIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { monthCloseHref } from "./month-close";
 
-const CARD = "flex flex-col gap-2 rounded-card bg-(--lift-150) px-4 py-3";
+const CARD = cardClass("panel");
 const LABEL = "text-xs font-medium text-(--text-muted)";
 
 /**

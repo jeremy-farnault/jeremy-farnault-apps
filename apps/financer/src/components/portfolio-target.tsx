@@ -18,7 +18,7 @@ import {
   TARGET_PROFILE_PERCENTS,
   type TargetProfile,
 } from "@jf/financer-portfolio";
-import { ActionModal, Button, TextInput, cn } from "@jf/ui";
+import { ActionModal, Button, TextInput, cardClass, cn } from "@jf/ui";
 import { formatAmount, formatShare } from "@jf/ui/numbers";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useId, useState, useTransition } from "react";
@@ -49,7 +49,7 @@ export function PortfolioTarget({
   homeCurrency: string;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-card bg-(--lift-100) surface-blur p-3">
+    <section className={cardClass("list")}>
       {comparison === null ? (
         <ProfilePicker />
       ) : (

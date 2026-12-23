@@ -1,7 +1,7 @@
 "use client";
 
 import { type ActionResult, unwrap } from "@jf/auth/action";
-import { Button, TextInput } from "@jf/ui";
+import { Button, TextInput, cardClass, cn } from "@jf/ui";
 import { formatAmount } from "@jf/ui/numbers";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
@@ -164,7 +164,7 @@ export function MonthCloseValues({
       )}
 
       {done.length > 0 && (
-        <details className="group rounded-card bg-(--lift-150) px-4 py-3">
+        <details className={cn(cardClass("panel"), "group gap-0")}>
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-(--text-secondary)">
             <CaretRightIcon size={14} className="transition-transform group-open:rotate-90" />
             Done ({done.length})

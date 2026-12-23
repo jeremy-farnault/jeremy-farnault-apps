@@ -2,7 +2,7 @@
 
 import { monthCloseHref } from "@/components/month-close";
 import type { MonthClose } from "@/lib/month-close";
-import { Button } from "@jf/ui";
+import { Button, cardClass } from "@jf/ui";
 import { formatAmount } from "@jf/ui/numbers";
 import { useRouter } from "next/navigation";
 import { SpendingLogFields, useSpendingLogForm } from "./spending-log-form";
@@ -39,7 +39,7 @@ export function MonthCloseSpending({
 
   return (
     <>
-      <section className="flex flex-col gap-2 rounded-card bg-(--lift-150) px-4 py-3">
+      <section className={cardClass("panel")}>
         <h2 className="text-xs font-medium text-(--text-muted)">
           Already logged this month
           {logged.rows > 0 && ` · ${logged.rows} ${logged.rows === 1 ? "row" : "rows"}`}
@@ -61,7 +61,7 @@ export function MonthCloseSpending({
       </section>
 
       {lastMonth.length > 0 && (
-        <section className="flex flex-col gap-2 rounded-card bg-(--lift-100) px-4 py-3">
+        <section className={cardClass("list")}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-medium text-(--text-muted)">Last month</h2>
             {/* Spending adds up, so copying last month into a month that already has some
