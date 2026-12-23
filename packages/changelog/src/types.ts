@@ -18,6 +18,7 @@ export const CHANGELOG_APP_IDS = [
   "scanner",
   "tracer",
   "unifier",
+  "voter",
 ] as const;
 
 export type ChangelogAppId = (typeof CHANGELOG_APP_IDS)[number];

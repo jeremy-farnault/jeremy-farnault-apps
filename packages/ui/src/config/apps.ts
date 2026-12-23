@@ -9,6 +9,7 @@ import {
   BarcodeIcon,
   ChecksIcon,
   CoinsIcon,
+  FireIcon,
   KanbanIcon,
   MapPinIcon,
   MapTrifoldIcon,
@@ -166,5 +167,12 @@ export const apps: AppDefinition[] = [
     href: process.env.NEXT_PUBLIC_UNIFIER_URL ?? "#",
     accentColor: "--teal-600",
     gate: { minRole: "approved", reason: "Unifier stores photos." },
+  },
+  {
+    id: "voter",
+    name: "Voter",
+    icon: FireIcon,
+    href: process.env.NEXT_PUBLIC_VOTER_URL ?? "#",
+    accentColor: "--coral-600",
   },
 ];
