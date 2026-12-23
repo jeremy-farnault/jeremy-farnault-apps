@@ -2,7 +2,7 @@
 
 import { HabitHeatmap } from "@/components/habit-heatmap";
 import type { Habit, HabitLog } from "@/lib/queries";
-import { CardActionButton, CardActions, iconButtonClass } from "@jf/ui";
+import { CardActionButton, CardActions, cardClass, cn, iconButtonClass } from "@jf/ui";
 import { ArrowCounterClockwiseIcon, TrashIcon } from "@phosphor-icons/react";
 
 type Props = {
@@ -16,7 +16,7 @@ export function ArchivedHabitCard({ habit, logs, onUnarchive, onDelete }: Props)
   const heatmapLogs = logs.map((l) => ({ date: l.date, value: l.value }));
 
   return (
-    <div className="group card-raised flex flex-col gap-3 rounded-card border border-(--border) bg-(--lift-150) surface-blur p-4">
+    <div className={cn(cardClass("tile"), "group")}>
       <HabitHeatmap
         logs={heatmapLogs}
         startDate={habit.startDate}
