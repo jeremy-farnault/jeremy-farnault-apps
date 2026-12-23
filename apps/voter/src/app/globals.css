@@ -1,7 +1,6 @@
-/* Moss has no vivid shade, so --primary-vivid falls back to --primary (see @jf/ui). */
 :root,
 .dark {
-  --primary: var(--moss-600);
-  --primary-foreground: var(--text-on-strong-hue);
-  --secondary: var(--moss-800);
+  --primary: var(--coral-600);
+  --primary-vivid: var(--vivid-coral-600);
+  --secondary: var(--coral-800);
 }

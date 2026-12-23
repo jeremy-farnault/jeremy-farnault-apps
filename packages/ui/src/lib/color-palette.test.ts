@@ -97,7 +97,7 @@ function contrast(a: string, b: string): number {
 describe("palette contrast in dark mode", () => {
   it("gives every hue a dark value at every level", () => {
     const hues = ["yellow", "moleskine", "taupe", "beige", "green", "red", "magenta", "purple"];
-    for (const hue of [...hues, "blue", "teal", "moss"]) {
+    for (const hue of [...hues, "blue", "teal", "moss", "coral"]) {
       const levels = Object.keys(lightTokens).filter((n) => n.startsWith(`${hue}-`));
       expect(levels.length).toBeGreaterThan(0);
       for (const level of levels) expect(darkTokens[level]).not.toBe(lightTokens[level]);
