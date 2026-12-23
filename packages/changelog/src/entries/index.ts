@@ -15,6 +15,7 @@ import { scannerEntries } from "./scanner";
 import { sharedEntries } from "./shared";
 import { tracerEntries } from "./tracer";
 import { unifierEntries } from "./unifier";
+import { voterEntries } from "./voter";
 
 /** Every entry, from every app's file. Which app an entry shows in is decided by its `apps`. */
 export const allEntries: readonly ChangelogEntry[] = [
@@ -34,4 +35,5 @@ export const allEntries: readonly ChangelogEntry[] = [
   ...scannerEntries,
   ...tracerEntries,
   ...unifierEntries,
+  ...voterEntries,
 ];
