@@ -81,7 +81,7 @@ export const balance = {
    */
   stances: {
     nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(60, 10) },
-    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(50, 1) },
+    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(60, 1) },
     cram: { spot: 'desk', gain: 'smarts', cost: 'guts', totals: totals(10, 5) },
     slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(20, 50) },
     squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(10, 3) },
@@ -216,7 +216,7 @@ export const balance = {
      * unchanged. The pilot: Train (ticket 02), then Cram (ticket 03), each
      * listed once its game is built. `stars`: the score each star needs (1, 2, 3).
      */
-    stances: ['train', 'cram', 'slack', 'squat', 'hustle', 'nap'] as const,
+    stances: ['train', 'cram', 'slack', 'squat', 'hustle', 'nap', 'cook'] as const,
     unplayed: 0.5,
     stars: [0, 0.6, 0.9],
     /**
@@ -263,6 +263,20 @@ export const balance = {
       punks: 8,
       everyMs: 1_050,
       walkMs: 2_400,
+    },
+    /**
+     * Gyoza pan, Cook's game (mini-games 3 ticket 02): `count` gyoza go into the
+     * pan `everyMs` apart; each turns golden after its own seeded time between
+     * `goldenMs` and ×`spread`, stays golden for `windowMs`, then burns. A tap
+     * while golden takes it off right; too early or burnt is a miss. Score: the
+     * share taken off golden.
+     */
+    gyoza: {
+      count: 6,
+      everyMs: 900,
+      goldenMs: 3_500,
+      spread: 1.8,
+      windowMs: 1_100,
     },
     /**
      * Swat the mosquito, Nap's game (mini-games 3 ticket 01): `rounds` times a
