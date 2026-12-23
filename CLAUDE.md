@@ -4,6 +4,8 @@
 
 **Do not start the dev server or run the app to verify changes.** Run the type-check instead (`bun tsc --noEmit` or `pnpm type-check` from the relevant package). The user will test the UI manually.
 
+One exception (2026-12-23): Noter's Local First phase 2 tickets may run `pnpm --filter @jf/noter offline:check`, which builds Noter for production, serves it locally and drives it in headless Chromium with the API stubbed. Never the dev server, and never for other apps.
+
 ## Changelog
 
 Every app has a public changelog at `/changelog`, fed by `@jf/changelog` (one file per app in `packages/changelog/src/entries/`, shared-code changes in `shared.ts`).
