@@ -3,6 +3,7 @@ import { formatDistance, formatDuration, formatPace } from "@/lib/format";
 import { getExerciseWithSets } from "@/lib/queries";
 import { requireUserId } from "@jf/auth";
 import { getTimeZone } from "@jf/auth/settings";
+import { cardClass } from "@jf/ui";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,7 +12,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-card bg-(--lift-100) p-3 flex flex-col gap-1">
+    <div className={cardClass("list")}>
       <span className="text-xs text-(--text-muted)">{label}</span>
       <span className="text-sm font-semibold text-(--text)">{value}</span>
     </div>
