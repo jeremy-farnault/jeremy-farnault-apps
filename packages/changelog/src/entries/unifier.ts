@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "../types";
 
 export const unifierEntries: ChangelogEntry[] = [
   {
+    id: "unifier-opens-again",
+    date: "2026-12-23",
+    kind: "fixed",
+    title: "Unifier opens again",
+    description: "The app stopped loading with an error after signing in. It opens normally again.",
+    apps: ["unifier"],
+  },
+  {
     id: "unifier-move-keeps-details",
     date: "2026-12-16",
     kind: "improved",
