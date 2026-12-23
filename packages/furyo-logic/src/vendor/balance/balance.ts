@@ -216,7 +216,7 @@ export const balance = {
      * unchanged. The pilot: Train (ticket 02), then Cram (ticket 03), each
      * listed once its game is built. `stars`: the score each star needs (1, 2, 3).
      */
-    stances: ['train', 'cram', 'slack', 'squat', 'hustle', 'nap', 'cook'] as const,
+    stances: ['train', 'cram', 'slack', 'squat', 'hustle', 'nap', 'cook', 'sento'] as const,
     unplayed: 0.5,
     stars: [0, 0.6, 0.9],
     /**
@@ -263,6 +263,24 @@ export const balance = {
       punks: 8,
       everyMs: 1_050,
       walkMs: 2_400,
+    },
+    /**
+     * Scrub, the Sento's game (mini-games 3 ticket 03): his back is a grid of
+     * `cols` × `rows` cells with `patches` seeded patches of grime (radius
+     * `minRadius`–`maxRadius`, shares of the back's width). The towel covers
+     * the cells within `towelRadius` of the finger; a grimy cell comes clean
+     * after `passes` passes of it (each time the towel comes onto it). The game
+     * ends when it's all clean, or after `durationMs`. Score: the share cleaned.
+     */
+    scrub: {
+      cols: 10,
+      rows: 8,
+      patches: 4,
+      minRadius: 0.12,
+      maxRadius: 0.2,
+      towelRadius: 0.09,
+      passes: 3,
+      durationMs: 12_000,
     },
     /**
      * Gyoza pan, Cook's game (mini-games 3 ticket 02): `count` gyoza go into the
