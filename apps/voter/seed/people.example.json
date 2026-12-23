@@ -1,0 +1,18 @@
+[
+  {
+    "wikidataId": "Q00000",
+    "name": "Example Person",
+    "gender": "female",
+    "countries": ["Australia"],
+    "occupations": ["actor"],
+    "birthDate": "1990-07-02",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/…/example.jpg",
+        "credit": "Photographer Name, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Example.jpg"
+      }
+    ]
+  }
+]

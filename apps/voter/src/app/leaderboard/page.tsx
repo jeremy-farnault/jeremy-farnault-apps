@@ -1,0 +1,63 @@
+import { LeaderboardFilters } from "@/components/leaderboard-filters";
+import { LeaderboardList } from "@/components/leaderboard-list";
+import { NavTabs } from "@/components/nav-tabs";
+import { PoolLinks } from "@/components/pool-links";
+import { voterService } from "@/service";
+import { DEFAULT_POOL } from "@/service/pools";
+import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ pool?: string; country?: string; occupation?: string; era?: string }>;
+}): Promise<Metadata> {
+  const { pool, country, occupation, era } = await searchParams;
+  const pools = await voterService().listPools();
+  const poolName = pools.find((p) => p.slug === pool)?.name ?? "Mixed";
+  const scope = [era === "living" ? "living" : null, occupation, country ? `in ${country}` : null]
+    .filter(Boolean)
+    .join(" ");
+  const title = `Most beautiful people${scope ? `, ${scope}` : ""} · ${poolName}`;
+  return { title, openGraph: { title, description: "Ranked by everyone's votes on Voter" } };
+}
+
+export default async function LeaderboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pool?: string; country?: string; occupation?: string; era?: string }>;
+}) {
+  const { pool, country, occupation, era } = await searchParams;
+  const service = voterService();
+  const pools = await service.listPools();
+  const current = pools.some((p) => p.slug === pool) ? (pool ?? DEFAULT_POOL) : DEFAULT_POOL;
+  const [rows, options] = await Promise.all([
+    service.leaderboard(current, {
+      ...(country && { country }),
+      ...(occupation && { occupation }),
+      ...(era === "living" && { living: true }),
+    }),
+    service.filterOptions(current),
+  ]);
+
+  // Switching pool keeps the other filters.
+  const hrefFor = (slug: string) => {
+    const params = new URLSearchParams({
+      pool: slug,
+      ...(country && { country }),
+      ...(occupation && { occupation }),
+      ...(era && { era }),
+    });
+    return `/leaderboard?${params.toString()}`;
+  };
+
+  return (
+    <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
+      <NavTabs />
+      <PoolLinks pools={pools} current={current} hrefFor={hrefFor} />
+      <LeaderboardFilters countries={options.countries} occupations={options.occupations} />
+      <LeaderboardList rows={rows} />
+    </main>
+  );
+}

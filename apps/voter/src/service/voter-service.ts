@@ -1,0 +1,1202 @@
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  not,
+  notInArray,
+  sql,
+} from "drizzle-orm";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import * as schema from "../db/schema";
+import { INITIAL_RATING, rateVote } from "../rating/glicko2";
+import type { Clock, PhotoStore, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
+import { VoterError } from "./errors";
+import { pairKey, photoWeight, pickPair, weightedPick } from "./matchmaking";
+import { POOLS, type PoolRule, isPoolSlug, matchesRule, poolOrder } from "./pools";
+import { SETTINGS } from "./settings";
+
+const {
+  entry,
+  leaderboardSnapshot,
+  person,
+  photo,
+  pool,
+  report,
+  setting,
+  skip,
+  uploadBan,
+  vote,
+  voterPreference,
+} = schema;
+
+/** Any Postgres driver Drizzle supports: Neon in the app, PGlite in tests. */
+export type VoterDb = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+export interface VoterServiceDeps {
+  db: VoterDb;
+  clock: Clock;
+  wikidata: WikidataAdapter;
+  safetyCheck: SafetyCheckAdapter;
+  photoStore: PhotoStore;
+  /** Defaults to Math.random; tests may pin it. */
+  random?: () => number;
+  /** Defaults to SETTINGS.leaderboard.minVotes; tests lower it. */
+  minLeaderboardVotes?: number;
+}
+
+export interface NewPhoto {
+  userId: string;
+  personId: string;
+  image: Uint8Array;
+  contentType: string;
+  credit: string;
+  source?: string | null;
+}
+
+export type ReportReason = (typeof schema.reportReasonEnum.enumValues)[number];
+
+/** A takedown request from the public form. */
+export interface TakedownRequest {
+  personId: string;
+  /** Omit to ask for the whole person to be removed. */
+  photoId?: string | null;
+  name: string;
+  email: string;
+  details: string;
+}
+
+/** An open report or takedown request, as the admin sees it. */
+export interface OpenReport {
+  reportId: string;
+  reason: ReportReason;
+  details: string | null;
+  contactName: string | null;
+  contactEmail: string | null;
+  createdAt: Date;
+  person: { personId: string; name: string };
+  photo: { photoId: string; url: string; credit: string; uploadedBy: string | null } | null;
+}
+
+/** A Wikidata search result, and whether Voter already has them. */
+export interface SuggestionCandidate {
+  wikidataId: string;
+  name: string;
+  description: string | null;
+  existingPersonId: string | null;
+}
+
+/** A suggested person waiting for the admin. */
+export interface PendingPerson {
+  personId: string;
+  wikidataId: string;
+  name: string;
+  gender: string | null;
+  countries: string[];
+  occupations: string[];
+  birthDate: string | null;
+  deathDate: string | null;
+  needsAgeCheck: boolean;
+  suggestedBy: string | null;
+  /** The pools approving them would put them in. */
+  pools: string[];
+}
+
+export type PersonEdits = Partial<
+  Pick<SeedPerson, "name" | "gender" | "countries" | "occupations" | "birthDate" | "deathDate">
+>;
+
+/** Where a person stands in one pool. */
+export interface PoolStanding {
+  poolSlug: string;
+  poolName: string;
+  /** Null until they have enough votes to be listed. */
+  position: number | null;
+  countryPositions: { country: string; position: number }[];
+  voteCount: number;
+  /** Share of their votes in this pool they won; null before any vote. */
+  winRate: number | null;
+}
+
+export interface PersonPage {
+  personId: string;
+  name: string;
+  countries: string[];
+  occupations: string[];
+  living: boolean;
+  photos: { id: string; url: string; credit: string }[];
+  standings: PoolStanding[];
+}
+
+/** Narrows a leaderboard; positions are re-numbered within what's left. */
+export interface LeaderboardFilters {
+  country?: string;
+  occupation?: string;
+  /** true: only people with no death date. */
+  living?: boolean;
+}
+
+/** How a position moved since about a week ago. */
+export type Trend = { kind: "new" } | { kind: "same" } | { kind: "up" | "down"; by: number };
+
+export interface LeaderboardRow {
+  position: number;
+  personId: string;
+  name: string;
+  photo: { id: string; url: string; credit: string } | null;
+  rating: number;
+  voteCount: number;
+  trend: Trend;
+}
+
+/** A person as an admin seeds them: already approved, with photos already found. */
+export interface SeedPerson {
+  wikidataId: string;
+  name: string;
+  gender?: string | null;
+  countries?: string[];
+  occupations?: string[];
+  birthDate?: string | null;
+  deathDate?: string | null;
+  photos: { url: string; credit: string; source?: string | null }[];
+}
+
+export interface MatchupSide {
+  personId: string;
+  name: string;
+  photo: { id: string; url: string; credit: string };
+}
+
+export interface Matchup {
+  poolSlug: string;
+  left: MatchupSide;
+  right: MatchupSide;
+}
+
+/** Who's voting: a signed-in user, or an anonymous device (rate-limited). */
+export interface Voter {
+  voterId: string;
+  anonymous?: boolean;
+}
+
+export interface Preferences {
+  poolSlug: string | null;
+  livingOnly: boolean;
+}
+
+export interface SkipMatchup extends Voter {
+  poolSlug: string;
+  left: { personId: string; photoId: string };
+  right: { personId: string; photoId: string };
+}
+
+export interface CastVote extends Voter {
+  poolSlug: string;
+  winner: { personId: string; photoId: string };
+  loser: { personId: string; photoId: string };
+}
+
+/** Whether someone born on `birthDate` (ISO) is old enough to be ranked on `today`. */
+function isAdult(birthDate: string, today: Date): boolean {
+  const [y = 0, m = 1, d = 1] = birthDate.split("-").map(Number);
+  const cutoff = new Date(
+    Date.UTC(
+      today.getUTCFullYear() - SETTINGS.people.minimumAge,
+      today.getUTCMonth(),
+      today.getUTCDate()
+    )
+  );
+  return Date.UTC(y, m - 1, d) <= cutoff.getTime();
+}
+
+/**
+ * Everything Voter does, in one module: routes and pages call this and nothing below it.
+ * Tests drive the same interface against a real schema in memory.
+ */
+export function createVoterService({
+  db,
+  clock,
+  wikidata,
+  safetyCheck,
+  photoStore,
+  random = Math.random,
+  minLeaderboardVotes = SETTINGS.leaderboard.minVotes,
+}: VoterServiceDeps) {
+  async function poolBySlug(slug: string) {
+    const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
+    if (!found) throw new VoterError("unknown_pool", `No pool "${slug}"`);
+    return found;
+  }
+
+  async function ensurePools() {
+    for (const p of POOLS) {
+      await db
+        .insert(pool)
+        .values(p)
+        .onConflictDoUpdate({ target: pool.slug, set: { name: p.name, rule: p.rule } });
+    }
+  }
+
+  /**
+   * Puts a person in exactly the pools whose rule they match: new entries start at the
+   * initial rating, entries in pools they no longer match are dropped (their votes stay).
+   */
+  async function syncMembership(personId: string) {
+    const [found] = await db.select().from(person).where(eq(person.id, personId));
+    if (!found) return;
+    const pools = await db.select().from(pool);
+    const matching =
+      found.status === "approved" ? pools.filter((p) => matchesRule(found, p.rule)) : [];
+
+    if (matching.length > 0) {
+      await db
+        .insert(entry)
+        .values(matching.map((p) => ({ poolId: p.id, personId, ...INITIAL_RATING })))
+        .onConflictDoNothing();
+    }
+    const keep = matching.map((p) => p.id);
+    await db
+      .delete(entry)
+      .where(
+        and(
+          eq(entry.personId, personId),
+          keep.length > 0 ? notInArray(entry.poolId, keep) : undefined
+        )
+      );
+  }
+
+  /** How much an anonymous vote counts, 0–1: lowered by the admin when brigading shows up. */
+  async function anonymousVoteWeight(): Promise<number> {
+    const [row] = await db.select().from(setting).where(eq(setting.key, "anonymousVoteWeight"));
+    return typeof row?.value === "number" ? row.value : 1;
+  }
+
+  /** Photos this voter reported: they never see them again. */
+  function reportedBy(voterId: string) {
+    return exists(
+      db
+        .select({ id: report.id })
+        .from(report)
+        .where(and(eq(report.photoId, photo.id), eq(report.reporterId, voterId)))
+    );
+  }
+
+  /** One of a person's live photos for a matchup, favouring the ones that win more. */
+  async function livePhoto(personId: string, voterId: string) {
+    const photos = await db
+      .select({
+        id: photo.id,
+        url: photo.url,
+        credit: photo.credit,
+        wins: photo.wins,
+        appearances: photo.appearances,
+      })
+      .from(photo)
+      .where(and(eq(photo.personId, personId), eq(photo.status, "live"), not(reportedBy(voterId))));
+    const picked = weightedPick(photos, photoWeight, random);
+    return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : undefined;
+  }
+
+  /** A pool's ranked people (enough votes only), best first, with what filters need. */
+  function ranking(poolId: string) {
+    return db
+      .select({
+        personId: person.id,
+        name: person.name,
+        rating: entry.rating,
+        voteCount: entry.voteCount,
+        countries: person.countries,
+        occupations: person.occupations,
+        deathDate: person.deathDate,
+      })
+      .from(entry)
+      .innerJoin(person, eq(person.id, entry.personId))
+      .where(
+        and(
+          eq(entry.poolId, poolId),
+          eq(person.status, "approved"),
+          gte(entry.voteCount, minLeaderboardVotes)
+        )
+      )
+      .orderBy(desc(entry.rating));
+  }
+
+  /** Stops an anonymous device that votes or skips faster than a person could. */
+  async function checkRate({ voterId, anonymous = false }: Voter) {
+    if (!anonymous) return;
+    const since = new Date(clock.now().getTime() - 60_000);
+    const [votes, skips] = await Promise.all(
+      [vote, skip].map((table) =>
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(table)
+          .where(and(eq(table.voterId, voterId), gte(table.createdAt, since)))
+      )
+    );
+    const recent = (votes?.[0]?.count ?? 0) + (skips?.[0]?.count ?? 0);
+    if (recent >= SETTINGS.anonymous.actionsPerMinute) {
+      throw new VoterError("rate_limited", "Slow down a little");
+    }
+  }
+
+  /** One live photo per person for lists: their oldest, so it stays put between visits. */
+  async function coverPhotos(personIds: string[]) {
+    const covers = new Map<string, { id: string; url: string; credit: string }>();
+    if (personIds.length === 0) return covers;
+    const photos = await db
+      .select({ id: photo.id, url: photo.url, credit: photo.credit, personId: photo.personId })
+      .from(photo)
+      .where(and(inArray(photo.personId, personIds), eq(photo.status, "live")))
+      .orderBy(asc(photo.createdAt), asc(photo.id));
+    for (const { personId, ...p } of photos) if (!covers.has(personId)) covers.set(personId, p);
+    return covers;
+  }
+
+  return {
+    /** Whether Voter's database answers. */
+    async health() {
+      await db.execute(sql`select 1`);
+      return { database: "ok" as const, checkedAt: clock.now() };
+    },
+
+    /**
+     * Adds people the admin picked, approved and with live photos. Running it again with the
+     * same people adds only the new photos. Returns each person's id.
+     */
+    async seedPeople(people: SeedPerson[]) {
+      await ensurePools();
+      const ids: { wikidataId: string; personId: string }[] = [];
+      for (const p of people) {
+        const values = {
+          wikidataId: p.wikidataId,
+          name: p.name,
+          gender: p.gender ?? null,
+          countries: p.countries ?? [],
+          occupations: p.occupations ?? [],
+          birthDate: p.birthDate ?? null,
+          deathDate: p.deathDate ?? null,
+          status: "approved" as const,
+        };
+        const [saved] = await db
+          .insert(person)
+          .values(values)
+          .onConflictDoUpdate({ target: person.wikidataId, set: values })
+          .returning({ id: person.id });
+        if (!saved) continue;
+        ids.push({ wikidataId: p.wikidataId, personId: saved.id });
+
+        const known = await db
+          .select({ url: photo.url })
+          .from(photo)
+          .where(eq(photo.personId, saved.id));
+        const knownUrls = new Set(known.map((k) => k.url));
+        const fresh = p.photos.filter((ph) => !knownUrls.has(ph.url));
+        if (fresh.length > 0) {
+          // A millisecond apart, so the order they were listed in is the order they show in.
+          const start = clock.now().getTime();
+          await db.insert(photo).values(
+            fresh.map((ph, i) => ({
+              personId: saved.id,
+              url: ph.url,
+              credit: ph.credit,
+              source: ph.source ?? null,
+              createdAt: new Date(start + i),
+            }))
+          );
+        }
+        await syncMembership(saved.id);
+      }
+      return ids;
+    },
+
+    /**
+     * The next pair for this voter: under-voted people first, opponents mostly close in
+     * rating, never a pair they already voted on or skipped. Null when there's none left.
+     */
+    async nextMatchup(
+      poolSlug: string,
+      voterId: string,
+      { livingOnly = false }: { livingOnly?: boolean } = {}
+    ): Promise<Matchup | null> {
+      const target = await poolBySlug(poolSlug);
+      const candidates = await db
+        .select({
+          personId: person.id,
+          name: person.name,
+          rating: entry.rating,
+          deviation: entry.deviation,
+        })
+        .from(entry)
+        .innerJoin(person, eq(person.id, entry.personId))
+        .where(
+          and(
+            eq(entry.poolId, target.id),
+            eq(person.status, "approved"),
+            livingOnly ? isNull(person.deathDate) : undefined,
+            exists(
+              db
+                .select({ id: photo.id })
+                .from(photo)
+                .where(
+                  and(
+                    eq(photo.personId, person.id),
+                    eq(photo.status, "live"),
+                    not(reportedBy(voterId))
+                  )
+                )
+            )
+          )
+        );
+
+      const mine = (table: typeof vote | typeof skip) =>
+        and(eq(table.voterId, voterId), eq(table.poolId, target.id));
+      const [voted, skipped] = await Promise.all([
+        db.select({ a: vote.winnerId, b: vote.loserId }).from(vote).where(mine(vote)),
+        db.select({ a: skip.leftId, b: skip.rightId }).from(skip).where(mine(skip)),
+      ]);
+      const seen = new Set([...voted, ...skipped].map((p) => pairKey(p.a, p.b)));
+
+      const pair = pickPair(candidates, seen, random);
+      if (!pair) return null;
+      // Which side each person lands on is random too.
+      const [a, b] = random() < 0.5 ? pair : [pair[1], pair[0]];
+      const [photoA, photoB] = await Promise.all([
+        livePhoto(a.personId, voterId),
+        livePhoto(b.personId, voterId),
+      ]);
+      if (!photoA || !photoB) return null;
+      return {
+        poolSlug,
+        left: { personId: a.personId, name: a.name, photo: photoA },
+        right: { personId: b.personId, name: b.name, photo: photoB },
+      };
+    },
+
+    /** Moves past a matchup without voting: no rating changes, and the pair won't come back. */
+    async skipMatchup({ voterId, anonymous, poolSlug, left, right }: SkipMatchup) {
+      const target = await poolBySlug(poolSlug);
+      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
+      await db.insert(skip).values({
+        voterId,
+        poolId: target.id,
+        leftId: left.personId,
+        rightId: right.personId,
+        leftPhotoId: left.photoId,
+        rightPhotoId: right.photoId,
+        createdAt: clock.now(),
+      });
+    },
+
+    /** Records one vote and updates both people's ratings in that pool. */
+    async castVote({ voterId, anonymous, poolSlug, winner, loser }: CastVote) {
+      if (winner.personId === loser.personId) {
+        throw new VoterError("invalid_matchup", "A person can't face themselves");
+      }
+      const target = await poolBySlug(poolSlug);
+      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
+      const weight = anonymous ? await anonymousVoteWeight() : 1;
+
+      await db.transaction(async (tx) => {
+        // Locked, so two votes on the same person can't both read the old rating.
+        const entries = await tx
+          .select()
+          .from(entry)
+          .where(
+            and(
+              eq(entry.poolId, target.id),
+              inArray(entry.personId, [winner.personId, loser.personId])
+            )
+          )
+          .for("update");
+        const winnerEntry = entries.find((e) => e.personId === winner.personId);
+        const loserEntry = entries.find((e) => e.personId === loser.personId);
+        if (!winnerEntry || !loserEntry) {
+          throw new VoterError("invalid_matchup", "Both people must be in the pool");
+        }
+
+        const shown = await tx
+          .select({ id: photo.id, personId: photo.personId })
+          .from(photo)
+          .where(inArray(photo.id, [winner.photoId, loser.photoId]));
+        const photoOf = (photoId: string, personId: string) =>
+          shown.some((s) => s.id === photoId && s.personId === personId);
+        if (!photoOf(winner.photoId, winner.personId) || !photoOf(loser.photoId, loser.personId)) {
+          throw new VoterError("invalid_matchup", "Each photo must belong to its person");
+        }
+
+        const rated = rateVote(winnerEntry, loserEntry, weight);
+        for (const [personId, r] of [
+          [winner.personId, rated.winner],
+          [loser.personId, rated.loser],
+        ] as const) {
+          await tx
+            .update(entry)
+            .set({
+              rating: r.rating,
+              deviation: r.deviation,
+              volatility: r.volatility,
+              voteCount: sql`${entry.voteCount} + 1`,
+            })
+            .where(and(eq(entry.poolId, target.id), eq(entry.personId, personId)));
+        }
+
+        await tx
+          .update(photo)
+          .set({ appearances: sql`${photo.appearances} + 1`, wins: sql`${photo.wins} + 1` })
+          .where(eq(photo.id, winner.photoId));
+        await tx
+          .update(photo)
+          .set({ appearances: sql`${photo.appearances} + 1` })
+          .where(eq(photo.id, loser.photoId));
+
+        await tx.insert(vote).values({
+          voterId,
+          poolId: target.id,
+          winnerId: winner.personId,
+          loserId: loser.personId,
+          winnerPhotoId: winner.photoId,
+          loserPhotoId: loser.photoId,
+          weight,
+          createdAt: clock.now(),
+        });
+      });
+    },
+
+    /** Wikidata people matching a name, flagged when Voter already has them. */
+    async searchPeople(query: string): Promise<SuggestionCandidate[]> {
+      const trimmed = query.trim();
+      if (trimmed.length < 2) return [];
+      const matches = await wikidata.search(trimmed);
+      if (matches.length === 0) return [];
+      const known = await db
+        .select({ id: person.id, wikidataId: person.wikidataId })
+        .from(person)
+        .where(
+          inArray(
+            person.wikidataId,
+            matches.map((m) => m.wikidataId)
+          )
+        );
+      return matches.map((m) => ({
+        ...m,
+        existingPersonId: known.find((k) => k.wikidataId === m.wikidataId)?.id ?? null,
+      }));
+    },
+
+    /**
+     * A signed-in user suggests a public figure. Their data comes from Wikidata; minors and
+     * non-humans are refused outright, and an unknown birth date flags them for an age check.
+     */
+    async suggestPerson(userId: string, wikidataId: string) {
+      const [existing] = await db
+        .select({ id: person.id })
+        .from(person)
+        .where(eq(person.wikidataId, wikidataId));
+      if (existing) throw new VoterError("duplicate", existing.id);
+
+      const found = await wikidata.getPerson(wikidataId);
+      if (!found) throw new VoterError("not_on_wikidata", "That entry isn't on Wikidata");
+      if (!found.isHuman) throw new VoterError("not_a_person", "Only real people can be ranked");
+      if (found.birthDate && !isAdult(found.birthDate, clock.now())) {
+        throw new VoterError("minor", "Only adults can be ranked");
+      }
+
+      await ensurePools();
+      const [saved] = await db
+        .insert(person)
+        .values({
+          wikidataId: found.wikidataId,
+          name: found.name,
+          gender: found.gender,
+          countries: found.countries,
+          occupations: found.occupations,
+          birthDate: found.birthDate,
+          deathDate: found.deathDate,
+          status: "pending",
+          suggestedBy: userId,
+          needsAgeCheck: found.birthDate === null,
+        })
+        .returning({ id: person.id });
+      return { personId: saved?.id ?? "" };
+    },
+
+    /** What a user suggested, newest first, with where each one stands. */
+    async suggestionsBy(userId: string) {
+      return db
+        .select({
+          personId: person.id,
+          name: person.name,
+          status: person.status,
+          rejectionReason: person.rejectionReason,
+        })
+        .from(person)
+        .where(eq(person.suggestedBy, userId))
+        .orderBy(desc(person.createdAt));
+    },
+
+    /** The admin's queue: suggested people, oldest first, with the pools they'd join. */
+    async pendingPeople(): Promise<PendingPerson[]> {
+      await ensurePools();
+      const [people, pools] = await Promise.all([
+        db.select().from(person).where(eq(person.status, "pending")).orderBy(asc(person.createdAt)),
+        db.select().from(pool),
+      ]);
+      return people.map((p) => ({
+        personId: p.id,
+        wikidataId: p.wikidataId,
+        name: p.name,
+        gender: p.gender,
+        countries: p.countries,
+        occupations: p.occupations,
+        birthDate: p.birthDate,
+        deathDate: p.deathDate,
+        needsAgeCheck: p.needsAgeCheck,
+        suggestedBy: p.suggestedBy,
+        pools: pools
+          .filter((pl) => matchesRule(p, pl.rule))
+          .map((pl) => pl.slug)
+          .sort((a, b) => poolOrder(a) - poolOrder(b)),
+      }));
+    },
+
+    /**
+     * Approves a suggested person, with any corrections, into their pools. Someone flagged
+     * for an age check needs a birth date showing they're an adult, or `ageConfirmed`.
+     */
+    async approvePerson(
+      personId: string,
+      { edits = {}, ageConfirmed = false }: { edits?: PersonEdits; ageConfirmed?: boolean } = {}
+    ) {
+      const [found] = await db.select().from(person).where(eq(person.id, personId));
+      if (!found) throw new VoterError("unknown_person", "No such person");
+      const birthDate = edits.birthDate !== undefined ? edits.birthDate : found.birthDate;
+      if (birthDate && !isAdult(birthDate, clock.now())) {
+        throw new VoterError("minor", "Only adults can be ranked");
+      }
+      if (!birthDate && found.needsAgeCheck && !ageConfirmed) {
+        throw new VoterError("age_unconfirmed", "Confirm they're an adult first");
+      }
+      await db
+        .update(person)
+        .set({ ...edits, status: "approved", needsAgeCheck: false, rejectionReason: null })
+        .where(eq(person.id, personId));
+      await syncMembership(personId);
+    },
+
+    async rejectPerson(personId: string, reason: string) {
+      await db
+        .update(person)
+        .set({ status: "rejected", rejectionReason: reason })
+        .where(eq(person.id, personId));
+      await syncMembership(personId);
+    },
+
+    /**
+     * A signed-in user adds a photo of an approved person. It goes live as soon as it passes
+     * the automated safety check; a failing photo is never stored.
+     */
+    async addPhoto({ userId, personId, image, contentType, credit, source = null }: NewPhoto) {
+      const [found] = await db
+        .select({ id: person.id })
+        .from(person)
+        .where(and(eq(person.id, personId), eq(person.status, "approved")));
+      if (!found) throw new VoterError("unknown_person", "No such person");
+
+      const [banned] = await db.select().from(uploadBan).where(eq(uploadBan.userId, userId));
+      if (banned) throw new VoterError("upload_banned", "You can no longer add photos");
+
+      const [mine] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(photo)
+        .where(and(eq(photo.personId, personId), eq(photo.uploadedBy, userId)));
+      if ((mine?.count ?? 0) >= SETTINGS.photos.perPersonPerUser) {
+        throw new VoterError(
+          "photo_limit",
+          `You can add up to ${SETTINGS.photos.perPersonPerUser} photos of each person`
+        );
+      }
+
+      const verdict = await safetyCheck.check(image);
+      if (!verdict.ok) throw new VoterError("unsafe_photo", verdict.reason);
+
+      const url = await photoStore.put(image, contentType, userId);
+      const [saved] = await db
+        .insert(photo)
+        .values({
+          personId,
+          url,
+          credit: credit.trim(),
+          source: source?.trim() || null,
+          uploadedBy: userId,
+          createdAt: clock.now(),
+        })
+        .returning({ id: photo.id, url: photo.url });
+      return saved;
+    },
+
+    /** A voter reports a photo from a matchup; they won't be shown it again. */
+    async reportPhoto(voterId: string, photoId: string, reason: ReportReason) {
+      const [found] = await db
+        .select({ personId: photo.personId })
+        .from(photo)
+        .where(eq(photo.id, photoId));
+      if (!found) throw new VoterError("invalid_matchup", "No such photo");
+      await db.insert(report).values({
+        personId: found.personId,
+        photoId,
+        reason,
+        reporterId: voterId,
+        createdAt: clock.now(),
+      });
+    },
+
+    /** A photographer, the person or their representative asks for a photo or person to go. */
+    async requestTakedown({ personId, photoId = null, name, email, details }: TakedownRequest) {
+      const [found] = await db
+        .select({ id: person.id })
+        .from(person)
+        .where(eq(person.id, personId));
+      if (!found) throw new VoterError("unknown_person", "No such person");
+      await db.insert(report).values({
+        personId,
+        photoId,
+        reason: photoId ? "copyright" : "removal_request",
+        details: details.trim() || null,
+        contactName: name.trim(),
+        contactEmail: email.trim(),
+        createdAt: clock.now(),
+      });
+    },
+
+    /** The admin's moderation queue: open reports and takedown requests, oldest first. */
+    async openReports(): Promise<OpenReport[]> {
+      const rows = await db
+        .select({
+          reportId: report.id,
+          reason: report.reason,
+          details: report.details,
+          contactName: report.contactName,
+          contactEmail: report.contactEmail,
+          createdAt: report.createdAt,
+          personId: person.id,
+          personName: person.name,
+          photoId: photo.id,
+          photoUrl: photo.url,
+          photoCredit: photo.credit,
+          uploadedBy: photo.uploadedBy,
+        })
+        .from(report)
+        .innerJoin(person, eq(person.id, report.personId))
+        .leftJoin(photo, eq(photo.id, report.photoId))
+        .where(eq(report.status, "open"))
+        .orderBy(asc(report.createdAt));
+      return rows.map((r) => ({
+        reportId: r.reportId,
+        reason: r.reason,
+        details: r.details,
+        contactName: r.contactName,
+        contactEmail: r.contactEmail,
+        createdAt: r.createdAt,
+        person: { personId: r.personId, name: r.personName },
+        photo:
+          r.photoId && r.photoUrl && r.photoCredit !== null
+            ? {
+                photoId: r.photoId,
+                url: r.photoUrl,
+                credit: r.photoCredit,
+                uploadedBy: r.uploadedBy,
+              }
+            : null,
+      }));
+    },
+
+    async dismissReport(reportId: string) {
+      await db.update(report).set({ status: "dismissed" }).where(eq(report.id, reportId));
+    },
+
+    /**
+     * Takes a photo out of every matchup and list at once and resolves its reports. Its
+     * uploader loses upload rights after too many removals.
+     */
+    async removePhoto(photoId: string) {
+      const [removed] = await db
+        .update(photo)
+        .set({ status: "removed" })
+        .where(eq(photo.id, photoId))
+        .returning({ uploadedBy: photo.uploadedBy });
+      if (!removed) throw new VoterError("unknown_report", "No such photo");
+      await db
+        .update(report)
+        .set({ status: "resolved" })
+        .where(and(eq(report.photoId, photoId), eq(report.status, "open")));
+
+      const uploader = removed.uploadedBy;
+      if (!uploader) return;
+      const [strikes] = await db
+        .select({ count: count() })
+        .from(photo)
+        .where(and(eq(photo.uploadedBy, uploader), eq(photo.status, "removed")));
+      if ((strikes?.count ?? 0) >= SETTINGS.photos.removalsBeforeBan) {
+        await db
+          .insert(uploadBan)
+          .values({ userId: uploader, reason: "Too many photos removed", createdAt: clock.now() })
+          .onConflictDoNothing();
+      }
+    },
+
+    /** Takes a person out of Voter: out of every pool, matchup and leaderboard. */
+    async removePerson(personId: string, reason = "Removed") {
+      await db
+        .update(person)
+        .set({ status: "rejected", rejectionReason: reason })
+        .where(eq(person.id, personId));
+      await syncMembership(personId);
+      await db
+        .update(report)
+        .set({ status: "resolved" })
+        .where(and(eq(report.personId, personId), eq(report.status, "open")));
+    },
+
+    async revokeUploads(userId: string, reason = "Revoked by the admin") {
+      await db
+        .insert(uploadBan)
+        .values({ userId, reason, createdAt: clock.now() })
+        .onConflictDoNothing();
+    },
+
+    async getAnonymousVoteWeight() {
+      return anonymousVoteWeight();
+    },
+
+    /** Makes anonymous votes count less (0–1) from now on; past votes keep their weight. */
+    async setAnonymousVoteWeight(weight: number) {
+      const value = Math.min(1, Math.max(0, weight));
+      await db
+        .insert(setting)
+        .values({ key: "anonymousVoteWeight", value })
+        .onConflictDoUpdate({ target: setting.key, set: { value } });
+    },
+
+    /**
+     * Creates a pool from a rule, e.g. living actors, or one country. Every approved person
+     * matching it joins, and their ratings are rebuilt by replaying, in time order, every
+     * stored vote between two of them, whichever pool it was cast in. New people matching
+     * the rule join it from then on, like the built-in pools.
+     */
+    async createPool({ slug, name, rule }: { slug: string; name: string; rule: PoolRule }) {
+      if (!isPoolSlug(slug)) throw new VoterError("unknown_pool", "Use lowercase words and dashes");
+      await ensurePools();
+      const [existing] = await db.select({ id: pool.id }).from(pool).where(eq(pool.slug, slug));
+      if (existing) throw new VoterError("pool_exists", `A pool "${slug}" already exists`);
+
+      const members = (await db.select().from(person).where(eq(person.status, "approved"))).filter(
+        (p) => matchesRule(p, rule)
+      );
+      const ids = members.map((m) => m.id);
+
+      const ratings = new Map(ids.map((id) => [id, { ...INITIAL_RATING, voteCount: 0 }]));
+      if (ids.length > 1) {
+        const history = await db
+          .select({ winnerId: vote.winnerId, loserId: vote.loserId, weight: vote.weight })
+          .from(vote)
+          .where(and(inArray(vote.winnerId, ids), inArray(vote.loserId, ids)))
+          .orderBy(asc(vote.createdAt));
+        for (const { winnerId, loserId, weight } of history) {
+          const w = ratings.get(winnerId);
+          const l = ratings.get(loserId);
+          if (!w || !l) continue;
+          const rated = rateVote(w, l, weight);
+          ratings.set(winnerId, { ...rated.winner, voteCount: w.voteCount + 1 });
+          ratings.set(loserId, { ...rated.loser, voteCount: l.voteCount + 1 });
+        }
+      }
+
+      await db.transaction(async (tx) => {
+        const [created] = await tx
+          .insert(pool)
+          .values({ slug, name: name.trim(), rule })
+          .returning({ id: pool.id });
+        if (!created || ids.length === 0) return;
+        await tx.insert(entry).values(
+          [...ratings].map(([personId, r]) => ({
+            poolId: created.id,
+            personId,
+            rating: r.rating,
+            deviation: r.deviation,
+            volatility: r.volatility,
+            voteCount: r.voteCount,
+          }))
+        );
+      });
+      return { members: ids.length };
+    },
+
+    /** The pools a voter can pick from, in display order. */
+    async listPools() {
+      await ensurePools();
+      const pools = await db.select({ slug: pool.slug, name: pool.name }).from(pool);
+      return pools.sort(
+        (a, b) => poolOrder(a.slug) - poolOrder(b.slug) || a.name.localeCompare(b.name)
+      );
+    },
+
+    /** Corrects a person's data; their pool membership follows. */
+    async updatePerson(
+      personId: string,
+      changes: Partial<
+        Pick<
+          SeedPerson,
+          "name" | "gender" | "countries" | "occupations" | "birthDate" | "deathDate"
+        >
+      >
+    ) {
+      await db.update(person).set(changes).where(eq(person.id, personId));
+      await syncMembership(personId);
+    },
+
+    /** The pools a person is in, by slug. */
+    async poolsOf(personId: string) {
+      const rows = await db
+        .select({ slug: pool.slug })
+        .from(entry)
+        .innerJoin(pool, eq(pool.id, entry.poolId))
+        .where(eq(entry.personId, personId))
+        .orderBy(asc(pool.slug));
+      return rows.map((r) => r.slug);
+    },
+
+    /**
+     * A pool's ranking by rating, people with enough votes only, with each person's move
+     * since about a week ago.
+     */
+    async leaderboard(
+      poolSlug: string,
+      filters: LeaderboardFilters = {}
+    ): Promise<LeaderboardRow[]> {
+      const target = await poolBySlug(poolSlug);
+      const ranked = await ranking(target.id);
+
+      // Snapshots keep the whole pool's positions, so any filter can compute its own trend.
+      const positions = Object.fromEntries(ranked.map((r, i) => [r.personId, i + 1]));
+      const now = clock.now();
+      const day = 24 * 60 * 60 * 1000;
+
+      // Compare with the snapshot from a week ago, or the oldest one there is; then save
+      // today's positions, at most once a day.
+      const snapshots = eq(leaderboardSnapshot.poolId, target.id);
+      const weekAgo = new Date(now.getTime() - SETTINGS.leaderboard.trendDays * day);
+      const [before] = await db
+        .select({ positions: leaderboardSnapshot.positions })
+        .from(leaderboardSnapshot)
+        .where(and(snapshots, lte(leaderboardSnapshot.takenAt, weekAgo)))
+        .orderBy(desc(leaderboardSnapshot.takenAt))
+        .limit(1);
+      const [oldest] = before
+        ? [before]
+        : await db
+            .select({ positions: leaderboardSnapshot.positions })
+            .from(leaderboardSnapshot)
+            .where(snapshots)
+            .orderBy(asc(leaderboardSnapshot.takenAt))
+            .limit(1);
+      const [latest] = await db
+        .select({ takenAt: leaderboardSnapshot.takenAt })
+        .from(leaderboardSnapshot)
+        .where(snapshots)
+        .orderBy(desc(leaderboardSnapshot.takenAt))
+        .limit(1);
+      if (!latest || now.getTime() - latest.takenAt.getTime() >= day) {
+        await db.insert(leaderboardSnapshot).values({ poolId: target.id, takenAt: now, positions });
+      }
+      const rows = ranked
+        .filter((r) =>
+          matchesRule(
+            { ...r, gender: null },
+            {
+              ...(filters.country && { countries: [filters.country] }),
+              ...(filters.occupation && { occupations: [filters.occupation] }),
+              ...(filters.living && { living: true }),
+            }
+          )
+        )
+        .map(({ personId, name, rating, voteCount }) => ({ personId, name, rating, voteCount }));
+
+      // The filtered list's positions back then: the same people, in the snapshot's order.
+      const shown = new Set(rows.map((r) => r.personId));
+      const previous = Object.fromEntries(
+        Object.entries(oldest?.positions ?? {})
+          .filter(([id]) => shown.has(id))
+          .sort(([, a], [, b]) => a - b)
+          .map(([id], i) => [id, i + 1])
+      );
+
+      const photos = await coverPhotos(rows.map((r) => r.personId));
+      return rows.map((r, i) => {
+        const was = previous[r.personId];
+        const position = i + 1;
+        const trend: Trend =
+          was === undefined
+            ? { kind: "new" }
+            : was === position
+              ? { kind: "same" }
+              : was > position
+                ? { kind: "up", by: was - position }
+                : { kind: "down", by: position - was };
+        return { position, ...r, photo: photos.get(r.personId) ?? null, trend };
+      });
+    },
+
+    /**
+     * A person's page: their live photos and where they stand in every pool they're in,
+     * overall and among their countries. Null for unknown or unapproved people.
+     */
+    async getPerson(personId: string): Promise<PersonPage | null> {
+      const [found] = await db
+        .select()
+        .from(person)
+        .where(and(eq(person.id, personId), eq(person.status, "approved")));
+      if (!found) return null;
+
+      const photos = await db
+        .select({ id: photo.id, url: photo.url, credit: photo.credit })
+        .from(photo)
+        .where(and(eq(photo.personId, personId), eq(photo.status, "live")))
+        .orderBy(asc(photo.createdAt), asc(photo.id));
+
+      const memberships = await db
+        .select({
+          poolId: pool.id,
+          slug: pool.slug,
+          name: pool.name,
+          voteCount: entry.voteCount,
+        })
+        .from(entry)
+        .innerJoin(pool, eq(pool.id, entry.poolId))
+        .where(eq(entry.personId, personId));
+      memberships.sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug));
+
+      const wins = await db
+        .select({ poolId: vote.poolId, count: sql<number>`count(*)::int` })
+        .from(vote)
+        .where(eq(vote.winnerId, personId))
+        .groupBy(vote.poolId);
+
+      const standings: PoolStanding[] = [];
+      for (const m of memberships) {
+        const ranked = await ranking(m.poolId);
+        const index = ranked.findIndex((r) => r.personId === personId);
+        const countryPositions = found.countries.flatMap((country) => {
+          const local = ranked.filter((r) => r.countries.includes(country));
+          const at = local.findIndex((r) => r.personId === personId);
+          return at === -1 ? [] : [{ country, position: at + 1 }];
+        });
+        const won = wins.find((w) => w.poolId === m.poolId)?.count ?? 0;
+        standings.push({
+          poolSlug: m.slug,
+          poolName: m.name,
+          position: index === -1 ? null : index + 1,
+          countryPositions,
+          voteCount: m.voteCount,
+          winRate: m.voteCount === 0 ? null : won / m.voteCount,
+        });
+      }
+
+      return {
+        personId,
+        name: found.name,
+        countries: found.countries,
+        occupations: found.occupations,
+        living: found.deathDate === null,
+        photos,
+        standings,
+      };
+    },
+
+    /** The countries and occupations a pool's leaderboard can be filtered by. */
+    async filterOptions(poolSlug: string) {
+      const target = await poolBySlug(poolSlug);
+      const people = await db
+        .select({ countries: person.countries, occupations: person.occupations })
+        .from(entry)
+        .innerJoin(person, eq(person.id, entry.personId))
+        .where(and(eq(entry.poolId, target.id), eq(person.status, "approved")));
+      const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+      return {
+        countries: sorted(people.flatMap((p) => p.countries)),
+        occupations: sorted(people.flatMap((p) => p.occupations)),
+      };
+    },
+
+    /**
+     * Moves a device's votes, skips and preferences to the account that just signed in on
+     * it. Safe to call on every visit: once merged there's nothing left to move.
+     */
+    async mergeVoter(deviceVoterId: string, userVoterId: string) {
+      if (deviceVoterId === userVoterId) return;
+      await db.transaction(async (tx) => {
+        await tx.update(vote).set({ voterId: userVoterId }).where(eq(vote.voterId, deviceVoterId));
+        await tx.update(skip).set({ voterId: userVoterId }).where(eq(skip.voterId, deviceVoterId));
+        const [device] = await tx
+          .select()
+          .from(voterPreference)
+          .where(eq(voterPreference.voterId, deviceVoterId));
+        if (device) {
+          // The account's own preferences win; a first sign-in takes the device's.
+          await tx
+            .insert(voterPreference)
+            .values({ ...device, voterId: userVoterId })
+            .onConflictDoNothing();
+          await tx.delete(voterPreference).where(eq(voterPreference.voterId, deviceVoterId));
+        }
+      });
+    },
+
+    async getPreferences(voterId: string): Promise<Preferences> {
+      const [found] = await db
+        .select({ poolSlug: voterPreference.poolSlug, livingOnly: voterPreference.livingOnly })
+        .from(voterPreference)
+        .where(eq(voterPreference.voterId, voterId));
+      return found ?? { poolSlug: null, livingOnly: false };
+    },
+
+    async setPreferences(voterId: string, changes: Partial<Preferences>) {
+      if (Object.keys(changes).length === 0) return;
+      await db
+        .insert(voterPreference)
+        .values({ voterId, ...changes })
+        .onConflictDoUpdate({ target: voterPreference.voterId, set: changes });
+    },
+
+    /** How many votes this voter has cast, in every pool. */
+    async voteCount(voterId: string) {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(vote)
+        .where(eq(vote.voterId, voterId));
+      return row?.count ?? 0;
+    },
+
+    /** A person's standing in one pool, or null when they aren't in it. */
+    async getEntry(poolSlug: string, personId: string) {
+      const target = await poolBySlug(poolSlug);
+      const [found] = await db
+        .select({
+          rating: entry.rating,
+          deviation: entry.deviation,
+          volatility: entry.volatility,
+          voteCount: entry.voteCount,
+        })
+        .from(entry)
+        .where(and(eq(entry.poolId, target.id), eq(entry.personId, personId)));
+      return found ?? null;
+    },
+  };
+}
+
+export type VoterService = ReturnType<typeof createVoterService>;
