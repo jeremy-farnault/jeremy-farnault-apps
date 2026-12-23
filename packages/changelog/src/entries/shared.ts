@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "cards-three-sizes",
+    date: "2026-12-23",
+    kind: "improved",
+    title: "Cards share three sizes",
+    description:
+      "Rows, tiles and sections each have one padding, fill and edge across the apps, so a screen reads the same wherever you are.",
+    apps: ["doser", "exposer", "financer", "gainer", "noter", "routiner", "scanner", "unifier"],
+  },
+  {
     id: "icon-buttons-one-look",
     date: "2026-12-22",
     kind: "improved",

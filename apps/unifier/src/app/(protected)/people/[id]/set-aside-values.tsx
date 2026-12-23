@@ -1,6 +1,6 @@
 "use client";
 
-import { iconButtonClass } from "@jf/ui";
+import { cardClass, iconButtonClass } from "@jf/ui";
 
 import type { SetAsideRow } from "@/lib/queries";
 import { XIcon } from "@phosphor-icons/react";
@@ -29,7 +29,7 @@ export function SetAsideValues({ values, onDiscard }: Props) {
           <h2 className="text-xs font-medium text-(--text-muted)">
             From {arcName || "another arc"}
           </h2>
-          <dl className="flex flex-col gap-1.5 rounded-card bg-(--lift-100) px-5 py-4">
+          <dl className={cardClass("list")}>
             {rows.map((row) => (
               <div key={row.id} className="flex items-start gap-3">
                 <dt className="w-32 shrink-0 break-words text-sm text-(--text-muted)">
