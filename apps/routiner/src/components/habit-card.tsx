@@ -3,7 +3,7 @@
 import { HabitChart } from "@/components/habit-chart";
 import { HabitHeatmap } from "@/components/habit-heatmap";
 import type { Habit, HabitLog } from "@/lib/queries";
-import { CardActionButton, CardActions, iconButtonClass } from "@jf/ui";
+import { CardActionButton, CardActions, cardClass, cn, iconButtonClass } from "@jf/ui";
 import { today } from "@jf/ui/dates";
 import { ArchiveIcon, CheckCircleIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -36,7 +36,7 @@ export function HabitCard({
   const heatmapLogs = logs.map((l) => ({ date: l.date, value: l.value }));
 
   return (
-    <div className="group relative card-raised rounded-card border border-(--border) bg-(--lift-150) surface-blur p-4">
+    <div className={cn(cardClass("tile"), "group relative")}>
       {!measured && viewMode === "heatmap" && (
         <div className="absolute inset-0 animate-pulse rounded-card bg-(--muted)" />
       )}
