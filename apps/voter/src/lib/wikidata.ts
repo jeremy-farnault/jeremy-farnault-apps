@@ -51,8 +51,9 @@ function isoDate(entity: Entity, property: string): string | null {
   return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
 }
 
+/** The English label, or the language-neutral one (`mul`) Wikidata now uses for many names. */
 function label(entity: Entity | undefined): string | null {
-  return entity?.labels?.en?.value ?? null;
+  return entity?.labels?.en?.value ?? entity?.labels?.mul?.value ?? null;
 }
 
 /** The live Wikidata API: search by name, then one person's claims with their labels. */
@@ -76,7 +77,7 @@ export const wikidataApi: WikidataAdapter = {
       action: "wbgetentities",
       ids: wikidataId,
       props: "labels|claims",
-      languages: "en",
+      languages: "en|mul",
     });
     const entity = entities[wikidataId];
     if (!entity || entity.missing !== undefined) return null;
@@ -92,7 +93,7 @@ export const wikidataApi: WikidataAdapter = {
         action: "wbgetentities",
         ids: referenced.slice(i, i + 50).join("|"),
         props: "labels",
-        languages: "en",
+        languages: "en|mul",
       });
       Object.assign(labels, batch.entities);
     }
