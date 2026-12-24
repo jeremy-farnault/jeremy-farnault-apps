@@ -5,18 +5,36 @@ import { type SortOption, splitItems } from "@/lib/grid-utils";
 import type { Folder, Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { Divider, FloatingActions, Grid, SearchInput, Toolbar, toolbarButtonClass } from "@jf/ui";
-import { ArchiveIcon, FolderPlusIcon, NotePencilIcon } from "@phosphor-icons/react";
+import {
+  ArchiveIcon,
+  CircleNotchIcon,
+  FolderPlusIcon,
+  NotePencilIcon,
+} from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
-import { useOptimistic, useState } from "react";
+import { useEffect, useOptimistic, useState } from "react";
 import { EmptyState } from "./empty-state";
 import { FolderCard } from "./folder-card";
 import { NewFolderButton } from "./new-folder-button";
 import { NoteCard } from "./note-card";
-import { NotePanel } from "./note-panel";
 import { OptimisticItemsContext, applyItemsAction } from "./optimistic-items";
 import { SearchResults } from "./search-results";
+
+// The editor (TipTap and its extensions) loads apart from the grid, which only needs the
+// previews: the grid paints without it, and it's fetched once the page is idle.
+const loadNotePanel = () => import("./note-panel");
+const NotePanel = dynamic(() => loadNotePanel().then((m) => m.NotePanel), {
+  ssr: false,
+  loading: () => (
+    // Same veil as ActionModal, so the panel opening over it looks like one step.
+    <div className="fixed inset-0 z-[9000] flex items-center justify-center bg-[rgba(34,34,38,0.30)] backdrop-blur-[13px]">
+      <CircleNotchIcon size={24} className="animate-spin text-white" />
+    </div>
+  ),
+});
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "modified-desc", label: "Last modified" },
@@ -51,6 +69,12 @@ export function ItemsGrid({
   const searchParams = useSearchParams();
 
   const [panel, setPanel] = useState<PanelState | null>(null);
+
+  // Fetch the editor once the grid has painted, so opening a note doesn't wait for it.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1500));
+    idle(() => void loadNotePanel());
+  }, []);
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
