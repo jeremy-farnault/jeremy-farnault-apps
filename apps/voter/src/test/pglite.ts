@@ -14,6 +14,56 @@ import { type VoterServiceDeps, createVoterService } from "../service/voter-serv
 
 const MIGRATIONS = resolve(__dirname, "../../drizzle");
 
+/**
+ * Counts the round trips the service sends to the database: each query is one, and a
+ * transaction adds two more (BEGIN and COMMIT), as it would over Neon's websocket driver.
+ */
+export interface RoundTrips {
+  /** Round trips since the last reset. */
+  readonly count: number;
+  reset(): void;
+  /** How many round trips `run` sends. */
+  measure(run: () => Promise<unknown>): Promise<number>;
+}
+
+function countRoundTrips(client: PGlite): RoundTrips {
+  let count = 0;
+  type Queryable = Pick<PGlite, "query" | "exec">;
+  const wrap = <T extends Queryable>(target: T): T => {
+    const query = target.query.bind(target);
+    const exec = target.exec.bind(target);
+    target.query = ((...args: Parameters<T["query"]>) => {
+      count += 1;
+      return query(...(args as Parameters<PGlite["query"]>));
+    }) as T["query"];
+    target.exec = ((...args: Parameters<T["exec"]>) => {
+      count += 1;
+      return exec(...(args as Parameters<PGlite["exec"]>));
+    }) as T["exec"];
+    return target;
+  };
+  wrap(client);
+  const transaction = client.transaction.bind(client);
+  client.transaction = ((run) => {
+    count += 2;
+    return transaction((tx) => run(wrap(tx)));
+  }) as PGlite["transaction"];
+  const trips: RoundTrips = {
+    get count() {
+      return count;
+    },
+    reset() {
+      count = 0;
+    },
+    async measure(run) {
+      const before = count;
+      await run();
+      return count - before;
+    },
+  };
+  return trips;
+}
+
 /** An in-process Postgres with every Voter migration applied, in order. */
 export async function testDb() {
   const client = new PGlite();
@@ -24,7 +74,9 @@ export async function testDb() {
     const migration = readFileSync(resolve(MIGRATIONS, file), "utf8");
     await client.exec(migration.replace(/--> statement-breakpoint/g, ""));
   }
-  return { db: drizzle(client, { schema }), client };
+  // Counting starts after the migrations.
+  const roundTrips = countRoundTrips(client);
+  return { db: drizzle(client, { schema }), client, roundTrips };
 }
 
 /** A clock that only moves when the test says so. */
@@ -82,7 +134,7 @@ export function fakePhotoStore(): PhotoStore & { stored: number } {
 
 /** A Voter service on a fresh in-memory database, with fakes for the outside world. */
 export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db">> = {}) {
-  const { db, client } = await testDb();
+  const { db, client, roundTrips } = await testDb();
   const clock = overrides.clock ?? fakeClock();
   const service = createVoterService({
     db,
@@ -92,5 +144,5 @@ export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db"
     photoStore: overrides.photoStore ?? fakePhotoStore(),
     ...(overrides.random && { random: overrides.random }),
   });
-  return { service, db, client, clock };
+  return { service, db, client, clock, roundTrips };
 }
