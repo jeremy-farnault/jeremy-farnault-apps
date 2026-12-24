@@ -1,4 +1,4 @@
-import { getAllFolders, getFolderBreadcrumb, getNoteById } from "@/lib/queries";
+import { getAllFolders, getFolderCrumbs, getNoteById } from "@/lib/queries";
 import { requireUserId } from "@jf/auth";
 import { notFound } from "next/navigation";
 import { NotePageClient } from "./note-page-client";
@@ -15,13 +15,12 @@ export default async function NotePage({
 
   const userId = await requireUserId("noter");
 
-  const note = await getNoteById(userId, noteId);
-  if (!note) notFound();
-
-  const [crumbs, allFolders] = await Promise.all([
-    note.parentFolderId ? getFolderBreadcrumb(note.parentFolderId) : Promise.resolve([]),
+  const [note, allFolders] = await Promise.all([
+    getNoteById(userId, noteId),
     getAllFolders(userId),
   ]);
+  if (!note) notFound();
+  const crumbs = note.parentFolderId ? getFolderCrumbs(note.parentFolderId, allFolders) : [];
 
   return <NotePageClient note={note} crumbs={crumbs} allFolders={allFolders} />;
 }
