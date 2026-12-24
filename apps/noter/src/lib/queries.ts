@@ -1,18 +1,18 @@
 import { db, folders, notes } from "@jf/db";
 import { and, desc, eq, getTableColumns, isNotNull, isNull, sql } from "drizzle-orm";
 import { toPrefixTsQuery } from "./search-text";
+import type { Folder, Note } from "./types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type Folder = typeof folders.$inferSelect;
+export type { Folder, Note, Reminder } from "./types";
+
 // The search columns stay in the database: pages never need them.
 const {
   searchText: _searchText,
   searchVector: _searchVector,
   ...noteColumns
 } = getTableColumns(notes);
-
-export type Note = Omit<typeof notes.$inferSelect, "searchText" | "searchVector">;
 
 export type { SortOption, GridItem } from "./grid-utils";
 export { getDescendantIds, computeFolderEffectiveDates } from "./folder-utils";
