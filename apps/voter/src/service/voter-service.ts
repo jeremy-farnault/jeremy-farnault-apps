@@ -47,8 +47,6 @@ export interface VoterServiceDeps {
   photoStore: PhotoStore;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
-  /** Defaults to SETTINGS.leaderboard.minVotes; tests lower it. */
-  minLeaderboardVotes?: number;
 }
 
 export interface NewPhoto {
@@ -152,6 +150,8 @@ export interface LeaderboardRow {
   photo: { id: string; url: string; credit: string } | null;
   rating: number;
   voteCount: number;
+  /** Too few votes for the place to be settled yet. */
+  provisional: boolean;
   trend: Trend;
 }
 
@@ -226,7 +226,6 @@ export function createVoterService({
   safetyCheck,
   photoStore,
   random = Math.random,
-  minLeaderboardVotes = SETTINGS.leaderboard.minVotes,
 }: VoterServiceDeps) {
   async function poolBySlug(slug: string) {
     const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
@@ -303,7 +302,11 @@ export function createVoterService({
     return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : undefined;
   }
 
-  /** A pool's ranked people (enough votes only), best first, with what filters need. */
+  /**
+   * A pool's ranked people, best first, with what filters need. Everyone with a vote is in,
+   * ranked by a conservative score (rating minus two deviations, the usual Glicko practice):
+   * an unproven person starts low and climbs as votes confirm their rating.
+   */
   function ranking(poolId: string) {
     return db
       .select({
@@ -317,14 +320,11 @@ export function createVoterService({
       })
       .from(entry)
       .innerJoin(person, eq(person.id, entry.personId))
-      .where(
-        and(
-          eq(entry.poolId, poolId),
-          eq(person.status, "approved"),
-          gte(entry.voteCount, minLeaderboardVotes)
-        )
-      )
-      .orderBy(desc(entry.rating));
+      .where(and(eq(entry.poolId, poolId), eq(person.status, "approved"), gte(entry.voteCount, 1)))
+      .orderBy(
+        desc(sql`${entry.rating} - ${SETTINGS.leaderboard.deviationPenalty} * ${entry.deviation}`),
+        desc(entry.rating)
+      );
   }
 
   /** Stops an anonymous device that votes or skips faster than a person could. */
@@ -972,8 +972,8 @@ export function createVoterService({
     },
 
     /**
-     * A pool's ranking by rating, people with enough votes only, with each person's move
-     * since about a week ago.
+     * A pool's ranking, everyone with a vote, with each person's move since about a week
+     * ago.
      */
     async leaderboard(
       poolSlug: string,
@@ -1048,7 +1048,13 @@ export function createVoterService({
               : was > position
                 ? { kind: "up", by: was - position }
                 : { kind: "down", by: position - was };
-        return { position, ...r, photo: photos.get(r.personId) ?? null, trend };
+        return {
+          position,
+          ...r,
+          provisional: r.voteCount < SETTINGS.leaderboard.settledVotes,
+          photo: photos.get(r.personId) ?? null,
+          trend,
+        };
       });
     },
 
