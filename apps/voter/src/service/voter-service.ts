@@ -233,13 +233,23 @@ export function createVoterService({
     return found;
   }
 
-  async function ensurePools() {
-    for (const p of POOLS) {
-      await db
-        .insert(pool)
-        .values(p)
-        .onConflictDoUpdate({ target: pool.slug, set: { name: p.name, rule: p.rule } });
-    }
+  // The built-in pools are saved once per service instance, in one statement, not on every
+  // read: they only change with a deploy.
+  let poolsSaved: Promise<void> | undefined;
+  function ensurePools(): Promise<void> {
+    poolsSaved ??= db
+      .insert(pool)
+      .values(POOLS)
+      .onConflictDoUpdate({
+        target: pool.slug,
+        set: { name: sql`excluded.name`, rule: sql`excluded.rule` },
+      })
+      .then(() => undefined)
+      .catch((error: unknown) => {
+        poolsSaved = undefined;
+        throw error;
+      });
+    return poolsSaved;
   }
 
   /**
@@ -1143,24 +1153,28 @@ export function createVoterService({
      * Moves a device's votes, skips and preferences to the account that just signed in on
      * it. Safe to call on every visit: once merged there's nothing left to move.
      */
+    /**
+     * Moves a device's votes, skips and preferences into the account, in one statement (one
+     * round trip, atomic). The account's own preferences win; a first sign-in takes the
+     * device's. Merging again moves nothing.
+     */
     async mergeVoter(deviceVoterId: string, userVoterId: string) {
       if (deviceVoterId === userVoterId) return;
-      await db.transaction(async (tx) => {
-        await tx.update(vote).set({ voterId: userVoterId }).where(eq(vote.voterId, deviceVoterId));
-        await tx.update(skip).set({ voterId: userVoterId }).where(eq(skip.voterId, deviceVoterId));
-        const [device] = await tx
-          .select()
-          .from(voterPreference)
-          .where(eq(voterPreference.voterId, deviceVoterId));
-        if (device) {
-          // The account's own preferences win; a first sign-in takes the device's.
-          await tx
-            .insert(voterPreference)
-            .values({ ...device, voterId: userVoterId })
-            .onConflictDoNothing();
-          await tx.delete(voterPreference).where(eq(voterPreference.voterId, deviceVoterId));
-        }
-      });
+      await db.execute(sql`
+        with moved_votes as (
+          update ${vote} set voter_id = ${userVoterId} where ${vote.voterId} = ${deviceVoterId}
+        ),
+        moved_skips as (
+          update ${skip} set voter_id = ${userVoterId} where ${skip.voterId} = ${deviceVoterId}
+        ),
+        kept_preference as (
+          insert into ${voterPreference} (voter_id, pool_slug, living_only)
+          select ${userVoterId}, pool_slug, living_only from ${voterPreference}
+          where ${voterPreference.voterId} = ${deviceVoterId}
+          on conflict do nothing
+        )
+        delete from ${voterPreference} where ${voterPreference.voterId} = ${deviceVoterId}
+      `);
     },
 
     async getPreferences(voterId: string): Promise<Preferences> {
