@@ -66,7 +66,7 @@ describe("Round trips", () => {
     expect(await roundTrips.measure(() => service.getPerson(a))).toBeLessThanOrEqual(6);
   });
 
-  it("keeps a vote within its budget", async () => {
+  it("casts a vote in at most 3 round trips", async () => {
     const { service, roundTrips } = await seeded();
     const m = await service.nextMatchup("mixed", "user:2");
     if (!m) throw new Error("no matchup");
@@ -80,6 +80,6 @@ describe("Round trips", () => {
       })
     );
 
-    expect(vote).toBeLessThanOrEqual(10);
+    expect(vote).toBeLessThanOrEqual(3);
   });
 });

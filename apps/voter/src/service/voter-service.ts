@@ -202,6 +202,15 @@ export interface CastVote extends Voter {
   loser: { personId: string; photoId: string };
 }
 
+/** Text a vote's write fails with on purpose when an entry moved since it was read. */
+const VOTE_CONFLICT = "vote_conflict:";
+
+function isVoteConflict(error: unknown): boolean {
+  const text = (e: unknown): string =>
+    e instanceof Error ? `${e.message} ${text((e as { cause?: unknown }).cause)}` : "";
+  return text(error).includes(VOTE_CONFLICT);
+}
+
 /** Whether someone born on `birthDate` (ISO) is old enough to be ranked on `today`. */
 function isAdult(birthDate: string, today: Date): boolean {
   const [y = 0, m = 1, d = 1] = birthDate.split("-").map(Number);
@@ -335,6 +344,106 @@ export function createVoterService({
         desc(sql`${entry.rating} - ${SETTINGS.leaderboard.deviationPenalty} * ${entry.deviation}`),
         desc(entry.rating)
       );
+  }
+
+  /** Everything a vote needs, read in one round trip. */
+  async function readVote({ voterId, anonymous, poolSlug, winner, loser }: CastVote) {
+    const since = new Date(clock.now().getTime() - 60_000);
+    const recent = anonymous
+      ? sql`(select count(*) from ${vote} where ${and(eq(vote.voterId, voterId), gte(vote.createdAt, since))})
+          + (select count(*) from ${skip} where ${and(eq(skip.voterId, voterId), gte(skip.createdAt, since))})`
+      : sql`0`;
+    const result = await db.execute(sql`
+      select
+        ${pool.id} as pool_id,
+        (select json_agg(json_build_object(
+            'personId', ${entry.personId}, 'rating', ${entry.rating},
+            'deviation', ${entry.deviation}, 'volatility', ${entry.volatility},
+            'voteCount', ${entry.voteCount}))
+          from ${entry}
+          where ${entry.poolId} = ${pool.id}
+            and ${inArray(entry.personId, [winner.personId, loser.personId])}) as entries,
+        (select count(*) from ${photo}
+          where (${photo.id} = ${winner.photoId} and ${photo.personId} = ${winner.personId})
+             or (${photo.id} = ${loser.photoId} and ${photo.personId} = ${loser.personId}))::int
+          as photos,
+        (${recent})::int as recent,
+        (select ${setting.value} from ${setting} where ${setting.key} = 'anonymousVoteWeight')
+          as weight
+      from ${pool}
+      where ${pool.slug} = ${poolSlug}
+    `);
+    const [row] = (result as unknown as { rows: unknown[] }).rows as {
+      pool_id: string;
+      entries:
+        | {
+            personId: string;
+            rating: number;
+            deviation: number;
+            volatility: number;
+            voteCount: number;
+          }[]
+        | null;
+      photos: number;
+      recent: number;
+      weight: unknown;
+    }[];
+    if (!row) throw new VoterError("unknown_pool", `No pool "${poolSlug}"`);
+    if (row.recent >= SETTINGS.anonymous.actionsPerMinute) {
+      throw new VoterError("rate_limited", "Slow down a little");
+    }
+    const winnerEntry = row.entries?.find((e) => e.personId === winner.personId);
+    const loserEntry = row.entries?.find((e) => e.personId === loser.personId);
+    if (!winnerEntry || !loserEntry) {
+      throw new VoterError("invalid_matchup", "Both people must be in the pool");
+    }
+    if (row.photos !== 2) {
+      throw new VoterError("invalid_matchup", "Each photo must belong to its person");
+    }
+    const weight = anonymous && typeof row.weight === "number" ? row.weight : 1;
+    return { poolId: row.pool_id, winnerEntry, loserEntry, weight };
+  }
+
+  /**
+   * Reads, rates and writes one vote. The write is one statement: both entries (each only if
+   * its vote count is still the one read), both photos' stats and the vote log. If either
+   * entry moved, the final cast fails on purpose and the whole statement rolls back.
+   */
+  async function recordVote(cast: CastVote) {
+    const { voterId, winner, loser } = cast;
+    const { poolId, winnerEntry, loserEntry, weight } = await readVote(cast);
+    const rated = rateVote(winnerEntry, loserEntry, weight);
+    const update = (personId: string, seen: number, r: typeof rated.winner) => sql`
+      update ${entry}
+      set rating = ${r.rating}, deviation = ${r.deviation}, volatility = ${r.volatility},
+          vote_count = ${entry.voteCount} + 1
+      where ${entry.poolId} = ${poolId} and ${entry.personId} = ${personId}
+        and ${entry.voteCount} = ${seen}
+      returning 1`;
+    await db.execute(sql`
+      with
+        rated_winner as (${update(winner.personId, winnerEntry.voteCount, rated.winner)}),
+        rated_loser as (${update(loser.personId, loserEntry.voteCount, rated.loser)}),
+        winner_photo as (
+          update ${photo} set appearances = ${photo.appearances} + 1, wins = ${photo.wins} + 1
+          where ${photo.id} = ${winner.photoId}
+        ),
+        loser_photo as (
+          update ${photo} set appearances = ${photo.appearances} + 1
+          where ${photo.id} = ${loser.photoId}
+        ),
+        logged as (
+          insert into ${vote}
+            (voter_id, pool_id, winner_id, loser_id, winner_photo_id, loser_photo_id, weight, created_at)
+          values (${voterId}, ${poolId}, ${winner.personId}, ${loser.personId},
+            ${winner.photoId}, ${loser.photoId}, ${weight}, ${sql.param(clock.now(), vote.createdAt)})
+        ),
+        updated as (
+          select (select count(*) from rated_winner) + (select count(*) from rated_loser) as n
+        )
+      select (case when n = 2 then null else ${VOTE_CONFLICT} || n end)::int as conflict
+      from updated
+    `);
   }
 
   /** Stops an anonymous device that votes or skips faster than a person could. */
@@ -503,79 +612,22 @@ export function createVoterService({
       });
     },
 
-    /** Records one vote and updates both people's ratings in that pool. */
-    async castVote({ voterId, anonymous, poolSlug, winner, loser }: CastVote) {
-      if (winner.personId === loser.personId) {
+    /**
+     * Records one vote and updates both people's ratings in that pool, in two round trips:
+     * one read, one write. The write is a single statement (all or nothing), guarded by each
+     * entry's vote count; a vote that lands in between makes it fail as a whole, and it's
+     * retried once on fresh ratings.
+     */
+    async castVote(cast: CastVote) {
+      if (cast.winner.personId === cast.loser.personId) {
         throw new VoterError("invalid_matchup", "A person can't face themselves");
       }
-      const target = await poolBySlug(poolSlug);
-      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
-      const weight = anonymous ? await anonymousVoteWeight() : 1;
-
-      await db.transaction(async (tx) => {
-        // Locked, so two votes on the same person can't both read the old rating.
-        const entries = await tx
-          .select()
-          .from(entry)
-          .where(
-            and(
-              eq(entry.poolId, target.id),
-              inArray(entry.personId, [winner.personId, loser.personId])
-            )
-          )
-          .for("update");
-        const winnerEntry = entries.find((e) => e.personId === winner.personId);
-        const loserEntry = entries.find((e) => e.personId === loser.personId);
-        if (!winnerEntry || !loserEntry) {
-          throw new VoterError("invalid_matchup", "Both people must be in the pool");
-        }
-
-        const shown = await tx
-          .select({ id: photo.id, personId: photo.personId })
-          .from(photo)
-          .where(inArray(photo.id, [winner.photoId, loser.photoId]));
-        const photoOf = (photoId: string, personId: string) =>
-          shown.some((s) => s.id === photoId && s.personId === personId);
-        if (!photoOf(winner.photoId, winner.personId) || !photoOf(loser.photoId, loser.personId)) {
-          throw new VoterError("invalid_matchup", "Each photo must belong to its person");
-        }
-
-        const rated = rateVote(winnerEntry, loserEntry, weight);
-        for (const [personId, r] of [
-          [winner.personId, rated.winner],
-          [loser.personId, rated.loser],
-        ] as const) {
-          await tx
-            .update(entry)
-            .set({
-              rating: r.rating,
-              deviation: r.deviation,
-              volatility: r.volatility,
-              voteCount: sql`${entry.voteCount} + 1`,
-            })
-            .where(and(eq(entry.poolId, target.id), eq(entry.personId, personId)));
-        }
-
-        await tx
-          .update(photo)
-          .set({ appearances: sql`${photo.appearances} + 1`, wins: sql`${photo.wins} + 1` })
-          .where(eq(photo.id, winner.photoId));
-        await tx
-          .update(photo)
-          .set({ appearances: sql`${photo.appearances} + 1` })
-          .where(eq(photo.id, loser.photoId));
-
-        await tx.insert(vote).values({
-          voterId,
-          poolId: target.id,
-          winnerId: winner.personId,
-          loserId: loser.personId,
-          winnerPhotoId: winner.photoId,
-          loserPhotoId: loser.photoId,
-          weight,
-          createdAt: clock.now(),
-        });
-      });
+      try {
+        await recordVote(cast);
+      } catch (error) {
+        if (!isVoteConflict(error)) throw error;
+        await recordVote(cast);
+      }
     },
 
     /** Wikidata people matching a name, flagged when Voter already has them. */
