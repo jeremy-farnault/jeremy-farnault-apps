@@ -81,6 +81,28 @@ try {
     process.env.CHROMIUM_PATH ??
     (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
   browser = await chromium.launch(executablePath ? { executablePath } : {});
+
+  // 0. Signed out (no middleware since Local First ticket 08): the API answers for itself with
+  // a 401 and a JSON body, and the pages send you to sign in without any of your data.
+  for (const path of ["/api/sync/pull", "/api/reminders"]) {
+    const res = await fetch(`${base}${path}`, { redirect: "manual" });
+    const body = await res.text();
+    check(res.status === 401 && body.includes("Unauthorized"), `${path} signed out is a 401 JSON`);
+  }
+  const cron = await fetch(`${base}/api/cron/reminders`, { redirect: "manual" });
+  check(cron.status === 401, "/api/cron/reminders without its token is a 401, not a redirect");
+  for (const path of ["/", "/archive", `/note/${"0".repeat(8)}-0000-4000-8000-${"0".repeat(12)}`]) {
+    const res = await fetch(`${base}${path}`, { redirect: "manual" });
+    const location = res.headers.get("location") ?? "";
+    // A streamed page (it has a loading.tsx) can't change its status once it has started: Next
+    // writes the redirect into the payload instead, and the browser follows it.
+    const body = res.status === 200 ? await res.text() : "";
+    check(
+      (res.status >= 300 && res.status < 400 && location.includes("/login")) ||
+        /NEXT_REDIRECT;[a-z]+;[^;]*\/login;/.test(body),
+      `${path} signed out redirects to sign in`
+    );
+  }
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   const pageErrors = [];
