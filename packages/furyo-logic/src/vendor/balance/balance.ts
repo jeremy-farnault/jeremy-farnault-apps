@@ -10,17 +10,33 @@
  * other check-ins refill a vital only when it's low, and otherwise go to
  * Hustle or growth. At most half the stance time goes to vitals.
  */
+/**
+ * The stances' amounts for 30 min (balance pass ticket 01, Jérémy's numbers):
+ * every growth stance gains the same and every stat a stance costs loses the
+ * same, so no stance is the obvious best. A 2 h growth stance is +5 played
+ * perfectly (+2.5 unplayed) and costs 2 of a growth stat; a 2 h vital stance
+ * is +40 and costs 10 of a vital. Growth is slow on purpose: about one growth
+ * stance a day puts one stat at 100 only around day 20.
+ */
+const GROWTH_GAIN = 2.5
+const GROWTH_COST = 1
+const VITAL_GAIN = 20
+const VITAL_COST = 5
+
 export const balance = {
-  /** A new furyo's stats (the POC's). */
+  /**
+   * A new furyo's stats. The vitals are the POC's; the growth stats start at
+   * 0 (balance pass ticket 01): everything he becomes is earned in play.
+   */
   start: {
     stamina: 80,
     belly: 50,
     style: 100,
     yen: 1000,
-    smarts: 20,
-    rep: 10,
-    guts: 80,
-    power: 40,
+    smarts: 0,
+    rep: 0,
+    guts: 0,
+    power: 0,
   },
 
   /**
@@ -73,21 +89,19 @@ export const balance = {
    * spot in one of the rooms (`spot`). Only these
    * two stats move while it runs (neither decays). Totals per duration, from
    * the 30-min ones: 15 min gives 60% and 2 h gives 200%, so longer stances
-   * give more in total but less per minute, and a 2 h vital stance fills an
-   * empty vital exactly (no more overflow past 100). A 30-min vital stance
-   * refills half a vital (the spec's target). Costs are small, so growth
-   * stats mostly go up, as the spec wants. Hustle: ¥100 for 30 min (¥50 in
-   * v1, when an Onigiri took two hours of work), ¥200 for 2 h.
+   * give more in total but less per minute. The amounts are the constants
+   * above (balance pass ticket 01). Hustle: ¥100 for 30 min, ¥200 for 2 h;
+   * Slack costs ¥50 for 30 min.
    */
   stances: {
-    nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(60, 10) },
-    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(60, 1) },
-    cram: { spot: 'desk', gain: 'smarts', cost: 'guts', totals: totals(10, 5) },
-    slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(20, 50) },
-    squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(10, 3) },
-    train: { spot: 'pullUpBar', gain: 'power', cost: 'style', totals: totals(10, 10) },
-    sento: { spot: 'sento', gain: 'style', cost: 'stamina', totals: totals(50, 10) },
-    hustle: { spot: 'hustle', gain: 'yen', cost: 'rep', totals: totals(100, 2) },
+    nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(VITAL_GAIN, VITAL_COST) },
+    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(VITAL_GAIN, GROWTH_COST) },
+    cram: { spot: 'desk', gain: 'smarts', cost: 'guts', totals: totals(GROWTH_GAIN, GROWTH_COST) },
+    slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(GROWTH_GAIN, 50) },
+    squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(GROWTH_GAIN, GROWTH_COST) },
+    train: { spot: 'pullUpBar', gain: 'power', cost: 'style', totals: totals(GROWTH_GAIN, VITAL_COST) },
+    sento: { spot: 'sento', gain: 'style', cost: 'stamina', totals: totals(VITAL_GAIN, VITAL_COST) },
+    hustle: { spot: 'hustle', gain: 'yen', cost: 'rep', totals: totals(100, GROWTH_COST) },
   },
 
   /** Stance lengths, in minutes. */
@@ -124,13 +138,11 @@ export const balance = {
   },
 
   /**
-   * Calendar events: the POC's five, in local time (the furyo's time zone).
+   * Calendar events, in local time (the furyo's time zone).
    * Times are minutes after midnight, weekdays 0 for Sunday, month days 1–28
    * so every month has them. `effects` change stats, `items` add to the
-   * inventory. Morning training was at 11:12 in the POC (its comment said
-   * 6:00, which is inside the default sleep window): 07:30 here, just after
-   * the default wake-up. It gives +10 power and +5 guts: events should be
-   * worth noticing next to a stance (refinements ticket 06). The hygiene
+   * inventory. The daily morning training (+10 power, +5 guts) is gone since
+   * the balance pass (ticket 01): growth is earned in play. The hygiene
    * inspection is a `check`: `pass` when the stat is at least `atLeast`,
    * else `fail`.
    *
@@ -150,7 +162,6 @@ export const balance = {
       items: {},
       check: { stat: 'style', atLeast: 60, pass: { rep: 15 }, fail: { yen: -500, rep: -10 } },
     },
-    morningTraining: { when: { every: 'day', time: 7 * 60 + 30 }, effects: { power: 10, guts: 5 }, items: {} },
   },
 
   /**
