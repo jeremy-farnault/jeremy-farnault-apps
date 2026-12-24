@@ -1,0 +1,478 @@
+[
+  {
+    "wikidataId": "Q34436",
+    "name": "Scarlett Johansson",
+    "gender": "female",
+    "countries": ["United States"],
+    "occupations": [
+      "film actor",
+      "singer",
+      "model",
+      "stage actor",
+      "voice actor",
+      "recording artist",
+      "film director",
+      "actor",
+      "film producer"
+    ],
+    "birthDate": "1984-11-22",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Scarlett_Johansson-8588.jpg/1280px-Scarlett_Johansson-8588.jpg",
+        "credit": "Harald Krichel, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Scarlett_Johansson-8588.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q4947838",
+    "name": "Rebecca Ferguson",
+    "gender": "female",
+    "countries": ["Sweden"],
+    "occupations": ["actor", "executive producer"],
+    "birthDate": "1983-10-19",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Rebecca_Ferguson_A_House_of_Dynamite-67_%28cropped%29.jpg/1280px-Rebecca_Ferguson_A_House_of_Dynamite-67_%28cropped%29.jpg",
+        "credit": "Bryan Berlin, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Rebecca_Ferguson_A_House_of_Dynamite-67_(cropped).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q698173",
+    "name": "Ana de Armas",
+    "gender": "female",
+    "countries": ["Spain", "Cuba", "United States"],
+    "occupations": ["actor", "model"],
+    "birthDate": "1988-04-30",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Ana_de_Armas_%2854462619561%29_%28cropped_3%29.jpg",
+        "credit": "Gage Skidmore from Surprise, AZ, United States of America, CC BY-SA 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Ana_de_Armas_(54462619561)_(cropped_3).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q189490",
+    "name": "Jennifer Lawrence",
+    "gender": "female",
+    "countries": ["United States"],
+    "occupations": [
+      "actor",
+      "television actor",
+      "film actor",
+      "voice actor",
+      "film producer",
+      "film screenwriter",
+      "film director"
+    ],
+    "birthDate": "1990-08-15",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/01/Jennifer_Lawrence%2C_Cannes_Film_Festival_2025.jpg",
+        "credit": "Ciné Zooms 2, CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Jennifer_Lawrence,_Cannes_Film_Festival_2025.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q36301",
+    "name": "Anne Hathaway",
+    "gender": "female",
+    "countries": ["United States"],
+    "occupations": [
+      "film actor",
+      "television actor",
+      "stage actor",
+      "dub actor",
+      "actor",
+      "musician",
+      "voice actor"
+    ],
+    "birthDate": "1982-11-12",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Anne_Hathaway-_Press_conference_for_the_film_%22The_Devil_Wears_Prada_2%22_-_55194764955_%28cropped%29.jpg/1280px-Anne_Hathaway-_Press_conference_for_the_film_%22The_Devil_Wears_Prada_2%22_-_55194764955_%28cropped%29.jpg",
+        "credit": "Ministry of culture, sports and Tourism- Lee Jeong-woo, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Anne_Hathaway-_Press_conference_for_the_film_%22The_Devil_Wears_Prada_2%22_-_55194764955_(cropped).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q1924847",
+    "name": "Margot Robbie",
+    "gender": "female",
+    "countries": ["Australia"],
+    "occupations": [
+      "actor",
+      "film actor",
+      "model",
+      "film producer",
+      "voice actor",
+      "television actor"
+    ],
+    "birthDate": "1990-07-02",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/87/SYDNEY%2C_AUSTRALIA_-_JANUARY_23_Margot_Robbie_arrives_at_the_Australian_Premiere_of_%27I%2C_Tonya%27_on_January_23%2C_2018_in_Sydney%2C_Australia_%2825980753838%29_%28cropped%29.jpg",
+        "credit": "Eva Rinaldi from Sydney Australia, CC BY-SA 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:SYDNEY,_AUSTRALIA_-_JANUARY_23_Margot_Robbie_arrives_at_the_Australian_Premiere_of_%27I,_Tonya%27_on_January_23,_2018_in_Sydney,_Australia_(25980753838)_(cropped).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q231556",
+    "name": "Alexandra Daddario",
+    "gender": "female",
+    "countries": ["United States"],
+    "occupations": ["actor", "film actor", "television actor", "model"],
+    "birthDate": "1986-03-16",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Alexandra_Daddario_NYC_3.jpg/1280px-Alexandra_Daddario_NYC_3.jpg",
+        "credit": "Colleen Sturtevant, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Alexandra_Daddario_NYC_3.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q37459",
+    "name": "Nicole Kidman",
+    "gender": "female",
+    "countries": ["Australia", "United States"],
+    "occupations": [
+      "actor",
+      "singer",
+      "film producer",
+      "television actor",
+      "model",
+      "film actor",
+      "voice actor",
+      "diplomat",
+      "producer",
+      "musician"
+    ],
+    "birthDate": "1967-06-20",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Nicole_Kidman-66060_%28cropped%29.jpg/1280px-Nicole_Kidman-66060_%28cropped%29.jpg",
+        "credit": "Harald Krichel, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Nicole_Kidman-66060_(cropped).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q235328",
+    "name": "Alison Brie",
+    "gender": "female",
+    "countries": ["United States"],
+    "occupations": [
+      "television actor",
+      "voice actor",
+      "film actor",
+      "stage actor",
+      "actor",
+      "film producer",
+      "screenwriter",
+      "television director"
+    ],
+    "birthDate": "1982-12-29",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Alison_Brie_at_the_2025_Sundance_Film_Festival_02_%28cropped%29.jpg/1280px-Alison_Brie_at_the_2025_Sundance_Film_Festival_02_%28cropped%29.jpg",
+        "credit": "Adam Chitayat, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Alison_Brie_at_the_2025_Sundance_Film_Festival_02_(cropped).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q231096",
+    "name": "Léa Seydoux",
+    "gender": "female",
+    "countries": ["France"],
+    "occupations": ["film actor", "model", "actor"],
+    "birthDate": "1985-07-01",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/L%C3%A9a_Seydoux_-_ALPHAGANG_-_TIFF_2026-40.jpg/1280px-L%C3%A9a_Seydoux_-_ALPHAGANG_-_TIFF_2026-40.jpg",
+        "credit": "Sarran Hamilton, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:L%C3%A9a_Seydoux_-_ALPHAGANG_-_TIFF_2026-40.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q35332",
+    "name": "Brad Pitt",
+    "gender": "male",
+    "countries": ["United States"],
+    "occupations": [
+      "television actor",
+      "film actor",
+      "film producer",
+      "voice actor",
+      "executive producer",
+      "television producer",
+      "actor"
+    ],
+    "birthDate": "1963-12-18",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Brad_Pitt_2019_by_Glenn_Francis.jpg/1280px-Brad_Pitt_2019_by_Glenn_Francis.jpg",
+        "credit": "Toglenn, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Brad_Pitt_2019_by_Glenn_Francis.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q37175",
+    "name": "Johnny Depp",
+    "gender": "male",
+    "countries": ["United States"],
+    "occupations": [
+      "film director",
+      "film producer",
+      "television actor",
+      "film actor",
+      "voice actor",
+      "guitarist",
+      "actor",
+      "musician",
+      "director",
+      "producer"
+    ],
+    "birthDate": "1963-06-09",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/21/Johnny_Depp_2020.jpg",
+        "credit": "Harald Krichel, CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Johnny_Depp_2020.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q37079",
+    "name": "Tom Cruise",
+    "gender": "male",
+    "countries": ["United States"],
+    "occupations": [
+      "film actor",
+      "film producer",
+      "film director",
+      "screenwriter",
+      "aircraft pilot",
+      "stunt performer",
+      "writer",
+      "actor",
+      "director",
+      "musician"
+    ],
+    "birthDate": "1962-07-03",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Tom_Cruise_at_53rd_Saturn_Awards_2026-01.jpg/1280px-Tom_Cruise_at_53rd_Saturn_Awards_2026-01.jpg",
+        "credit": "Kevin Paul, CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Tom_Cruise_at_53rd_Saturn_Awards_2026-01.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q38111",
+    "name": "Leonardo DiCaprio",
+    "gender": "male",
+    "countries": ["United States"],
+    "occupations": [
+      "actor",
+      "film actor",
+      "screenwriter",
+      "television actor",
+      "film producer",
+      "stage actor",
+      "environmentalist"
+    ],
+    "birthDate": "1974-11-11",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Leonardo_DiCaprio_-_BFI_Southbank_3_%28crop%29.jpg",
+        "credit": "Raph_PH, CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Leonardo_DiCaprio_-_BFI_Southbank_3_(crop).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q171363",
+    "name": "Viggo Mortensen",
+    "gender": "male",
+    "countries": ["United States", "Kingdom of Denmark"],
+    "occupations": [
+      "film actor",
+      "photographer",
+      "poet",
+      "writer",
+      "singer",
+      "composer",
+      "painter",
+      "television actor",
+      "film producer",
+      "jazz musician",
+      "film director",
+      "screenwriter",
+      "actor"
+    ],
+    "birthDate": "1958-10-20",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/64/Viggo_Mortensen_B_%282020%29.jpg",
+        "credit": "Joost Pauwels, CC0",
+        "source": "https://commons.wikimedia.org/wiki/File:Viggo_Mortensen_B_(2020).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q193815",
+    "name": "Ryan Gosling",
+    "gender": "male",
+    "countries": ["Canada"],
+    "occupations": [
+      "television actor",
+      "film actor",
+      "actor",
+      "restaurateur",
+      "film producer",
+      "film director",
+      "screenwriter",
+      "singer",
+      "composer",
+      "musician"
+    ],
+    "birthDate": "1980-11-12",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/62/GoslingBFI081223_%2822_of_30%29_%2853388157347%29_%28cropped%29.jpg",
+        "credit": "Raph_PH, CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:GoslingBFI081223_(22_of_30)_(53388157347)_(cropped).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q163286",
+    "name": "Hugh Grant",
+    "gender": "male",
+    "countries": ["United Kingdom"],
+    "occupations": [
+      "comedian",
+      "film actor",
+      "film producer",
+      "stage actor",
+      "television actor",
+      "actor",
+      "musician"
+    ],
+    "birthDate": "1960-09-09",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Hugh_Grant_in_2014.jpg",
+        "credit": "Kurt Kulac, CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hugh_Grant_in_2014.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q45772",
+    "name": "Christian Bale",
+    "gender": "male",
+    "countries": ["United Kingdom", "United States"],
+    "occupations": [
+      "actor",
+      "film actor",
+      "voice actor",
+      "character actor",
+      "film producer",
+      "television actor",
+      "audio technician"
+    ],
+    "birthDate": "1974-01-30",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Christian_Bale-7837.jpg/1280px-Christian_Bale-7837.jpg",
+        "credit": "Harald Krichel, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Christian_Bale-7837.jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q129591",
+    "name": "Hugh Jackman",
+    "gender": "male",
+    "countries": ["Australia", "United Kingdom"],
+    "occupations": [
+      "singer",
+      "film producer",
+      "musician",
+      "stage actor",
+      "film actor",
+      "executive producer",
+      "television presenter",
+      "television actor",
+      "actor",
+      "musical theatre actor",
+      "voice actor",
+      "producer"
+    ],
+    "birthDate": "1968-10-12",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Hugh_Jackman_Is_This_Thing_On-68_%28cropped%29.jpg/1280px-Hugh_Jackman_Is_This_Thing_On-68_%28cropped%29.jpg",
+        "credit": "Bryan Berlin, CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hugh_Jackman_Is_This_Thing_On-68_(cropped).jpg"
+      }
+    ]
+  },
+  {
+    "wikidataId": "Q202589",
+    "name": "Cillian Murphy",
+    "gender": "male",
+    "countries": ["Republic of Ireland"],
+    "occupations": [
+      "actor",
+      "screenwriter",
+      "composer",
+      "voice actor",
+      "musician",
+      "stage actor",
+      "film actor",
+      "television actor",
+      "disc jockey",
+      "television producer"
+    ],
+    "birthDate": "1976-05-25",
+    "deathDate": null,
+    "photos": [
+      {
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/CillianMurphy-TIFF2025-01-Cropped_%28cropped%29.png/1280px-CillianMurphy-TIFF2025-01-Cropped_%28cropped%29.png",
+        "credit": "JoshPopov, CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:CillianMurphy-TIFF2025-01-Cropped_(cropped).png"
+      }
+    ]
+  }
+]
