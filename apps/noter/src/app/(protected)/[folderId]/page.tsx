@@ -5,9 +5,9 @@ import {
   computeFolderEffectiveDates,
   getAllFolders,
   getAllNotesMinimal,
-  getFolderBreadcrumb,
   getFolderById,
   getFolderContents,
+  getFolderCrumbs,
 } from "@/lib/queries";
 import { requireUserId } from "@jf/auth";
 import { notFound } from "next/navigation";
@@ -26,15 +26,16 @@ export default async function FolderPage({ params, searchParams }: Props) {
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!UUID_RE.test(folderId)) notFound();
 
-  const folder = await getFolderById(userId, folderId);
-  if (!folder) notFound();
-
-  const [{ folders, notes }, crumbs, allFolders, allNotesMinimal] = await Promise.all([
+  // All at once: each query is its own request to the database.
+  const [folder, { folders, notes }, allFolders, allNotesMinimal] = await Promise.all([
+    getFolderById(userId, folderId),
     getFolderContents(userId, folderId),
-    getFolderBreadcrumb(folderId),
     getAllFolders(userId),
     getAllNotesMinimal(userId),
   ]);
+  if (!folder) notFound();
+  // The folder itself joins the list: an archived folder isn't in allFolders.
+  const crumbs = getFolderCrumbs(folderId, [folder, ...allFolders]);
 
   const sort = (sortParam as SortOption | undefined) ?? "modified-desc";
   const folderEffectiveDates = computeFolderEffectiveDates(allFolders, allNotesMinimal);

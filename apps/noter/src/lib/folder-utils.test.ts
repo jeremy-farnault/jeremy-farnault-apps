@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeFolderEffectiveDates, getDescendantIds } from "./folder-utils";
+import { computeFolderEffectiveDates, getDescendantIds, getFolderCrumbs } from "./folder-utils";
 
 const at = (day: number) => new Date(Date.UTC(2026, 0, day));
 
@@ -53,5 +53,36 @@ describe("computeFolderEffectiveDates", () => {
   it("never goes earlier than the folder's creation date", () => {
     const dates = computeFolderEffectiveDates(tree, [{ parentFolderId: "b", updatedAt: at(1) }]);
     expect(dates.b).toBe(at(2).getTime());
+  });
+});
+
+describe("getFolderCrumbs", () => {
+  const named = (id: string, parentFolderId: string | null) => ({
+    id,
+    name: id.toUpperCase(),
+    parentFolderId,
+  });
+  const tree = [named("a", null), named("b", "a"), named("c", "b")];
+
+  it("lists a root folder alone", () => {
+    expect(getFolderCrumbs("a", tree)).toEqual([{ id: "a", name: "A" }]);
+  });
+
+  it("lists the path from the root down to the folder", () => {
+    expect(getFolderCrumbs("c", tree).map((c) => c.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("stops where an ancestor is missing", () => {
+    const broken = [named("b", "gone"), named("c", "b")];
+    expect(getFolderCrumbs("c", broken).map((c) => c.id)).toEqual(["b", "c"]);
+  });
+
+  it("is empty for an unknown folder", () => {
+    expect(getFolderCrumbs("nope", tree)).toEqual([]);
+  });
+
+  it("never loops on a cycle", () => {
+    const cycle = [named("x", "y"), named("y", "x")];
+    expect(getFolderCrumbs("x", cycle).map((c) => c.id)).toEqual(["y", "x"]);
   });
 });
