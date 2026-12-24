@@ -1,4 +1,5 @@
 import {
+  type SQL,
   and,
   asc,
   count,
@@ -194,16 +195,33 @@ export interface SkipMatchup extends Voter {
   poolSlug: string;
   left: { personId: string; photoId: string };
   right: { personId: string; photoId: string };
+  /** Made by the browser; a skip sent again with the same id is recorded once. */
+  clientId?: string;
 }
 
 export interface CastVote extends Voter {
   poolSlug: string;
+  /** Made by the browser; a vote sent again with the same id counts once. */
+  clientId?: string;
   winner: { personId: string; photoId: string };
   loser: { personId: string; photoId: string };
 }
 
 /** Text a vote's write fails with on purpose when an entry moved since it was read. */
 const VOTE_CONFLICT = "vote_conflict:";
+
+/** Whether a write failed because a vote with the same client id was already recorded. */
+function isDuplicateClientId(error: unknown): boolean {
+  for (let e: unknown = error; e; e = (e as { cause?: unknown }).cause) {
+    const { code, message } = e as { code?: string; message?: string };
+    if (
+      code === "23505" &&
+      `${message ?? ""} ${(e as { constraint?: string }).constraint ?? ""}`.includes("client_id")
+    )
+      return true;
+  }
+  return false;
+}
 
 function isVoteConflict(error: unknown): boolean {
   const text = (e: unknown): string =>
@@ -346,16 +364,46 @@ export function createVoterService({
       );
   }
 
-  /** Everything a vote needs, read in one round trip. */
-  async function readVote({ voterId, anonymous, poolSlug, winner, loser }: CastVote) {
+  /**
+   * Whether this vote or skip changes nothing: its client id was already recorded, or the
+   * voter already voted on or skipped this pair in this pool (a queued duplicate). SQL for a
+   * query where `poolId` is the pool's id.
+   */
+  function alreadyRecorded(
+    poolId: SQL,
+    voterId: string,
+    [a, b]: [string, string],
+    clientId: string | undefined,
+    table: typeof vote | typeof skip
+  ) {
+    const pair = (x: SQL, y: SQL) =>
+      sql`((${x} = ${a} and ${y} = ${b}) or (${x} = ${b} and ${y} = ${a}))`;
+    const sameId = clientId
+      ? sql`exists (select 1 from ${table} where ${table.clientId} = ${clientId})`
+      : sql`false`;
+    return sql`(${sameId}
+      or exists (select 1 from ${vote} where ${vote.voterId} = ${voterId}
+        and ${vote.poolId} = ${poolId} and ${pair(sql`${vote.winnerId}`, sql`${vote.loserId}`)})
+      or exists (select 1 from ${skip} where ${skip.voterId} = ${voterId}
+        and ${skip.poolId} = ${poolId} and ${pair(sql`${skip.leftId}`, sql`${skip.rightId}`)}))`;
+  }
+
+  /** How many votes and skips an anonymous voter made in the last minute, as SQL. */
+  function recentActions({ voterId, anonymous }: Voter) {
+    if (!anonymous) return sql`0`;
     const since = new Date(clock.now().getTime() - 60_000);
-    const recent = anonymous
-      ? sql`(select count(*) from ${vote} where ${and(eq(vote.voterId, voterId), gte(vote.createdAt, since))})
-          + (select count(*) from ${skip} where ${and(eq(skip.voterId, voterId), gte(skip.createdAt, since))})`
-      : sql`0`;
+    return sql`(select count(*) from ${vote} where ${and(eq(vote.voterId, voterId), gte(vote.createdAt, since))})
+      + (select count(*) from ${skip} where ${and(eq(skip.voterId, voterId), gte(skip.createdAt, since))})`;
+  }
+
+  /** Everything a vote needs, read in one round trip. Null when it would change nothing. */
+  async function readVote(cast: CastVote) {
+    const { voterId, poolSlug, winner, loser, clientId } = cast;
+    const pair: [string, string] = [winner.personId, loser.personId];
     const result = await db.execute(sql`
       select
         ${pool.id} as pool_id,
+        ${alreadyRecorded(sql`${pool.id}`, voterId, pair, clientId, vote)} as recorded,
         (select json_agg(json_build_object(
             'personId', ${entry.personId}, 'rating', ${entry.rating},
             'deviation', ${entry.deviation}, 'volatility', ${entry.volatility},
@@ -367,7 +415,7 @@ export function createVoterService({
           where (${photo.id} = ${winner.photoId} and ${photo.personId} = ${winner.personId})
              or (${photo.id} = ${loser.photoId} and ${photo.personId} = ${loser.personId}))::int
           as photos,
-        (${recent})::int as recent,
+        (${recentActions(cast)})::int as recent,
         (select ${setting.value} from ${setting} where ${setting.key} = 'anonymousVoteWeight')
           as weight
       from ${pool}
@@ -375,6 +423,7 @@ export function createVoterService({
     `);
     const [row] = (result as unknown as { rows: unknown[] }).rows as {
       pool_id: string;
+      recorded: boolean;
       entries:
         | {
             personId: string;
@@ -389,6 +438,7 @@ export function createVoterService({
       weight: unknown;
     }[];
     if (!row) throw new VoterError("unknown_pool", `No pool "${poolSlug}"`);
+    if (row.recorded) return null;
     if (row.recent >= SETTINGS.anonymous.actionsPerMinute) {
       throw new VoterError("rate_limited", "Slow down a little");
     }
@@ -400,7 +450,7 @@ export function createVoterService({
     if (row.photos !== 2) {
       throw new VoterError("invalid_matchup", "Each photo must belong to its person");
     }
-    const weight = anonymous && typeof row.weight === "number" ? row.weight : 1;
+    const weight = cast.anonymous && typeof row.weight === "number" ? row.weight : 1;
     return { poolId: row.pool_id, winnerEntry, loserEntry, weight };
   }
 
@@ -410,8 +460,10 @@ export function createVoterService({
    * entry moved, the final cast fails on purpose and the whole statement rolls back.
    */
   async function recordVote(cast: CastVote) {
-    const { voterId, winner, loser } = cast;
-    const { poolId, winnerEntry, loserEntry, weight } = await readVote(cast);
+    const { voterId, winner, loser, clientId = null } = cast;
+    const read = await readVote(cast);
+    if (!read) return;
+    const { poolId, winnerEntry, loserEntry, weight } = read;
     const rated = rateVote(winnerEntry, loserEntry, weight);
     const update = (personId: string, seen: number, r: typeof rated.winner) => sql`
       update ${entry}
@@ -434,8 +486,8 @@ export function createVoterService({
         ),
         logged as (
           insert into ${vote}
-            (voter_id, pool_id, winner_id, loser_id, winner_photo_id, loser_photo_id, weight, created_at)
-          values (${voterId}, ${poolId}, ${winner.personId}, ${loser.personId},
+            (voter_id, client_id, pool_id, winner_id, loser_id, winner_photo_id, loser_photo_id, weight, created_at)
+          values (${voterId}, ${clientId}, ${poolId}, ${winner.personId}, ${loser.personId},
             ${winner.photoId}, ${loser.photoId}, ${weight}, ${sql.param(clock.now(), vote.createdAt)})
         ),
         updated as (
@@ -444,24 +496,6 @@ export function createVoterService({
       select (case when n = 2 then null else ${VOTE_CONFLICT} || n end)::int as conflict
       from updated
     `);
-  }
-
-  /** Stops an anonymous device that votes or skips faster than a person could. */
-  async function checkRate({ voterId, anonymous = false }: Voter) {
-    if (!anonymous) return;
-    const since = new Date(clock.now().getTime() - 60_000);
-    const [votes, skips] = await Promise.all(
-      [vote, skip].map((table) =>
-        db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(table)
-          .where(and(eq(table.voterId, voterId), gte(table.createdAt, since)))
-      )
-    );
-    const recent = (votes?.[0]?.count ?? 0) + (skips?.[0]?.count ?? 0);
-    if (recent >= SETTINGS.anonymous.actionsPerMinute) {
-      throw new VoterError("rate_limited", "Slow down a little");
-    }
   }
 
   /** One live photo per person for lists: their oldest, so it stays put between visits. */
@@ -598,18 +632,42 @@ export function createVoterService({
     },
 
     /** Moves past a matchup without voting: no rating changes, and the pair won't come back. */
-    async skipMatchup({ voterId, anonymous, poolSlug, left, right }: SkipMatchup) {
-      const target = await poolBySlug(poolSlug);
-      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
-      await db.insert(skip).values({
-        voterId,
-        poolId: target.id,
-        leftId: left.personId,
-        rightId: right.personId,
-        leftPhotoId: left.photoId,
-        rightPhotoId: right.photoId,
-        createdAt: clock.now(),
-      });
+    /**
+     * Records that a voter passed on a pair, in two round trips. A skip sent again, or on a
+     * pair the voter already judged, changes nothing.
+     */
+    async skipMatchup(skipped: SkipMatchup) {
+      const { voterId, poolSlug, left, right, clientId } = skipped;
+      const result = await db.execute(sql`
+        select ${pool.id} as pool_id,
+          ${alreadyRecorded(sql`${pool.id}`, voterId, [left.personId, right.personId], clientId, skip)}
+            as recorded,
+          (${recentActions(skipped)})::int as recent
+        from ${pool} where ${pool.slug} = ${poolSlug}
+      `);
+      const [row] = (result as unknown as { rows: unknown[] }).rows as {
+        pool_id: string;
+        recorded: boolean;
+        recent: number;
+      }[];
+      if (!row) throw new VoterError("unknown_pool", `No pool "${poolSlug}"`);
+      if (row.recorded) return;
+      if (row.recent >= SETTINGS.anonymous.actionsPerMinute) {
+        throw new VoterError("rate_limited", "Slow down a little");
+      }
+      await db
+        .insert(skip)
+        .values({
+          voterId,
+          clientId: clientId ?? null,
+          poolId: row.pool_id,
+          leftId: left.personId,
+          rightId: right.personId,
+          leftPhotoId: left.photoId,
+          rightPhotoId: right.photoId,
+          createdAt: clock.now(),
+        })
+        .onConflictDoNothing({ target: skip.clientId });
     },
 
     /**
@@ -625,8 +683,14 @@ export function createVoterService({
       try {
         await recordVote(cast);
       } catch (error) {
+        // The same vote arrived twice at once: the other copy counted.
+        if (isDuplicateClientId(error)) return;
         if (!isVoteConflict(error)) throw error;
-        await recordVote(cast);
+        try {
+          await recordVote(cast);
+        } catch (retryError) {
+          if (!isDuplicateClientId(retryError)) throw retryError;
+        }
       }
     },
 
