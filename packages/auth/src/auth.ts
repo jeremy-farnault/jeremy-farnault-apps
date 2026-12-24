@@ -42,6 +42,11 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24, // refresh if older than 1 day
+    // A signed copy of the session in a cookie (better-auth.session_data, shared across the
+    // subdomains like the session cookie), so getSession() skips the database for 5 minutes.
+    // The price: a role change, an access approval or a sign-out on another device can take up
+    // to 5 minutes to reach the other apps.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   advanced: {
     crossSubDomainCookies: {
