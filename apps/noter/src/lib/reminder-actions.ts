@@ -34,12 +34,26 @@ export const createReminder = action(async function createReminder(
   await assertOwnNote(noteId, userId);
   assertDate(scheduledAt);
   assertRepeatRule(repeatRule);
-  const [reminder] = await db
+  const [created] = await db
     .insert(reminders)
     .values({ userId, noteId, blockId, title, scheduledAt, repeatRule })
+    .onConflictDoNothing({ target: [reminders.noteId, reminders.blockId] })
     .returning();
-  if (!reminder) throw new ActionError("Failed to create reminder");
-  return reminder;
+  if (created) return created;
+  // The block already has its reminder (a retried or double-tapped create): return that one.
+  const [existing] = await db
+    .select()
+    .from(reminders)
+    .where(
+      and(
+        eq(reminders.noteId, noteId),
+        eq(reminders.blockId, blockId),
+        eq(reminders.userId, userId)
+      )
+    )
+    .limit(1);
+  if (!existing) throw new ActionError("Failed to create reminder");
+  return existing;
 });
 
 export const updateReminder = action(async function updateReminder(

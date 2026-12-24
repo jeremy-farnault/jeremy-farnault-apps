@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -106,6 +107,8 @@ export const reminders = pgTable(
   (table) => [
     index("reminders_user_id_idx").on(table.userId),
     index("reminders_note_id_idx").on(table.noteId),
+    // One reminder per block: a retried or double-tapped create can't make a second one.
+    uniqueIndex("reminders_note_block_unique").on(table.noteId, table.blockId),
     index("reminders_due_idx").on(table.scheduledAt).where(sql`${table.isDone} = false`),
   ]
 );
