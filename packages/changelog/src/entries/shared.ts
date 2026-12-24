@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "faster-sign-in-check",
+    date: "2026-12-24",
+    kind: "improved",
+    title: "Pages answer a little faster",
+    description:
+      "Every app now checks that you're signed in without a trip to the database on each page, so pages and saves answer sooner.",
+    apps: "all",
+  },
+  {
     id: "voter-in-switcher",
     date: "2026-12-23",
     kind: "new",

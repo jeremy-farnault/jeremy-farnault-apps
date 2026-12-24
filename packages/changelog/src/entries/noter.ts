@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-faster-open",
+    date: "2026-12-24",
+    kind: "improved",
+    title: "Noter opens faster",
+    description:
+      "Noter's pages load their notes and folders all at once, and the note editor loads in the background instead of before your grid shows, so the app is on screen sooner.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-lighter-saves",
     date: "2026-12-24",
     kind: "improved",
