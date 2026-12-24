@@ -812,6 +812,9 @@ importers:
         specifier: ^3.6.7
         version: 3.6.7
     devDependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.3.0
+        version: 0.3.16
       '@jf/config':
         specifier: workspace:*
         version: link:../../packages/config
