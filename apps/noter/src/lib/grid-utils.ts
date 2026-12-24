@@ -1,4 +1,4 @@
-import type { Folder, Note } from "./queries";
+import type { Folder, Note } from "./types";
 
 export type SortOption = "modified-desc" | "alpha-asc" | "alpha-desc" | "type";
 

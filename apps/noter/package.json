@@ -8,8 +8,9 @@
     "start": "next start --port 3005",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "type-check": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "type-check": "tsc --noEmit && pnpm type-check:sw",
+    "type-check:sw": "tsc -p tsconfig.sw.json --noEmit",
+    "test": "vitest run",
     "clean": "rimraf .next dist"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@jf/testing": "workspace:*",
     "@jf/config": "workspace:*",
     "@tailwindcss/postcss": "^4.2.2",
     "@types/node": "^22.0.0",
