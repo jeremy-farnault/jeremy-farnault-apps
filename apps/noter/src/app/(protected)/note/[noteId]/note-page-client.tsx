@@ -9,13 +9,13 @@ import {
   RichTextEditor,
   useNoteEditor,
 } from "@/components/rich-text-editor";
+import { useSaveThenRefresh } from "@/hooks/use-save-then-refresh";
 import { createNote, updateNote } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Folder, Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { TextInput } from "@jf/ui";
 import { CircleNotchIcon } from "@phosphor-icons/react";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -26,7 +26,7 @@ type Props = {
 };
 
 export function NotePageClient({ note, crumbs, allFolders }: Props) {
-  const router = useRouter();
+  const { run, schedule } = useSaveThenRefresh();
   const [noteId, setNoteId] = useState<string | null>(note?.id ?? null);
   const [title, setTitle] = useState(note?.title ?? "");
   const [body, setBody] = useState(note?.body ?? "");
@@ -34,7 +34,6 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   const editor = useNoteEditor(note.body, setBody, note.id ?? "");
 
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noteIdRef = useRef<string | null>(note?.id ?? null);
   const titleRef = useRef(title);
   const bodyRef = useRef(body);
@@ -49,17 +48,19 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
     noteIdRef.current = noteId;
   }, [noteId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: router.refresh is stable; titleRef/bodyRef/noteIdRef are refs read at call time to avoid stale closures
+  // biome-ignore lint/correctness/useExhaustiveDependencies: titleRef/bodyRef/noteIdRef are refs read at call time to avoid stale closures
   useEffect(() => {
     if (color === (note.backgroundColor ?? DEFAULT_COLOR)) return;
     const currentNoteId = noteIdRef.current;
     if (!currentNoteId) return;
-    unwrap(updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color))
-      .then(() => router.refresh())
-      .catch(() => {});
+    void run(() =>
+      unwrap(
+        updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color)
+      ).catch(() => {})
+    );
   }, [color]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refs are read at call time; parentFolderId/router.refresh are intentionally excluded
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refs are read at call time; parentFolderId is intentionally excluded
   useEffect(() => {
     if (title === (note.title ?? "") && body === (note.body ?? "")) return;
 
@@ -81,7 +82,6 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
           );
           setNoteId(id);
           noteIdRef.current = id;
-          router.refresh();
           toast.success("Note created");
         } else {
           await unwrap(
@@ -92,7 +92,6 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
               colorRef.current
             )
           );
-          router.refresh();
         }
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to save note");
@@ -103,15 +102,12 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
 
     if (!hasSavedRef.current) {
       hasSavedRef.current = true;
-      save();
+      void run(save);
       return;
     }
 
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(save, 300);
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
+    // Not cleared on unmount: a save still waiting when the note closes still runs.
+    schedule(save, 300);
   }, [title, body]);
 
   return (

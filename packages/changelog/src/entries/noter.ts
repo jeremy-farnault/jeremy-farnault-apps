@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-lighter-saves",
+    date: "2026-12-24",
+    kind: "improved",
+    title: "Lighter saving while you type",
+    description:
+      "Saving a note no longer reloads the page behind it after every pause in typing: the grid catches up once, when you close the note. A save still pending when you close it is kept.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-dark-colours",
     date: "2026-12-22",
     kind: "improved",
