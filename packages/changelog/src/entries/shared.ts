@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "update-asks-first",
+    date: "2026-12-24",
+    kind: "improved",
+    title: "Updates ask before reloading",
+    description:
+      "When a new version of an installed app is out, a message offers to reload instead of swapping it under you mid-task, and an app left open checks for one when you come back to it.",
+    apps: "all",
+  },
+  {
     id: "faster-sign-in-check",
     date: "2026-12-24",
     kind: "improved",

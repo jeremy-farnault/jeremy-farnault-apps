@@ -48,7 +48,8 @@
     "@jf/changelog": "workspace:*",
     "@jf/ui": "workspace:*",
     "@serwist/next": "^9.0.0",
-    "serwist": "^9.0.0"
+    "serwist": "^9.0.0",
+    "sonner": "^2.0.7"
   },
   "peerDependencies": {
     "next": ">=15.0.0",

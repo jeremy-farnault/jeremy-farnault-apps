@@ -11,7 +11,8 @@
     "type-check": "tsc --noEmit && pnpm type-check:sw",
     "type-check:sw": "tsc -p tsconfig.sw.json --noEmit",
     "test": "vitest run",
-    "clean": "rimraf .next dist"
+    "clean": "rimraf .next dist",
+    "offline:check": "node scripts/offline-check.mjs"
   },
   "dependencies": {
     "@jf/app-shell": "workspace:*",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@jf/testing": "workspace:*",
+    "@playwright/test": "^1.50.0",
     "@testing-library/react": "^16.2.0",
     "@jf/config": "workspace:*",
     "@tailwindcss/postcss": "^4.2.2",
