@@ -33,6 +33,7 @@
   },
   "devDependencies": {
     "@jf/testing": "workspace:*",
+    "@testing-library/react": "^16.2.0",
     "@jf/config": "workspace:*",
     "@tailwindcss/postcss": "^4.2.2",
     "@types/node": "^22.0.0",

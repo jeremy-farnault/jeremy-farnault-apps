@@ -1,12 +1,12 @@
 "use client";
 
+import { useSaveThenRefresh } from "@/hooks/use-save-then-refresh";
 import { createNote, updateNote } from "@/lib/actions";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
 import type { Note } from "@/lib/queries";
 import { unwrap } from "@jf/auth/action";
 import { ActionModal, TextInput } from "@jf/ui";
 import { CircleNotchIcon } from "@phosphor-icons/react";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ColorPicker } from "./color-picker";
@@ -24,7 +24,7 @@ type Props = {
 };
 
 export function NotePanel({ note, parentFolderId, onClose }: Props) {
-  const router = useRouter();
+  const { run, schedule } = useSaveThenRefresh();
   const [noteId, setNoteId] = useState<string | null>(note?.id ?? null);
   const [title, setTitle] = useState(note?.title ?? "");
   const [body, setBody] = useState(note?.body ?? "");
@@ -32,7 +32,6 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   const editor = useNoteEditor(note?.body ?? null, setBody, note?.id ?? "");
 
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Ref mirrors state so async callbacks always read the latest value without stale closures
   const noteIdRef = useRef<string | null>(note?.id ?? null);
   const titleRef = useRef(title);
@@ -53,18 +52,20 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
   }, [noteId]);
 
   // Color change: save immediately (only once note exists)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: router.refresh is stable; titleRef/bodyRef/noteIdRef are refs read at call time to avoid stale closures
+  // biome-ignore lint/correctness/useExhaustiveDependencies: titleRef/bodyRef/noteIdRef are refs read at call time to avoid stale closures
   useEffect(() => {
     if (color === (note?.backgroundColor ?? DEFAULT_COLOR)) return;
     const currentNoteId = noteIdRef.current;
     if (!currentNoteId) return;
-    unwrap(updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color))
-      .then(() => router.refresh())
-      .catch(() => {});
+    void run(() =>
+      unwrap(
+        updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color)
+      ).catch(() => {})
+    );
   }, [color]);
 
   // Content change: first change fires immediately, subsequent changes debounce at 300ms
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refs are read at call time; parentFolderId/router.refresh are intentionally excluded — parentFolderId is fixed for the panel's lifetime and must not re-trigger save logic
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refs are read at call time; parentFolderId is intentionally excluded — parentFolderId is fixed for the panel's lifetime and must not re-trigger save logic
   useEffect(() => {
     if (title === (note?.title ?? "") && body === (note?.body ?? "")) return;
 
@@ -92,7 +93,6 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
               updateNote(id, titleRef.current || null, bodyRef.current || null, colorRef.current)
             );
           }
-          router.refresh();
           toast.success("Note created");
         } else {
           await unwrap(
@@ -103,7 +103,6 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
               colorRef.current
             )
           );
-          router.refresh();
         }
       } catch (err) {
         isCreatingRef.current = false;
@@ -116,15 +115,12 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
     if (!hasSavedRef.current) {
       // First change on a new note: fire immediately (Promise survives unmount)
       hasSavedRef.current = true;
-      save();
+      void run(save);
       return;
     }
 
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(save, 300);
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
+    // Not cleared on unmount: a save still waiting when the note closes still runs.
+    schedule(save, 300);
   }, [title, body]);
 
   const content = (
