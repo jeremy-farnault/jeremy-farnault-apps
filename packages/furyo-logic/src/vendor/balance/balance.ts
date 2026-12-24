@@ -155,12 +155,45 @@ export const balance = {
     rent: { when: { every: 'month', day: 1, time: 0 }, effects: { yen: -1000 }, items: {} },
     allowance: { when: { every: 'week', weekday: 1, time: 8 * 60 }, effects: { yen: 1000 }, items: {} },
     welcomeGift: { when: { once: 'afterBirth', minutes: 48 * 60 }, effects: { yen: 100 }, items: { onigiri: 2, energyDrink: 1 } },
-    /** A check (refinements ticket 06): with `stat` at `atLeast` or more he passes, else he fails. */
+    /**
+     * A check (refinements ticket 06): with `stat` at `atLeast` or more he
+     * passes, else he fails. Inspections only fine since the balance pass
+     * (ticket 02): passing gives nothing.
+     */
     hygieneInspection: {
       when: { every: 'month', day: 15, time: 12 * 60 },
       effects: {},
       items: {},
-      check: { stat: 'style', atLeast: 60, pass: { rep: 15 }, fail: { yen: -500, rep: -10 } },
+      check: { stat: 'style', atLeast: 60, pass: {}, fail: { yen: -500, rep: -3 } },
+    },
+    /**
+     * One inspection per growth stat, once in his life, on a day counted as
+     * his graduation is (balance pass ticket 02). The thresholds follow the
+     * routine's pace; failing costs 3 of the stat.
+     */
+    popQuiz: {
+      when: { once: 'onDay', day: 7, time: 10 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'smarts', atLeast: 8, pass: {}, fail: { smarts: -3 } },
+    },
+    turfCheck: {
+      when: { once: 'onDay', day: 12, time: 18 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'rep', atLeast: 12, pass: {}, fail: { rep: -3 } },
+    },
+    senpaiDare: {
+      when: { once: 'onDay', day: 17, time: 18 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'guts', atLeast: 16, pass: {}, fail: { guts: -3 } },
+    },
+    fitnessTest: {
+      when: { once: 'onDay', day: 22, time: 10 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'power', atLeast: 20, pass: {}, fail: { power: -3 } },
     },
   },
 
