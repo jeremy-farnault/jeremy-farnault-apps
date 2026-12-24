@@ -108,6 +108,8 @@ export const vote = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // A signed-in user's id, or an anonymous device id.
     voterId: text("voter_id").notNull(),
+    // Made by the browser for each vote, so one sent twice (a retry, a double tap) counts once.
+    clientId: text("client_id").unique(),
     poolId: uuid("pool_id")
       .notNull()
       .references(() => pool.id, { onDelete: "cascade" }),
@@ -134,6 +136,8 @@ export const skip = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     voterId: text("voter_id").notNull(),
+    // Made by the browser for each vote, so one sent twice (a retry, a double tap) counts once.
+    clientId: text("client_id").unique(),
     poolId: uuid("pool_id")
       .notNull()
       .references(() => pool.id, { onDelete: "cascade" }),

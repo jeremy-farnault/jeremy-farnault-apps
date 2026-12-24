@@ -6,11 +6,16 @@ import { VoterError } from "@/service/errors";
 
 export type VoteResult = { matchup: Matchup | null; error?: string };
 
-/** Votes for one side of a matchup, or skips it, and returns the next one. */
+/**
+ * Votes for one side of a matchup, or skips it, and returns the next one. `clientId` is made
+ * by the browser for each swipe, so a request sent twice counts once.
+ */
 export async function voteAction(
   matchup: Matchup,
-  pick: "left" | "right" | "skip"
+  pick: "left" | "right" | "skip",
+  clientId: string
 ): Promise<VoteResult> {
+  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return { matchup };
   const voter = await currentVoter();
   if (!voter) return { matchup: null };
   const service = voterService();
@@ -20,6 +25,7 @@ export async function voteAction(
       await service.skipMatchup({
         ...voter,
         poolSlug,
+        clientId,
         left: { personId: left.personId, photoId: left.photo.id },
         right: { personId: right.personId, photoId: right.photo.id },
       });
@@ -28,6 +34,7 @@ export async function voteAction(
       await service.castVote({
         ...voter,
         poolSlug,
+        clientId,
         winner: { personId: winner.personId, photoId: winner.photo.id },
         loser: { personId: loser.personId, photoId: loser.photo.id },
       });

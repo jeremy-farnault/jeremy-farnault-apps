@@ -26,8 +26,10 @@ export function MatchupView({ initial, initialVotes }: { initial: Matchup; initi
   const pick = (side: Pick) => {
     if (!matchup || isPending) return;
     const current = matchup;
+    // One id per swipe: if the request is sent again, the vote still counts once.
+    const clientId = crypto.randomUUID();
     startTransition(async () => {
-      const result = await voteAction(current, side);
+      const result = await voteAction(current, side, clientId);
       if (result.error) toast(result.error);
       else if (side !== "skip") setVotes((n) => n + 1);
       setMatchup(result.matchup);
