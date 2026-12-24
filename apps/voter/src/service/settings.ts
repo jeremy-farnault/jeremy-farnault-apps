@@ -21,8 +21,13 @@ export const SETTINGS = {
     actionsPerMinute: 30,
   },
   leaderboard: {
-    /** People with fewer votes than this in a pool aren't listed yet. */
-    minVotes: 10,
+    /**
+     * Below this many votes in a pool, a person's place is still settling: they're ranked,
+     * with a "few votes" mark.
+     */
+    settledVotes: 10,
+    /** Rank by rating minus this many deviations, so a lucky start doesn't top the list. */
+    deviationPenalty: 2,
     /** Trends compare with the positions this many days ago. */
     trendDays: 7,
   },

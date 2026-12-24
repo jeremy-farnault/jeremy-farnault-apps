@@ -65,8 +65,8 @@ describe("Person page", () => {
     }
   });
 
-  it("has no position before enough votes, and no page for unknown people", async () => {
-    const { service } = await testService({ minLeaderboardVotes: 5 });
+  it("has no position before a first vote, and no page for unknown people", async () => {
+    const { service } = await testService();
     const [a = ""] = await seed(service, [seedPerson(1), seedPerson(2)]);
 
     const page = await service.getPerson(a);
