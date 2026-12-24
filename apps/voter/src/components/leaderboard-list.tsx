@@ -5,9 +5,7 @@ import { TrendBadge } from "./trend-badge";
 export function LeaderboardList({ rows }: { rows: LeaderboardRow[] }) {
   if (rows.length === 0) {
     return (
-      <p className="py-16 text-center text-(--text-subtle)">
-        Nobody has enough votes here yet. Go vote!
-      </p>
+      <p className="py-16 text-center text-(--text-subtle)">Nobody has a vote here yet. Go vote!</p>
     );
   }
   return (
@@ -29,7 +27,12 @@ export function LeaderboardList({ rows }: { rows: LeaderboardRow[] }) {
             ) : (
               <div className="h-12 w-12 shrink-0 rounded-control bg-(--surface-sunken)" />
             )}
-            <span className="flex-1 truncate font-medium">{row.name}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate font-medium">{row.name}</span>
+              {row.provisional && (
+                <span className="text-xs text-(--text-subtle)">Few votes · {row.voteCount}</span>
+              )}
+            </span>
             <TrendBadge trend={row.trend} />
           </Link>
         </li>

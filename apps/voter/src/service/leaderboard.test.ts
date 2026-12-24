@@ -27,19 +27,45 @@ describe("Leaderboards", () => {
     expect(board[0]?.voteCount).toBe(2);
   });
 
-  it("hides people below the minimum vote count", async () => {
-    const { service, db } = await testService({ minLeaderboardVotes: 2 });
+  it("shows everyone from their first vote, marking unsettled places", async () => {
+    const { service, db } = await testService();
     const [a = "", b = "", c = ""] = await seed(service, [
       seedPerson(1),
       seedPerson(2),
       seedPerson(3),
+      seedPerson(4),
     ]);
     await castTestVote(service, db, "mixed", a, b);
     await castTestVote(service, db, "mixed", a, c);
 
     const board = await service.leaderboard("mixed");
 
-    expect(board.map((r) => r.name)).toEqual(["Person 1"]);
+    // Person 4 has no vote yet.
+    expect(board[0]?.name).toBe("Person 1");
+    expect(board.map((r) => r.name).sort()).toEqual(["Person 1", "Person 2", "Person 3"]);
+    expect(board.every((r) => r.provisional)).toBe(true);
+  });
+
+  it("doesn't let a lucky start beat a proven record", async () => {
+    const { service, db } = await testService();
+    const [lucky = "", proven = "", ...others] = await seed(
+      service,
+      Array.from({ length: 8 }, (_, i) => seedPerson(i + 1))
+    );
+    // Proven wins 12 of 14 against everyone; lucky wins its only vote, against proven.
+    for (let round = 0; round < 2; round++) {
+      for (const other of others) await castTestVote(service, db, "mixed", proven, other);
+    }
+    await castTestVote(service, db, "mixed", others[0] ?? "", proven);
+    await castTestVote(service, db, "mixed", others[1] ?? "", proven);
+    await castTestVote(service, db, "mixed", lucky, others[2] ?? "");
+
+    const board = await service.leaderboard("mixed");
+    const place = (id: string) => board.find((r) => r.personId === id)?.position ?? 0;
+
+    expect(place(proven)).toBe(1);
+    expect(place(lucky)).toBeGreaterThan(place(proven));
+    expect(board.find((r) => r.personId === proven)?.provisional).toBe(false);
   });
 
   it("shows how each position moved since a week ago", async () => {
