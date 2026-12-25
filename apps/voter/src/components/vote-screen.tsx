@@ -1,0 +1,212 @@
+"use client";
+
+import {
+  choosePoolAction,
+  moreMatchupsAction,
+  recordAction,
+  reportPhotoAction,
+  setLivingOnlyAction,
+} from "@/app/actions";
+import { useFreshSessionCookie } from "@/lib/fresh-session";
+import { photoUrl } from "@/lib/photo-url";
+import type { Matchup, ReportReason } from "@/service";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { LivingOnlyToggle } from "./living-only-toggle";
+import { MatchupView, type Pick } from "./matchup-view";
+import { PoolPicker } from "./pool-picker";
+
+/** Matchups each pool keeps ready, and the level below which it fetches more. */
+const QUEUE_SIZE = 3;
+const TOP_UP_BELOW = 2;
+/** Retries for a vote whose request failed, with doubling waits from this one (ms). */
+const MAX_RETRIES = 4;
+const FIRST_RETRY_MS = 500;
+/** How long voting pauses after the rate limit, before the held vote is sent again (ms). */
+const RATE_LIMIT_PAUSE_MS = 5000;
+/** Judged pairs kept per pool to leave out of top-ups: enough to cover votes on their way. */
+const JUDGED_KEPT = 50;
+
+type Queues = Record<string, Matchup[]>;
+
+const pairOf = (m: Matchup): [string, string] => [m.left.personId, m.right.personId];
+const keyOf = (m: Matchup) => [m.left.personId, m.right.personId].sort().join(":");
+const living = (m: Matchup) => !m.left.deceased && !m.right.deceased;
+
+/**
+ * The vote screen: the pool picker, 'Living only', and the matchup. Every pool arrives with
+ * its own queue, so switching pools or the filter shows a pair at once; the choice is saved
+ * in the background. A swipe moves on at once and the vote is sent behind it, retried if it
+ * fails (each swipe has its own id, so a resend counts once).
+ */
+export function VoteScreen({
+  pools,
+  initialPool,
+  initialLivingOnly,
+  initialVotes,
+  signedIn,
+}: {
+  pools: { slug: string; name: string; queue: Matchup[] }[];
+  initialPool: string;
+  initialLivingOnly: boolean;
+  initialVotes: number;
+  signedIn: boolean;
+}) {
+  useFreshSessionCookie(signedIn);
+  const [pool, setPool] = useState(initialPool);
+  const [livingOnly, setLivingOnly] = useState(initialLivingOnly);
+  const [queues, setQueues] = useState<Queues>(() =>
+    Object.fromEntries(pools.map((p) => [p.slug, p.queue]))
+  );
+  // Pools whose pairs ran out for the current filter.
+  const [exhausted, setExhausted] = useState<Set<string>>(
+    () => new Set(pools.filter((p) => p.queue.length === 0).map((p) => p.slug))
+  );
+  const [votes, setVotes] = useState(initialVotes);
+  const [paused, setPaused] = useState(false);
+
+  const queuesRef = useRef(queues);
+  queuesRef.current = queues;
+  const livingOnlyRef = useRef(livingOnly);
+  livingOnlyRef.current = livingOnly;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  // Pairs judged on this screen, per pool: left out of top-ups until the server has them.
+  const judged = useRef<Record<string, [string, string][]>>({});
+  const fetching = useRef(new Set<string>());
+
+  const topUp = useCallback(async (slug: string) => {
+    if (fetching.current.has(slug)) return;
+    fetching.current.add(slug);
+    const filter = livingOnlyRef.current;
+    try {
+      const held = (queuesRef.current[slug] ?? []).map(pairOf);
+      const more = await moreMatchupsAction(
+        slug,
+        filter,
+        [...held, ...(judged.current[slug] ?? [])],
+        QUEUE_SIZE
+      );
+      // The filter was turned on while this was on its way: keep only living pairs.
+      const fresh = livingOnlyRef.current ? more.filter(living) : more;
+      if (more.length === 0 && filter === livingOnlyRef.current) {
+        setExhausted((s) => new Set(s).add(slug));
+      }
+      setQueues((q) => {
+        const current = q[slug] ?? [];
+        const keys = new Set(current.map(keyOf));
+        const merged = [...current, ...fresh.filter((m) => !keys.has(keyOf(m)))];
+        return { ...q, [slug]: merged.slice(0, QUEUE_SIZE + 1) };
+      });
+    } catch {
+      // Offline or a server error: the next swipe tries again.
+    } finally {
+      fetching.current.delete(slug);
+    }
+  }, []);
+
+  const queue = queues[pool] ?? [];
+  const isExhausted = exhausted.has(pool);
+  useEffect(() => {
+    if (queue.length < TOP_UP_BELOW && !isExhausted) void topUp(pool);
+  }, [queue.length, isExhausted, pool, topUp]);
+
+  // Load the photos that could show next: this pool's queue, and every other pool's first pair.
+  useEffect(() => {
+    const next = [
+      ...(queues[pool] ?? []).slice(1),
+      ...Object.entries(queues)
+        .filter(([slug]) => slug !== pool)
+        .flatMap(([, q]) => q.slice(0, 1)),
+    ];
+    for (const m of next) {
+      // The same size the cards load, or the preload is wasted.
+      for (const url of [m.left.photo.url, m.right.photo.url]) new Image().src = photoUrl(url, 500);
+    }
+  }, [queues, pool]);
+
+  const send = useCallback(
+    async (matchup: Matchup, side: Pick, clientId: string, attempt = 0): Promise<void> => {
+      try {
+        const result = await recordAction(matchup, side, clientId);
+        if (!result.ok) {
+          toast("Slow down a little");
+          setPaused(true);
+          setTimeout(() => {
+            setPaused(false);
+            void send(matchup, side, clientId, attempt);
+          }, RATE_LIMIT_PAUSE_MS);
+        }
+      } catch {
+        if (attempt >= MAX_RETRIES) return;
+        setTimeout(
+          () => void send(matchup, side, clientId, attempt + 1),
+          FIRST_RETRY_MS * 2 ** attempt
+        );
+      }
+    },
+    []
+  );
+
+  const pick = (side: Pick) => {
+    const current = queuesRef.current[pool]?.[0];
+    if (!current || pausedRef.current) return;
+    // One id per swipe: if the request is sent again, the vote still counts once.
+    const clientId = crypto.randomUUID();
+    judged.current[pool] = [...(judged.current[pool] ?? []), pairOf(current)].slice(-JUDGED_KEPT);
+    setQueues((q) => ({ ...q, [pool]: (q[pool] ?? []).slice(1) }));
+    if (side !== "skip") setVotes((n) => n + 1);
+    void send(current, side, clientId);
+  };
+
+  const report = (photoId: string, reason: ReportReason) => {
+    // The reporter never sees that photo again, in any pool.
+    const shows = (m: Matchup) => m.left.photo.id === photoId || m.right.photo.id === photoId;
+    setQueues((q) =>
+      Object.fromEntries(
+        Object.entries(q).map(([slug, list]) => [slug, list.filter((m) => !shows(m))])
+      )
+    );
+    toast.success("Thanks, we'll take a look");
+    void reportPhotoAction(photoId, reason);
+  };
+
+  const choosePool = (slug: string) => {
+    if (slug === pool) return;
+    setPool(slug);
+    void choosePoolAction(slug).catch(() => {});
+  };
+
+  const toggleLiving = (next: boolean) => {
+    setLivingOnly(next);
+    if (next) {
+      // Living pairs already queued stay; top-ups fill the rest.
+      setQueues((q) =>
+        Object.fromEntries(Object.entries(q).map(([slug, list]) => [slug, list.filter(living)]))
+      );
+    } else {
+      // Every pair valid with the filter is valid without it: keep the queues, and let pools
+      // that ran out look again, now with everyone.
+      setExhausted(new Set());
+    }
+    void setLivingOnlyAction(next).catch(() => {});
+  };
+
+  return (
+    <>
+      <PoolPicker pools={pools} current={pool} onChoose={choosePool} />
+      <LivingOnlyToggle checked={livingOnly} onChange={toggleLiving} />
+      <p className="text-center text-sm text-(--text-subtle)">
+        Who's better looking? Swipe or tap to vote.
+      </p>
+      <MatchupView
+        matchup={queue[0]}
+        exhausted={isExhausted}
+        paused={paused}
+        votes={votes}
+        onPick={pick}
+        onReport={report}
+      />
+    </>
+  );
+}
