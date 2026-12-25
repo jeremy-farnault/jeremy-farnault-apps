@@ -89,7 +89,8 @@ export type VisitorOutcome =
   /** `won` when `roll` fell under `chance`. */
   | { kind: 'fight'; won: boolean; chance: number; roll: number }
   | { kind: 'backedOff' }
-  | { kind: 'lent'; loan: Loan }
+  /** Let the Friend copy his homework, or not. */
+  | { kind: 'helped' }
   | { kind: 'refused' }
   /** The Cop's style check: fined when his style was under the line. */
   | { kind: 'checked'; fined: boolean }
@@ -241,14 +242,29 @@ export function careerFor(stats: Record<StatId, number>, careMistakes: number): 
 
 /** His odds of beating the Rival, from his guts and power (the balance file's weights and bounds). */
 export function fightChance(state: FuryoState): number {
-  const { gutsWeight, powerWeight, minChance, maxChance } = balance.visitors.kinds.rival.fight
-  return Math.min(maxChance, Math.max(minChance, (state.stats.guts * gutsWeight + state.stats.power * powerWeight) / 100))
+  const { base, gutsWeight, powerWeight, minChance, maxChance } = balance.visitors.kinds.rival.fight
+  return Math.min(maxChance, Math.max(minChance, (base + state.stats.guts * gutsWeight + state.stats.power * powerWeight) / 100))
 }
 
-/** What a cart costs, at the balance file's prices. */
-export function cartTotal(cart: Cart): number {
+/**
+ * What the next copy of `item` costs him, with `inCart` copies already in the
+ * cart (balance pass ticket 04): its base price plus `perPoint` for each
+ * point of its stat, counting +`amount` for every copy he owns or has in the
+ * cart, up to 100.
+ */
+export function itemPrice(state: FuryoState, item: ItemId, inCart = 0): number {
+  const { stat, amount, price, perPoint } = balance.items[item]
+  if (perPoint === 0) return price
+  const counted = Math.min(100, state.stats[stat] + amount * (state.inventory[item] + inCart))
+  return Math.round(price + perPoint * counted)
+}
+
+/** What a cart costs him as he is: each copy at its own price (`itemPrice`). */
+export function cartTotal(state: FuryoState, cart: Cart): number {
   let total = 0
-  for (const [item, count] of Object.entries(cart) as [ItemId, number][]) total += balance.items[item].price * count
+  for (const [item, count] of Object.entries(cart) as [ItemId, number][]) {
+    for (let k = 0; k < count; k++) total += itemPrice(state, item, k)
+  }
   return total
 }
 
@@ -498,12 +514,8 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
     }
     case 'backOff':
       return { ...none, outcome: { kind: 'backedOff' }, effects: kinds.rival.backOff }
-    case 'lend': {
-      const { amount, bonus, repayAfterHours } = kinds.friend.loan
-      if (state.stats.yen < amount) return 'notEnoughYen'
-      const loan: Loan = { amount, repayment: amount + bonus, lentAt: at, repayAt: at + repayAfterHours * MS_PER_HOUR }
-      return { ...none, outcome: { kind: 'lent', loan }, effects: { yen: -amount }, loan }
-    }
+    case 'help':
+      return { ...none, outcome: { kind: 'helped' }, effects: kinds.friend.help }
     case 'refuse':
       return { ...none, outcome: { kind: 'refused' }, effects: kinds.friend.refuse }
     case 'comply': {
@@ -516,7 +528,7 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
       return { ...none, outcome: { kind: 'shared' }, effects: kinds.obaachan.effects, items: { [food]: -1 } }
     }
     case 'notToday':
-      return { ...none, outcome: { kind: 'declined' } }
+      return { ...none, outcome: { kind: 'declined' }, effects: kinds.obaachan.refuse }
     case 'accept': {
       const list = kinds.delivery.items
       const delivered: ItemId[] = []
@@ -667,7 +679,7 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
       const counts = Object.entries(command.cart) as [ItemId, number][]
       const valid = counts.every(([, n]) => Number.isInteger(n) && n >= 0)
       if (!valid || counts.every(([, n]) => n === 0)) return refuse('emptyCart')
-      const total = cartTotal(command.cart)
+      const total = cartTotal(state, command.cart)
       if (total > state.stats.yen) return refuse('notEnoughYen')
       const inventory = { ...state.inventory }
       for (const [item, n] of counts) inventory[item] += n

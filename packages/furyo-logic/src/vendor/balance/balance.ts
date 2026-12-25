@@ -10,17 +10,33 @@
  * other check-ins refill a vital only when it's low, and otherwise go to
  * Hustle or growth. At most half the stance time goes to vitals.
  */
+/**
+ * The stances' amounts for 30 min (balance pass ticket 01, Jérémy's numbers):
+ * every growth stance gains the same and every stat a stance costs loses the
+ * same, so no stance is the obvious best. A 2 h growth stance is +5 played
+ * perfectly (+2.5 unplayed) and costs 2 of a growth stat; a 2 h vital stance
+ * is +40 and costs 10 of a vital. Growth is slow on purpose: about one growth
+ * stance a day puts one stat at 100 only around day 20.
+ */
+const GROWTH_GAIN = 2.5
+const GROWTH_COST = 1
+const VITAL_GAIN = 20
+const VITAL_COST = 5
+
 export const balance = {
-  /** A new furyo's stats (the POC's). */
+  /**
+   * A new furyo's stats. The vitals are the POC's; the growth stats start at
+   * 0 (balance pass ticket 01): everything he becomes is earned in play.
+   */
   start: {
     stamina: 80,
     belly: 50,
     style: 100,
     yen: 1000,
-    smarts: 20,
-    rep: 10,
-    guts: 80,
-    power: 40,
+    smarts: 0,
+    rep: 0,
+    guts: 0,
+    power: 0,
   },
 
   /**
@@ -40,17 +56,20 @@ export const balance = {
    * Instant boosts, sold at the konbini. From the POC: its five items, plus
    * its Cram Burst and Rounds as the cram book and the arcade round. The
    * three vital items give a quarter of a vital for ¥100, half an hour of
-   * Hustle pay. Growth items keep the POC's prices: they
-   * are what spare yen is for.
+   * Hustle pay. Growth items (balance pass ticket 04) all give +10 and
+   * cost `price` + `perPoint` × their stat: the weakest stat's item is
+   * always the cheapest, so yen helps a stat catch up and never favours
+   * one. Each copy already owned or earlier in the cart counts as +10 to
+   * the stat, so stocking up while it's low doesn't work.
    */
   items: {
-    wetWipes: { stat: 'style', amount: 25, price: 100 },
-    onigiri: { stat: 'belly', amount: 25, price: 100 },
-    energyDrink: { stat: 'stamina', amount: 25, price: 100 },
-    manga: { stat: 'guts', amount: 20, price: 300 },
-    proteinShake: { stat: 'power', amount: 10, price: 500 },
-    cramBook: { stat: 'smarts', amount: 10, price: 800 },
-    arcadeRound: { stat: 'rep', amount: 10, price: 1000 },
+    wetWipes: { stat: 'style', amount: 25, price: 100, perPoint: 0 },
+    onigiri: { stat: 'belly', amount: 25, price: 100, perPoint: 0 },
+    energyDrink: { stat: 'stamina', amount: 25, price: 100, perPoint: 0 },
+    manga: { stat: 'guts', amount: 10, price: 500, perPoint: 20 },
+    proteinShake: { stat: 'power', amount: 10, price: 500, perPoint: 20 },
+    cramBook: { stat: 'smarts', amount: 10, price: 500, perPoint: 20 },
+    arcadeRound: { stat: 'rep', amount: 10, price: 500, perPoint: 20 },
   },
 
   /**
@@ -73,21 +92,19 @@ export const balance = {
    * spot in one of the rooms (`spot`). Only these
    * two stats move while it runs (neither decays). Totals per duration, from
    * the 30-min ones: 15 min gives 60% and 2 h gives 200%, so longer stances
-   * give more in total but less per minute, and a 2 h vital stance fills an
-   * empty vital exactly (no more overflow past 100). A 30-min vital stance
-   * refills half a vital (the spec's target). Costs are small, so growth
-   * stats mostly go up, as the spec wants. Hustle: ¥100 for 30 min (¥50 in
-   * v1, when an Onigiri took two hours of work), ¥200 for 2 h.
+   * give more in total but less per minute. The amounts are the constants
+   * above (balance pass ticket 01). Hustle: ¥100 for 30 min, ¥200 for 2 h;
+   * Slack costs ¥50 for 30 min.
    */
   stances: {
-    nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(60, 10) },
-    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(60, 1) },
-    cram: { spot: 'desk', gain: 'smarts', cost: 'guts', totals: totals(10, 5) },
-    slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(20, 50) },
-    squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(10, 3) },
-    train: { spot: 'pullUpBar', gain: 'power', cost: 'style', totals: totals(10, 10) },
-    sento: { spot: 'sento', gain: 'style', cost: 'stamina', totals: totals(50, 10) },
-    hustle: { spot: 'hustle', gain: 'yen', cost: 'rep', totals: totals(100, 2) },
+    nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(VITAL_GAIN, VITAL_COST) },
+    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(VITAL_GAIN, GROWTH_COST) },
+    cram: { spot: 'desk', gain: 'smarts', cost: 'guts', totals: totals(GROWTH_GAIN, GROWTH_COST) },
+    slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(GROWTH_GAIN, 50) },
+    squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(GROWTH_GAIN, GROWTH_COST) },
+    train: { spot: 'pullUpBar', gain: 'power', cost: 'style', totals: totals(GROWTH_GAIN, VITAL_COST) },
+    sento: { spot: 'sento', gain: 'style', cost: 'stamina', totals: totals(VITAL_GAIN, VITAL_COST) },
+    hustle: { spot: 'hustle', gain: 'yen', cost: 'rep', totals: totals(100, GROWTH_COST) },
   },
 
   /** Stance lengths, in minutes. */
@@ -124,13 +141,11 @@ export const balance = {
   },
 
   /**
-   * Calendar events: the POC's five, in local time (the furyo's time zone).
+   * Calendar events, in local time (the furyo's time zone).
    * Times are minutes after midnight, weekdays 0 for Sunday, month days 1–28
    * so every month has them. `effects` change stats, `items` add to the
-   * inventory. Morning training was at 11:12 in the POC (its comment said
-   * 6:00, which is inside the default sleep window): 07:30 here, just after
-   * the default wake-up. It gives +10 power and +5 guts: events should be
-   * worth noticing next to a stance (refinements ticket 06). The hygiene
+   * inventory. The daily morning training (+10 power, +5 guts) is gone since
+   * the balance pass (ticket 01): growth is earned in play. The hygiene
    * inspection is a `check`: `pass` when the stat is at least `atLeast`,
    * else `fail`.
    *
@@ -143,14 +158,46 @@ export const balance = {
     rent: { when: { every: 'month', day: 1, time: 0 }, effects: { yen: -1000 }, items: {} },
     allowance: { when: { every: 'week', weekday: 1, time: 8 * 60 }, effects: { yen: 1000 }, items: {} },
     welcomeGift: { when: { once: 'afterBirth', minutes: 48 * 60 }, effects: { yen: 100 }, items: { onigiri: 2, energyDrink: 1 } },
-    /** A check (refinements ticket 06): with `stat` at `atLeast` or more he passes, else he fails. */
+    /**
+     * A check (refinements ticket 06): with `stat` at `atLeast` or more he
+     * passes, else he fails. Inspections only fine since the balance pass
+     * (ticket 02): passing gives nothing.
+     */
     hygieneInspection: {
       when: { every: 'month', day: 15, time: 12 * 60 },
       effects: {},
       items: {},
-      check: { stat: 'style', atLeast: 60, pass: { rep: 15 }, fail: { yen: -500, rep: -10 } },
+      check: { stat: 'style', atLeast: 60, pass: {}, fail: { yen: -500, rep: -3 } },
     },
-    morningTraining: { when: { every: 'day', time: 7 * 60 + 30 }, effects: { power: 10, guts: 5 }, items: {} },
+    /**
+     * One inspection per growth stat, once in his life, on a day counted as
+     * his graduation is (balance pass ticket 02). The thresholds follow the
+     * routine's pace; failing costs 3 of the stat.
+     */
+    popQuiz: {
+      when: { once: 'onDay', day: 7, time: 10 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'smarts', atLeast: 8, pass: {}, fail: { smarts: -3 } },
+    },
+    turfCheck: {
+      when: { once: 'onDay', day: 12, time: 18 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'rep', atLeast: 12, pass: {}, fail: { rep: -3 } },
+    },
+    senpaiDare: {
+      when: { once: 'onDay', day: 17, time: 18 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'guts', atLeast: 16, pass: {}, fail: { guts: -3 } },
+    },
+    fitnessTest: {
+      when: { once: 'onDay', day: 22, time: 10 * 60 },
+      effects: {},
+      items: {},
+      check: { stat: 'power', atLeast: 20, pass: {}, fail: { power: -3 } },
+    },
   },
 
   /**
@@ -187,24 +234,30 @@ export const balance = {
     quietHours: 4,
     windowMinutes: 2,
     kinds: {
+      /*
+       * Since the balance pass (ticket 03) each visitor stands for one growth
+       * stat, +5 when it goes well and −3 when it doesn't: the Friend Smarts,
+       * the Cop Rep, Obaachan Guts, the Rival Power.
+       */
       /**
        * A fight: he wins if a roll in [0, 1) falls under his chance, which
-       * is (guts × gutsWeight + power × powerWeight) / 100, kept between
-       * minChance and maxChance. From the start stats (80 guts, 40 power): 60%.
+       * is (base + guts × gutsWeight + power × powerWeight) / 100, kept
+       * between minChance and maxChance: 30% for a new furyo, 90% at 100
+       * guts and 100 power.
        */
       rival: {
         weight: 3,
-        fight: { gutsWeight: 0.5, powerWeight: 0.5, minChance: 0.1, maxChance: 0.9, win: { rep: 25, guts: 5 }, lose: { stamina: -30, rep: -10 } },
-        backOff: { rep: -5 },
+        fight: { base: 30, gutsWeight: 0.3, powerWeight: 0.3, minChance: 0.3, maxChance: 0.9, win: { power: 5 }, lose: { stamina: -30, power: -3 } },
+        backOff: { power: -3 },
       },
-      /** Lends `amount`, repaid with `bonus` on top `repayAfterHours` later, even while the game is closed. */
-      friend: { weight: 2, loan: { amount: 500, bonus: 300, repayAfterHours: 24 }, refuse: { rep: -10 } },
+      /** Asks to copy his homework (the money loan is gone; loans in old saves are still repaid). */
+      friend: { weight: 2, help: { smarts: 5 }, refuse: { smarts: -3 } },
       /** Checks his style: under `styleBelow`, a fine (it takes only what's left); otherwise `pass`, for looking sharp. */
-      cop: { weight: 2, styleBelow: 50, fine: { yen: -500, rep: -5 }, pass: { rep: 5 } },
-      /** Obaachan forgot her lunch: sharing one of `food` with her gives him `effects`. */
-      obaachan: { weight: 2, food: 'onigiri', effects: { guts: 25, rep: 5 } },
-      /** Drops `count` free items, each picked from `items` by the seed. */
-      delivery: { weight: 1, count: 2, items: ['onigiri', 'energyDrink', 'wetWipes', 'manga', 'proteinShake'] },
+      cop: { weight: 2, styleBelow: 50, fine: { yen: -500, rep: -3 }, pass: { rep: 5 } },
+      /** Obaachan forgot her lunch: sharing one of `food` with her gives him `effects`; not today costs `refuse`. */
+      obaachan: { weight: 2, food: 'onigiri', effects: { guts: 5 }, refuse: { guts: -3 } },
+      /** Drops `count` free items, each picked from `items` by the seed: vital items only (balance pass). */
+      delivery: { weight: 1, count: 2, items: ['onigiri', 'energyDrink', 'wetWipes'] },
     },
   },
 

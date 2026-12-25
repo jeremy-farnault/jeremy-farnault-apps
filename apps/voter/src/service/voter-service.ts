@@ -1,4 +1,5 @@
 import {
+  type SQL,
   and,
   asc,
   count,
@@ -47,6 +48,11 @@ export interface VoterServiceDeps {
   photoStore: PhotoStore;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
+  /**
+   * How long a pool's leaderboard is kept and shared by every viewer, in seconds. The app
+   * uses about a minute; defaults to 0 (always fresh), which tests rely on.
+   */
+  leaderboardCacheSeconds?: number;
 }
 
 export interface NewPhoto {
@@ -170,6 +176,8 @@ export interface SeedPerson {
 export interface MatchupSide {
   personId: string;
   name: string;
+  /** Has a death date: lets the browser apply 'Living only' to queued matchups. */
+  deceased: boolean;
   photo: { id: string; url: string; credit: string };
 }
 
@@ -194,12 +202,38 @@ export interface SkipMatchup extends Voter {
   poolSlug: string;
   left: { personId: string; photoId: string };
   right: { personId: string; photoId: string };
+  /** Made by the browser; a skip sent again with the same id is recorded once. */
+  clientId?: string;
 }
 
 export interface CastVote extends Voter {
   poolSlug: string;
+  /** Made by the browser; a vote sent again with the same id counts once. */
+  clientId?: string;
   winner: { personId: string; photoId: string };
   loser: { personId: string; photoId: string };
+}
+
+/** Text a vote's write fails with on purpose when an entry moved since it was read. */
+const VOTE_CONFLICT = "vote_conflict:";
+
+/** Whether a write failed because a vote with the same client id was already recorded. */
+function isDuplicateClientId(error: unknown): boolean {
+  for (let e: unknown = error; e; e = (e as { cause?: unknown }).cause) {
+    const { code, message } = e as { code?: string; message?: string };
+    if (
+      code === "23505" &&
+      `${message ?? ""} ${(e as { constraint?: string }).constraint ?? ""}`.includes("client_id")
+    )
+      return true;
+  }
+  return false;
+}
+
+function isVoteConflict(error: unknown): boolean {
+  const text = (e: unknown): string =>
+    e instanceof Error ? `${e.message} ${text((e as { cause?: unknown }).cause)}` : "";
+  return text(error).includes(VOTE_CONFLICT);
 }
 
 /** Whether someone born on `birthDate` (ISO) is old enough to be ranked on `today`. */
@@ -226,6 +260,7 @@ export function createVoterService({
   safetyCheck,
   photoStore,
   random = Math.random,
+  leaderboardCacheSeconds = 0,
 }: VoterServiceDeps) {
   async function poolBySlug(slug: string) {
     const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
@@ -233,13 +268,23 @@ export function createVoterService({
     return found;
   }
 
-  async function ensurePools() {
-    for (const p of POOLS) {
-      await db
-        .insert(pool)
-        .values(p)
-        .onConflictDoUpdate({ target: pool.slug, set: { name: p.name, rule: p.rule } });
-    }
+  // The built-in pools are saved once per service instance, in one statement, not on every
+  // read: they only change with a deploy.
+  let poolsSaved: Promise<void> | undefined;
+  function ensurePools(): Promise<void> {
+    poolsSaved ??= db
+      .insert(pool)
+      .values(POOLS)
+      .onConflictDoUpdate({
+        target: pool.slug,
+        set: { name: sql`excluded.name`, rule: sql`excluded.rule` },
+      })
+      .then(() => undefined)
+      .catch((error: unknown) => {
+        poolsSaved = undefined;
+        throw error;
+      });
+    return poolsSaved;
   }
 
   /**
@@ -276,6 +321,91 @@ export function createVoterService({
     return typeof row?.value === "number" ? row.value : 1;
   }
 
+  type LivePhoto = { id: string; url: string; credit: string; wins: number; appearances: number };
+  interface PoolQueueRow {
+    slug: string;
+    name: string;
+    candidates: {
+      personId: string;
+      name: string;
+      deceased: boolean;
+      rating: number;
+      deviation: number;
+      photos: LivePhoto[];
+    }[];
+    seen: [string, string][];
+  }
+
+  /**
+   * For one pool, or all of them: its candidates with their live photos (minus those this
+   * voter reported) and the pairs this voter voted on or skipped there. One round trip.
+   */
+  async function poolQueueRows(voterId: string, livingOnly: boolean, poolSlug?: string) {
+    const result = await db.execute(sql`
+      select
+        ${pool.slug} as slug,
+        ${pool.name} as name,
+        coalesce((
+          select json_agg(json_build_object(
+            'personId', ${person.id}, 'name', ${person.name},
+            'deceased', ${person.deathDate} is not null,
+            'rating', ${entry.rating}, 'deviation', ${entry.deviation}, 'photos', live.photos))
+          from ${entry}
+          join ${person} on ${person.id} = ${entry.personId}
+          cross join lateral (
+            select json_agg(json_build_object(
+              'id', ${photo.id}, 'url', ${photo.url}, 'credit', ${photo.credit},
+              'wins', ${photo.wins}, 'appearances', ${photo.appearances})) as photos
+            from ${photo}
+            where ${photo.personId} = ${person.id} and ${photo.status} = 'live'
+              and not ${reportedBy(voterId)}
+          ) live
+          where ${entry.poolId} = ${pool.id} and ${person.status} = 'approved'
+            and live.photos is not null
+            ${livingOnly ? sql`and ${person.deathDate} is null` : sql``}
+        ), '[]') as candidates,
+        coalesce((
+          select json_agg(pair) from (
+            select json_build_array(${vote.winnerId}, ${vote.loserId}) as pair
+            from ${vote} where ${vote.voterId} = ${voterId} and ${vote.poolId} = ${pool.id}
+            union all
+            select json_build_array(${skip.leftId}, ${skip.rightId})
+            from ${skip} where ${skip.voterId} = ${voterId} and ${skip.poolId} = ${pool.id}
+          ) judged
+        ), '[]') as seen
+      from ${pool}
+      ${poolSlug === undefined ? sql`` : sql`where ${pool.slug} = ${poolSlug}`}
+    `);
+    return (result as unknown as { rows: PoolQueueRow[] }).rows;
+  }
+
+  /** Up to `count` matchups from a pool's candidates, never a seen or excluded pair. */
+  function buildQueue(row: PoolQueueRow, count: number, exclude: [string, string][]) {
+    const seen = new Set([...row.seen, ...exclude].map(([a, b]) => pairKey(a, b)));
+    const shownPhoto = (photos: LivePhoto[]) => {
+      const picked = weightedPick(photos, photoWeight, random);
+      return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : null;
+    };
+    const matchups: Matchup[] = [];
+    while (matchups.length < count) {
+      const pair = pickPair(row.candidates, seen, random);
+      if (!pair) break;
+      seen.add(pairKey(pair[0].personId, pair[1].personId));
+      // Which side each person lands on is random too.
+      const [a, b] = random() < 0.5 ? pair : [pair[1], pair[0]];
+      const [photoA, photoB] = [shownPhoto(a.photos), shownPhoto(b.photos)];
+      if (!photoA || !photoB) continue;
+      const side = (c: typeof a, shown: NonNullable<typeof photoA>) => ({
+        personId: c.personId,
+        name: c.name,
+        deceased: c.deceased,
+        photo: shown,
+      });
+      matchups.push({ poolSlug: row.slug, left: side(a, photoA), right: side(b, photoB) });
+    }
+    return matchups;
+  }
+
   /** Photos this voter reported: they never see them again. */
   function reportedBy(voterId: string) {
     return exists(
@@ -284,22 +414,6 @@ export function createVoterService({
         .from(report)
         .where(and(eq(report.photoId, photo.id), eq(report.reporterId, voterId)))
     );
-  }
-
-  /** One of a person's live photos for a matchup, favouring the ones that win more. */
-  async function livePhoto(personId: string, voterId: string) {
-    const photos = await db
-      .select({
-        id: photo.id,
-        url: photo.url,
-        credit: photo.credit,
-        wins: photo.wins,
-        appearances: photo.appearances,
-      })
-      .from(photo)
-      .where(and(eq(photo.personId, personId), eq(photo.status, "live"), not(reportedBy(voterId))));
-    const picked = weightedPick(photos, photoWeight, random);
-    return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : undefined;
   }
 
   /**
@@ -323,39 +437,215 @@ export function createVoterService({
       .where(and(eq(entry.poolId, poolId), eq(person.status, "approved"), gte(entry.voteCount, 1)))
       .orderBy(
         desc(sql`${entry.rating} - ${SETTINGS.leaderboard.deviationPenalty} * ${entry.deviation}`),
-        desc(entry.rating)
+        desc(entry.rating),
+        asc(person.id)
       );
   }
 
-  /** Stops an anonymous device that votes or skips faster than a person could. */
-  async function checkRate({ voterId, anonymous = false }: Voter) {
-    if (!anonymous) return;
-    const since = new Date(clock.now().getTime() - 60_000);
-    const [votes, skips] = await Promise.all(
-      [vote, skip].map((table) =>
-        db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(table)
-          .where(and(eq(table.voterId, voterId), gte(table.createdAt, since)))
-      )
-    );
-    const recent = (votes?.[0]?.count ?? 0) + (skips?.[0]?.count ?? 0);
-    if (recent >= SETTINGS.anonymous.actionsPerMinute) {
-      throw new VoterError("rate_limited", "Slow down a little");
-    }
+  /** What a pool's leaderboard is built from, kept for `leaderboardCacheSeconds`. */
+  interface Board {
+    poolId: string;
+    ranked: Awaited<ReturnType<typeof ranking>>;
+    covers: Map<string, { id: string; url: string; credit: string }>;
+    /** Positions from the snapshot about a week old (or the oldest there is). */
+    before: Record<string, number>;
+    options: { countries: string[]; occupations: string[] };
+  }
+  const boards = new Map<string, { at: number; board: Promise<Board> }>();
+
+  /** A pool's board, from the cache while it's fresh. Reading it never writes. */
+  function board(poolSlug: string): Promise<Board> {
+    const now = clock.now().getTime();
+    const cached = boards.get(poolSlug);
+    if (cached && now - cached.at < leaderboardCacheSeconds * 1000) return cached.board;
+    const loading = loadBoard(poolSlug);
+    boards.set(poolSlug, { at: now, board: loading });
+    // A failed load isn't kept: the next read tries again.
+    loading.catch(() => boards.delete(poolSlug));
+    return loading;
   }
 
-  /** One live photo per person for lists: their oldest, so it stays put between visits. */
-  async function coverPhotos(personIds: string[]) {
-    const covers = new Map<string, { id: string; url: string; credit: string }>();
-    if (personIds.length === 0) return covers;
-    const photos = await db
-      .select({ id: photo.id, url: photo.url, credit: photo.credit, personId: photo.personId })
-      .from(photo)
-      .where(and(inArray(photo.personId, personIds), eq(photo.status, "live")))
-      .orderBy(asc(photo.createdAt), asc(photo.id));
-    for (const { personId, ...p } of photos) if (!covers.has(personId)) covers.set(personId, p);
-    return covers;
+  async function loadBoard(poolSlug: string): Promise<Board> {
+    const target = await poolBySlug(poolSlug);
+    const day = 24 * 60 * 60 * 1000;
+    const weekAgo = new Date(clock.now().getTime() - SETTINGS.leaderboard.trendDays * day);
+    const taken = leaderboardSnapshot.takenAt;
+    const [ranked, snapshots, everyone, photos] = await Promise.all([
+      ranking(target.id),
+      // The latest snapshot from at least a week ago; failing that, the oldest one.
+      db
+        .select({ positions: leaderboardSnapshot.positions })
+        .from(leaderboardSnapshot)
+        .where(eq(leaderboardSnapshot.poolId, target.id))
+        .orderBy(
+          desc(sql`${taken} <= ${sql.param(weekAgo, taken)}`),
+          desc(sql`case when ${taken} <= ${sql.param(weekAgo, taken)} then ${taken} end`),
+          asc(taken)
+        )
+        .limit(1),
+      db
+        .select({ countries: person.countries, occupations: person.occupations })
+        .from(entry)
+        .innerJoin(person, eq(person.id, entry.personId))
+        .where(and(eq(entry.poolId, target.id), eq(person.status, "approved"))),
+      // Each ranked person's first live photo.
+      db
+        .selectDistinctOn([photo.personId], {
+          personId: photo.personId,
+          id: photo.id,
+          url: photo.url,
+          credit: photo.credit,
+        })
+        .from(photo)
+        .innerJoin(entry, and(eq(entry.personId, photo.personId), eq(entry.poolId, target.id)))
+        .where(and(eq(photo.status, "live"), gte(entry.voteCount, 1)))
+        .orderBy(photo.personId, asc(photo.createdAt), asc(photo.id)),
+    ]);
+    const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+    return {
+      poolId: target.id,
+      ranked,
+      covers: new Map(photos.map(({ personId, ...p }) => [personId, p])),
+      before: snapshots[0]?.positions ?? {},
+      options: {
+        countries: sorted(everyone.flatMap((p) => p.countries)),
+        occupations: sorted(everyone.flatMap((p) => p.occupations)),
+      },
+    };
+  }
+
+  /**
+   * Whether this vote or skip changes nothing: its client id was already recorded, or the
+   * voter already voted on or skipped this pair in this pool (a queued duplicate). SQL for a
+   * query where `poolId` is the pool's id.
+   */
+  function alreadyRecorded(
+    poolId: SQL,
+    voterId: string,
+    [a, b]: [string, string],
+    clientId: string | undefined,
+    table: typeof vote | typeof skip
+  ) {
+    const pair = (x: SQL, y: SQL) =>
+      sql`((${x} = ${a} and ${y} = ${b}) or (${x} = ${b} and ${y} = ${a}))`;
+    const sameId = clientId
+      ? sql`exists (select 1 from ${table} where ${table.clientId} = ${clientId})`
+      : sql`false`;
+    return sql`(${sameId}
+      or exists (select 1 from ${vote} where ${vote.voterId} = ${voterId}
+        and ${vote.poolId} = ${poolId} and ${pair(sql`${vote.winnerId}`, sql`${vote.loserId}`)})
+      or exists (select 1 from ${skip} where ${skip.voterId} = ${voterId}
+        and ${skip.poolId} = ${poolId} and ${pair(sql`${skip.leftId}`, sql`${skip.rightId}`)}))`;
+  }
+
+  /** How many votes and skips an anonymous voter made in the last minute, as SQL. */
+  function recentActions({ voterId, anonymous }: Voter) {
+    if (!anonymous) return sql`0`;
+    const since = new Date(clock.now().getTime() - 60_000);
+    return sql`(select count(*) from ${vote} where ${and(eq(vote.voterId, voterId), gte(vote.createdAt, since))})
+      + (select count(*) from ${skip} where ${and(eq(skip.voterId, voterId), gte(skip.createdAt, since))})`;
+  }
+
+  /** Everything a vote needs, read in one round trip. Null when it would change nothing. */
+  async function readVote(cast: CastVote) {
+    const { voterId, poolSlug, winner, loser, clientId } = cast;
+    const pair: [string, string] = [winner.personId, loser.personId];
+    const result = await db.execute(sql`
+      select
+        ${pool.id} as pool_id,
+        ${alreadyRecorded(sql`${pool.id}`, voterId, pair, clientId, vote)} as recorded,
+        (select json_agg(json_build_object(
+            'personId', ${entry.personId}, 'rating', ${entry.rating},
+            'deviation', ${entry.deviation}, 'volatility', ${entry.volatility},
+            'voteCount', ${entry.voteCount}))
+          from ${entry}
+          where ${entry.poolId} = ${pool.id}
+            and ${inArray(entry.personId, [winner.personId, loser.personId])}) as entries,
+        (select count(*) from ${photo}
+          where (${photo.id} = ${winner.photoId} and ${photo.personId} = ${winner.personId})
+             or (${photo.id} = ${loser.photoId} and ${photo.personId} = ${loser.personId}))::int
+          as photos,
+        (${recentActions(cast)})::int as recent,
+        (select ${setting.value} from ${setting} where ${setting.key} = 'anonymousVoteWeight')
+          as weight
+      from ${pool}
+      where ${pool.slug} = ${poolSlug}
+    `);
+    const [row] = (result as unknown as { rows: unknown[] }).rows as {
+      pool_id: string;
+      recorded: boolean;
+      entries:
+        | {
+            personId: string;
+            rating: number;
+            deviation: number;
+            volatility: number;
+            voteCount: number;
+          }[]
+        | null;
+      photos: number;
+      recent: number;
+      weight: unknown;
+    }[];
+    if (!row) throw new VoterError("unknown_pool", `No pool "${poolSlug}"`);
+    if (row.recorded) return null;
+    if (row.recent >= SETTINGS.anonymous.actionsPerMinute) {
+      throw new VoterError("rate_limited", "Slow down a little");
+    }
+    const winnerEntry = row.entries?.find((e) => e.personId === winner.personId);
+    const loserEntry = row.entries?.find((e) => e.personId === loser.personId);
+    if (!winnerEntry || !loserEntry) {
+      throw new VoterError("invalid_matchup", "Both people must be in the pool");
+    }
+    if (row.photos !== 2) {
+      throw new VoterError("invalid_matchup", "Each photo must belong to its person");
+    }
+    const weight = cast.anonymous && typeof row.weight === "number" ? row.weight : 1;
+    return { poolId: row.pool_id, winnerEntry, loserEntry, weight };
+  }
+
+  /**
+   * Reads, rates and writes one vote. The write is one statement: both entries (each only if
+   * its vote count is still the one read), both photos' stats and the vote log. If either
+   * entry moved, the final cast fails on purpose and the whole statement rolls back.
+   */
+  async function recordVote(cast: CastVote) {
+    const { voterId, winner, loser, clientId = null } = cast;
+    const read = await readVote(cast);
+    if (!read) return;
+    const { poolId, winnerEntry, loserEntry, weight } = read;
+    const rated = rateVote(winnerEntry, loserEntry, weight);
+    const update = (personId: string, seen: number, r: typeof rated.winner) => sql`
+      update ${entry}
+      set rating = ${r.rating}, deviation = ${r.deviation}, volatility = ${r.volatility},
+          vote_count = ${entry.voteCount} + 1
+      where ${entry.poolId} = ${poolId} and ${entry.personId} = ${personId}
+        and ${entry.voteCount} = ${seen}
+      returning 1`;
+    await db.execute(sql`
+      with
+        rated_winner as (${update(winner.personId, winnerEntry.voteCount, rated.winner)}),
+        rated_loser as (${update(loser.personId, loserEntry.voteCount, rated.loser)}),
+        winner_photo as (
+          update ${photo} set appearances = ${photo.appearances} + 1, wins = ${photo.wins} + 1
+          where ${photo.id} = ${winner.photoId}
+        ),
+        loser_photo as (
+          update ${photo} set appearances = ${photo.appearances} + 1
+          where ${photo.id} = ${loser.photoId}
+        ),
+        logged as (
+          insert into ${vote}
+            (voter_id, client_id, pool_id, winner_id, loser_id, winner_photo_id, loser_photo_id, weight, created_at)
+          values (${voterId}, ${clientId}, ${poolId}, ${winner.personId}, ${loser.personId},
+            ${winner.photoId}, ${loser.photoId}, ${weight}, ${sql.param(clock.now(), vote.createdAt)})
+        ),
+        updated as (
+          select (select count(*) from rated_winner) + (select count(*) from rated_loser) as n
+        )
+      select (case when n = 2 then null else ${VOTE_CONFLICT} || n end)::int as conflict
+      from updated
+    `);
   }
 
   return {
@@ -419,153 +709,109 @@ export function createVoterService({
      * The next pair for this voter: under-voted people first, opponents mostly close in
      * rating, never a pair they already voted on or skipped. Null when there's none left.
      */
-    async nextMatchup(
+    /**
+     * Up to `count` matchups for a voter, from one round trip: the pool's candidates with
+     * their live photos (minus those this voter reported), and the pairs this voter has voted
+     * on or skipped. Pairs in `exclude` (ones the browser holds or just sent) are left out
+     * too, and no pair appears twice. Fewer, or none, when the pairs run out.
+     */
+    async nextMatchups(
       poolSlug: string,
       voterId: string,
-      { livingOnly = false }: { livingOnly?: boolean } = {}
-    ): Promise<Matchup | null> {
-      const target = await poolBySlug(poolSlug);
-      const candidates = await db
-        .select({
-          personId: person.id,
-          name: person.name,
-          rating: entry.rating,
-          deviation: entry.deviation,
-        })
-        .from(entry)
-        .innerJoin(person, eq(person.id, entry.personId))
-        .where(
-          and(
-            eq(entry.poolId, target.id),
-            eq(person.status, "approved"),
-            livingOnly ? isNull(person.deathDate) : undefined,
-            exists(
-              db
-                .select({ id: photo.id })
-                .from(photo)
-                .where(
-                  and(
-                    eq(photo.personId, person.id),
-                    eq(photo.status, "live"),
-                    not(reportedBy(voterId))
-                  )
-                )
-            )
-          )
-        );
+      {
+        livingOnly = false,
+        count = 1,
+        exclude = [],
+      }: { livingOnly?: boolean; count?: number; exclude?: [string, string][] } = {}
+    ): Promise<Matchup[]> {
+      const [row] = await poolQueueRows(voterId, livingOnly, poolSlug);
+      if (!row) throw new VoterError("unknown_pool", `No pool "${poolSlug}"`);
+      return buildQueue(row, count, exclude);
+    },
 
-      const mine = (table: typeof vote | typeof skip) =>
-        and(eq(table.voterId, voterId), eq(table.poolId, target.id));
-      const [voted, skipped] = await Promise.all([
-        db.select({ a: vote.winnerId, b: vote.loserId }).from(vote).where(mine(vote)),
-        db.select({ a: skip.leftId, b: skip.rightId }).from(skip).where(mine(skip)),
-      ]);
-      const seen = new Set([...voted, ...skipped].map((p) => pairKey(p.a, p.b)));
+    /**
+     * Every pool the voter can pick, in picker order, each with up to `count` matchups ready:
+     * one round trip (plus one the first time pools are saved). Lets the browser switch pools
+     * at once. A pool made from a rule is included as soon as it exists.
+     */
+    async matchupsForPools(
+      voterId: string,
+      { livingOnly = false, count = 3 }: { livingOnly?: boolean; count?: number } = {}
+    ): Promise<{ slug: string; name: string; queue: Matchup[] }[]> {
+      await ensurePools();
+      const rows = await poolQueueRows(voterId, livingOnly);
+      return rows
+        .map((row) => ({ slug: row.slug, name: row.name, queue: buildQueue(row, count, []) }))
+        .sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug) || a.name.localeCompare(b.name));
+    },
 
-      const pair = pickPair(candidates, seen, random);
-      if (!pair) return null;
-      // Which side each person lands on is random too.
-      const [a, b] = random() < 0.5 ? pair : [pair[1], pair[0]];
-      const [photoA, photoB] = await Promise.all([
-        livePhoto(a.personId, voterId),
-        livePhoto(b.personId, voterId),
-      ]);
-      if (!photoA || !photoB) return null;
-      return {
-        poolSlug,
-        left: { personId: a.personId, name: a.name, photo: photoA },
-        right: { personId: b.personId, name: b.name, photo: photoB },
-      };
+    /** The next matchup for a voter, or null when every pair has been seen. */
+    async nextMatchup(poolSlug: string, voterId: string, options: { livingOnly?: boolean } = {}) {
+      const [next] = await this.nextMatchups(poolSlug, voterId, { ...options, count: 1 });
+      return next ?? null;
     },
 
     /** Moves past a matchup without voting: no rating changes, and the pair won't come back. */
-    async skipMatchup({ voterId, anonymous, poolSlug, left, right }: SkipMatchup) {
-      const target = await poolBySlug(poolSlug);
-      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
-      await db.insert(skip).values({
-        voterId,
-        poolId: target.id,
-        leftId: left.personId,
-        rightId: right.personId,
-        leftPhotoId: left.photoId,
-        rightPhotoId: right.photoId,
-        createdAt: clock.now(),
-      });
+    /**
+     * Records that a voter passed on a pair, in two round trips. A skip sent again, or on a
+     * pair the voter already judged, changes nothing.
+     */
+    async skipMatchup(skipped: SkipMatchup) {
+      const { voterId, poolSlug, left, right, clientId } = skipped;
+      const result = await db.execute(sql`
+        select ${pool.id} as pool_id,
+          ${alreadyRecorded(sql`${pool.id}`, voterId, [left.personId, right.personId], clientId, skip)}
+            as recorded,
+          (${recentActions(skipped)})::int as recent
+        from ${pool} where ${pool.slug} = ${poolSlug}
+      `);
+      const [row] = (result as unknown as { rows: unknown[] }).rows as {
+        pool_id: string;
+        recorded: boolean;
+        recent: number;
+      }[];
+      if (!row) throw new VoterError("unknown_pool", `No pool "${poolSlug}"`);
+      if (row.recorded) return;
+      if (row.recent >= SETTINGS.anonymous.actionsPerMinute) {
+        throw new VoterError("rate_limited", "Slow down a little");
+      }
+      await db
+        .insert(skip)
+        .values({
+          voterId,
+          clientId: clientId ?? null,
+          poolId: row.pool_id,
+          leftId: left.personId,
+          rightId: right.personId,
+          leftPhotoId: left.photoId,
+          rightPhotoId: right.photoId,
+          createdAt: clock.now(),
+        })
+        .onConflictDoNothing({ target: skip.clientId });
     },
 
-    /** Records one vote and updates both people's ratings in that pool. */
-    async castVote({ voterId, anonymous, poolSlug, winner, loser }: CastVote) {
-      if (winner.personId === loser.personId) {
+    /**
+     * Records one vote and updates both people's ratings in that pool, in two round trips:
+     * one read, one write. The write is a single statement (all or nothing), guarded by each
+     * entry's vote count; a vote that lands in between makes it fail as a whole, and it's
+     * retried once on fresh ratings.
+     */
+    async castVote(cast: CastVote) {
+      if (cast.winner.personId === cast.loser.personId) {
         throw new VoterError("invalid_matchup", "A person can't face themselves");
       }
-      const target = await poolBySlug(poolSlug);
-      await checkRate({ voterId, ...(anonymous !== undefined && { anonymous }) });
-      const weight = anonymous ? await anonymousVoteWeight() : 1;
-
-      await db.transaction(async (tx) => {
-        // Locked, so two votes on the same person can't both read the old rating.
-        const entries = await tx
-          .select()
-          .from(entry)
-          .where(
-            and(
-              eq(entry.poolId, target.id),
-              inArray(entry.personId, [winner.personId, loser.personId])
-            )
-          )
-          .for("update");
-        const winnerEntry = entries.find((e) => e.personId === winner.personId);
-        const loserEntry = entries.find((e) => e.personId === loser.personId);
-        if (!winnerEntry || !loserEntry) {
-          throw new VoterError("invalid_matchup", "Both people must be in the pool");
+      try {
+        await recordVote(cast);
+      } catch (error) {
+        // The same vote arrived twice at once: the other copy counted.
+        if (isDuplicateClientId(error)) return;
+        if (!isVoteConflict(error)) throw error;
+        try {
+          await recordVote(cast);
+        } catch (retryError) {
+          if (!isDuplicateClientId(retryError)) throw retryError;
         }
-
-        const shown = await tx
-          .select({ id: photo.id, personId: photo.personId })
-          .from(photo)
-          .where(inArray(photo.id, [winner.photoId, loser.photoId]));
-        const photoOf = (photoId: string, personId: string) =>
-          shown.some((s) => s.id === photoId && s.personId === personId);
-        if (!photoOf(winner.photoId, winner.personId) || !photoOf(loser.photoId, loser.personId)) {
-          throw new VoterError("invalid_matchup", "Each photo must belong to its person");
-        }
-
-        const rated = rateVote(winnerEntry, loserEntry, weight);
-        for (const [personId, r] of [
-          [winner.personId, rated.winner],
-          [loser.personId, rated.loser],
-        ] as const) {
-          await tx
-            .update(entry)
-            .set({
-              rating: r.rating,
-              deviation: r.deviation,
-              volatility: r.volatility,
-              voteCount: sql`${entry.voteCount} + 1`,
-            })
-            .where(and(eq(entry.poolId, target.id), eq(entry.personId, personId)));
-        }
-
-        await tx
-          .update(photo)
-          .set({ appearances: sql`${photo.appearances} + 1`, wins: sql`${photo.wins} + 1` })
-          .where(eq(photo.id, winner.photoId));
-        await tx
-          .update(photo)
-          .set({ appearances: sql`${photo.appearances} + 1` })
-          .where(eq(photo.id, loser.photoId));
-
-        await tx.insert(vote).values({
-          voterId,
-          poolId: target.id,
-          winnerId: winner.personId,
-          loserId: loser.personId,
-          winnerPhotoId: winner.photoId,
-          loserPhotoId: loser.photoId,
-          weight,
-          createdAt: clock.now(),
-        });
-      });
+      }
     },
 
     /** Wikidata people matching a name, flagged when Voter already has them. */
@@ -825,6 +1071,8 @@ export function createVoterService({
      * uploader loses upload rights after too many removals.
      */
     async removePhoto(photoId: string) {
+      // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
+      boards.clear();
       const [removed] = await db
         .update(photo)
         .set({ status: "removed" })
@@ -852,6 +1100,8 @@ export function createVoterService({
 
     /** Takes a person out of Voter: out of every pool, matchup and leaderboard. */
     async removePerson(personId: string, reason = "Removed") {
+      // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
+      boards.clear();
       await db
         .update(person)
         .set({ status: "rejected", rejectionReason: reason })
@@ -890,6 +1140,8 @@ export function createVoterService({
      * the rule join it from then on, like the built-in pools.
      */
     async createPool({ slug, name, rule }: { slug: string; name: string; rule: PoolRule }) {
+      // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
+      boards.clear();
       if (!isPoolSlug(slug)) throw new VoterError("unknown_pool", "Use lowercase words and dashes");
       await ensurePools();
       const [existing] = await db.select({ id: pool.id }).from(pool).where(eq(pool.slug, slug));
@@ -973,47 +1225,13 @@ export function createVoterService({
 
     /**
      * A pool's ranking, everyone with a vote, with each person's move since about a week
-     * ago.
+     * ago. Built from the pool's cached board; filters apply to it. Reading writes nothing.
      */
     async leaderboard(
       poolSlug: string,
       filters: LeaderboardFilters = {}
     ): Promise<LeaderboardRow[]> {
-      const target = await poolBySlug(poolSlug);
-      const ranked = await ranking(target.id);
-
-      // Snapshots keep the whole pool's positions, so any filter can compute its own trend.
-      const positions = Object.fromEntries(ranked.map((r, i) => [r.personId, i + 1]));
-      const now = clock.now();
-      const day = 24 * 60 * 60 * 1000;
-
-      // Compare with the snapshot from a week ago, or the oldest one there is; then save
-      // today's positions, at most once a day.
-      const snapshots = eq(leaderboardSnapshot.poolId, target.id);
-      const weekAgo = new Date(now.getTime() - SETTINGS.leaderboard.trendDays * day);
-      const [before] = await db
-        .select({ positions: leaderboardSnapshot.positions })
-        .from(leaderboardSnapshot)
-        .where(and(snapshots, lte(leaderboardSnapshot.takenAt, weekAgo)))
-        .orderBy(desc(leaderboardSnapshot.takenAt))
-        .limit(1);
-      const [oldest] = before
-        ? [before]
-        : await db
-            .select({ positions: leaderboardSnapshot.positions })
-            .from(leaderboardSnapshot)
-            .where(snapshots)
-            .orderBy(asc(leaderboardSnapshot.takenAt))
-            .limit(1);
-      const [latest] = await db
-        .select({ takenAt: leaderboardSnapshot.takenAt })
-        .from(leaderboardSnapshot)
-        .where(snapshots)
-        .orderBy(desc(leaderboardSnapshot.takenAt))
-        .limit(1);
-      if (!latest || now.getTime() - latest.takenAt.getTime() >= day) {
-        await db.insert(leaderboardSnapshot).values({ poolId: target.id, takenAt: now, positions });
-      }
+      const { ranked, covers, before } = await board(poolSlug);
       const rows = ranked
         .filter((r) =>
           matchesRule(
@@ -1030,13 +1248,12 @@ export function createVoterService({
       // The filtered list's positions back then: the same people, in the snapshot's order.
       const shown = new Set(rows.map((r) => r.personId));
       const previous = Object.fromEntries(
-        Object.entries(oldest?.positions ?? {})
+        Object.entries(before)
           .filter(([id]) => shown.has(id))
           .sort(([, a], [, b]) => a - b)
           .map(([id], i) => [id, i + 1])
       );
 
-      const photos = await coverPhotos(rows.map((r) => r.personId));
       return rows.map((r, i) => {
         const was = previous[r.personId];
         const position = i + 1;
@@ -1052,7 +1269,7 @@ export function createVoterService({
           position,
           ...r,
           provisional: r.voteCount < SETTINGS.leaderboard.settledVotes,
-          photo: photos.get(r.personId) ?? null,
+          photo: covers.get(r.personId) ?? null,
           trend,
         };
       });
@@ -1077,7 +1294,6 @@ export function createVoterService({
 
       const memberships = await db
         .select({
-          poolId: pool.id,
           slug: pool.slug,
           name: pool.name,
           voteCount: entry.voteCount,
@@ -1093,16 +1309,17 @@ export function createVoterService({
         .where(eq(vote.winnerId, personId))
         .groupBy(vote.poolId);
 
+      const boardsOf = await Promise.all(memberships.map((m) => board(m.slug)));
       const standings: PoolStanding[] = [];
-      for (const m of memberships) {
-        const ranked = await ranking(m.poolId);
+      for (const [i, m] of memberships.entries()) {
+        const { poolId, ranked } = boardsOf[i] as Board;
         const index = ranked.findIndex((r) => r.personId === personId);
         const countryPositions = found.countries.flatMap((country) => {
           const local = ranked.filter((r) => r.countries.includes(country));
           const at = local.findIndex((r) => r.personId === personId);
           return at === -1 ? [] : [{ country, position: at + 1 }];
         });
-        const won = wins.find((w) => w.poolId === m.poolId)?.count ?? 0;
+        const won = wins.find((w) => w.poolId === poolId)?.count ?? 0;
         standings.push({
           poolSlug: m.slug,
           poolName: m.name,
@@ -1126,41 +1343,66 @@ export function createVoterService({
 
     /** The countries and occupations a pool's leaderboard can be filtered by. */
     async filterOptions(poolSlug: string) {
-      const target = await poolBySlug(poolSlug);
-      const people = await db
-        .select({ countries: person.countries, occupations: person.occupations })
-        .from(entry)
-        .innerJoin(person, eq(person.id, entry.personId))
-        .where(and(eq(entry.poolId, target.id), eq(person.status, "approved")));
-      const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
-      return {
-        countries: sorted(people.flatMap((p) => p.countries)),
-        occupations: sorted(people.flatMap((p) => p.occupations)),
-      };
+      return (await board(poolSlug)).options;
+    },
+
+    /**
+     * Saves every pool's positions, for weekly trends. Run once a day by a scheduled job, in
+     * one statement; a pool with a snapshot from the last 20 hours is left alone, so a rerun
+     * changes nothing. Returns how many pools got one.
+     */
+    async takeSnapshots(): Promise<number> {
+      await ensurePools();
+      const now = clock.now();
+      const recent = new Date(now.getTime() - 20 * 60 * 60 * 1000);
+      const score = sql`e.rating - ${SETTINGS.leaderboard.deviationPenalty} * e.deviation`;
+      const result = await db.execute(sql`
+        insert into ${leaderboardSnapshot} (pool_id, taken_at, positions)
+        select p.id, ${sql.param(now, leaderboardSnapshot.takenAt)}, coalesce((
+          select jsonb_object_agg(ranked.person_id, ranked.position)
+          from (
+            select e.person_id,
+              row_number() over (order by ${score} desc, e.rating desc, e.person_id asc) as position
+            from ${entry} e join ${person} pe on pe.id = e.person_id
+            where e.pool_id = p.id and pe.status = 'approved' and e.vote_count >= 1
+          ) ranked
+        ), '{}'::jsonb)
+        from ${pool} p
+        where not exists (
+          select 1 from ${leaderboardSnapshot} s
+          where s.pool_id = p.id and s.taken_at > ${sql.param(recent, leaderboardSnapshot.takenAt)}
+        )
+        returning 1
+      `);
+      return (result as unknown as { rows: unknown[] }).rows.length;
     },
 
     /**
      * Moves a device's votes, skips and preferences to the account that just signed in on
      * it. Safe to call on every visit: once merged there's nothing left to move.
      */
+    /**
+     * Moves a device's votes, skips and preferences into the account, in one statement (one
+     * round trip, atomic). The account's own preferences win; a first sign-in takes the
+     * device's. Merging again moves nothing.
+     */
     async mergeVoter(deviceVoterId: string, userVoterId: string) {
       if (deviceVoterId === userVoterId) return;
-      await db.transaction(async (tx) => {
-        await tx.update(vote).set({ voterId: userVoterId }).where(eq(vote.voterId, deviceVoterId));
-        await tx.update(skip).set({ voterId: userVoterId }).where(eq(skip.voterId, deviceVoterId));
-        const [device] = await tx
-          .select()
-          .from(voterPreference)
-          .where(eq(voterPreference.voterId, deviceVoterId));
-        if (device) {
-          // The account's own preferences win; a first sign-in takes the device's.
-          await tx
-            .insert(voterPreference)
-            .values({ ...device, voterId: userVoterId })
-            .onConflictDoNothing();
-          await tx.delete(voterPreference).where(eq(voterPreference.voterId, deviceVoterId));
-        }
-      });
+      await db.execute(sql`
+        with moved_votes as (
+          update ${vote} set voter_id = ${userVoterId} where ${vote.voterId} = ${deviceVoterId}
+        ),
+        moved_skips as (
+          update ${skip} set voter_id = ${userVoterId} where ${skip.voterId} = ${deviceVoterId}
+        ),
+        kept_preference as (
+          insert into ${voterPreference} (voter_id, pool_slug, living_only)
+          select ${userVoterId}, pool_slug, living_only from ${voterPreference}
+          where ${voterPreference.voterId} = ${deviceVoterId}
+          on conflict do nothing
+        )
+        delete from ${voterPreference} where ${voterPreference.voterId} = ${deviceVoterId}
+      `);
     },
 
     async getPreferences(voterId: string): Promise<Preferences> {

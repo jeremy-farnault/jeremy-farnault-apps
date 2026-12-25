@@ -6,6 +6,7 @@ import {
   removePhotoAction,
   revokeUploadsAction,
 } from "@/app/admin/actions";
+import { Photo } from "@/components/photo";
 import type { OpenReport } from "@/service";
 import { Button } from "@jf/ui";
 import Link from "next/link";
@@ -32,7 +33,8 @@ export function ReportCard({ report }: { report: OpenReport }) {
   return (
     <li className="flex gap-3 rounded-card bg-(--surface-200) p-4">
       {report.photo && (
-        <img
+        <Photo
+          width={250}
           src={report.photo.url}
           alt={report.person.name}
           className="h-28 w-20 shrink-0 rounded-control object-cover"
