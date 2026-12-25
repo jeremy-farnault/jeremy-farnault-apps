@@ -160,6 +160,13 @@ export type OpRowsDto = {
 export type OpResult =
   | { opId: string; status: "ok"; rows: OpRowsDto }
   /** `permanent`: replaying won't help (invalid, not the user's); else retry later. */
-  | { opId: string; status: "failed"; permanent: boolean; error: string }
+  | {
+      opId: string;
+      status: "failed";
+      permanent: boolean;
+      error: string;
+      /** The op's own row no longer exists: the device drops the op, there's nothing to save. */
+      gone?: true;
+    }
   /** Not tried: an op before it failed and may be retried, so order is kept. */
   | { opId: string; status: "skipped" };

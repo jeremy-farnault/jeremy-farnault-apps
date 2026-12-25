@@ -19,18 +19,20 @@ type AnyPgDb = PgDatabase<PgQueryResultHKT, any>;
 /** More than a long offline stretch needs; past it the device sends the rest next time. */
 export const MAX_OPS_PER_PUSH = 500;
 
-export type PushBody = { v: number; ops: unknown[] };
+/** `userId`: whose changes these are, so another account signed in on the device gets none. */
+export type PushBody = { v: number; userId: string; ops: unknown[] };
 
 /** The request body, or why it's refused. */
 export function parsePushBody(
   body: unknown
-): { ops: unknown[] } | { upgradeRequired: true } | { error: string } {
+): { userId: string; ops: unknown[] } | { upgradeRequired: true } | { error: string } {
   if (typeof body !== "object" || body === null) return { error: "Invalid body" };
-  const { v, ops } = body as Partial<PushBody>;
+  const { v, userId, ops } = body as Partial<PushBody>;
   if (v !== SYNC_PROTOCOL_VERSION) return { upgradeRequired: true };
+  if (typeof userId !== "string" || !userId) return { error: "Invalid userId" };
   if (!Array.isArray(ops)) return { error: "Invalid ops" };
   if (ops.length > MAX_OPS_PER_PUSH) return { error: `At most ${MAX_OPS_PER_PUSH} ops a push` };
-  return { ops };
+  return { userId, ops };
 }
 
 function rowsToDto(rows: OpRows): OpRowsDto {
@@ -107,6 +109,7 @@ export async function pushOps(
         opId,
         status: "failed",
         permanent,
+        ...(error instanceof OpError && error.gone ? { gone: true as const } : {}),
         error:
           error instanceof OpError
             ? error.message

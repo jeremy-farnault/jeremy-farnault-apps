@@ -3,6 +3,7 @@ import { LocalSync } from "@/components/local-sync";
 import { NoterUserMenu, NoterViewer } from "@/components/noter-viewer";
 import { OfflineBanner } from "@/components/offline-lock";
 import { RemindersBell } from "@/components/reminders-bell";
+import { UnsavedChanges } from "@/components/unsaved-changes";
 import { StaticAppLayout } from "@jf/app-shell/static-layout";
 
 // No server read anywhere under here: the pages prerender, and the service worker can serve
@@ -10,7 +11,16 @@ import { StaticAppLayout } from "@jf/app-shell/static-layout";
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   return (
     <NoterViewer>
-      <StaticAppLayout appId="noter" startSlot={<RemindersBell />} rightSlot={<NoterUserMenu />}>
+      <StaticAppLayout
+        appId="noter"
+        startSlot={<RemindersBell />}
+        rightSlot={
+          <>
+            <UnsavedChanges />
+            <NoterUserMenu />
+          </>
+        }
+      >
         <AuthGate>
           <LocalSync />
           <OfflineBanner />

@@ -30,7 +30,9 @@ export type OpRows = {
 export class OpError extends Error {
   constructor(
     message: string,
-    readonly permanent = true
+    readonly permanent = true,
+    /** The op's own row doesn't exist (deleted elsewhere, or never the user's): nothing to do. */
+    readonly gone = false
   ) {
     super(message);
     this.name = "OpError";
@@ -106,6 +108,12 @@ async function assertOwnNote(t: AnyPgDb, userId: string, noteId: string) {
 
 /** An update that touched nothing: the row is gone (deleted elsewhere) or someone else's. */
 function written<T>(rows: T[], what: string): T[] {
+  if (rows.length === 0) throw new OpError(`${what} not found`, true, true);
+  return rows;
+}
+
+/** A create whose id exists but isn't the user's: refused, not gone. */
+function created<T>(rows: T[], what: string): T[] {
   if (rows.length === 0) throw new OpError(`${what} not found`);
   return rows;
 }
@@ -126,7 +134,7 @@ async function setFolderArchived(
   return t.transaction(async (tx) => {
     const all = await userFolders(tx, userId);
     const folder = all.find((f) => f.id === id);
-    if (!folder) throw new OpError("Folder not found");
+    if (!folder) throw new OpError("Folder not found", true, true);
     const now = new Date();
 
     if (archivedAt) {
@@ -230,7 +238,7 @@ export async function applyOp(userId: string, op: Op, t: AnyPgDb = db): Promise<
         .from(folders)
         .where(and(eq(folders.id, id), eq(folders.userId, userId)));
       // The id exists but isn't the user's: nothing was written for them.
-      return { folders: written(rows, "Folder") };
+      return { folders: created(rows, "Folder") };
     }
     case "folder.rename":
       return {
@@ -302,7 +310,7 @@ export async function applyOp(userId: string, op: Op, t: AnyPgDb = db): Promise<
         .select(noteColumns)
         .from(notes)
         .where(and(eq(notes.id, id), eq(notes.userId, userId)));
-      return { notes: written(rows, "Note") };
+      return { notes: created(rows, "Note") };
     }
     case "note.update": {
       const title = textOrNull(op.title, "title");
@@ -359,7 +367,7 @@ export async function applyOp(userId: string, op: Op, t: AnyPgDb = db): Promise<
           .select({ parentFolderId: notes.parentFolderId })
           .from(notes)
           .where(and(eq(notes.id, id), eq(notes.userId, userId)));
-        if (!note) throw new OpError("Note not found");
+        if (!note) throw new OpError("Note not found", true, true);
         if (note.parentFolderId) {
           const [parent] = await t
             .select({ id: folders.id })

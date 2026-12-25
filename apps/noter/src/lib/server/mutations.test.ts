@@ -78,7 +78,11 @@ describe("updates", () => {
     expect(renamed.folders?.[0]?.updatedAt.getTime()).toBeGreaterThan(before);
     const coloured = await apply({ type: "folder.setColor", id: id(1), color: "var(--teal-400)" });
     expect(coloured.folders?.[0]?.color).toBe("var(--teal-400)");
-    await rejects(apply({ type: "folder.rename", id: id(9), name: "x" }), /Folder not found/);
+    const missing = await apply({ type: "folder.rename", id: id(9), name: "x" }).catch((e) => e);
+    expect(missing).toMatchObject({ permanent: true, gone: true });
+    // A create refused because the id is someone else's isn't "gone".
+    await apply(folder(5), "other");
+    expect(await apply(folder(5)).catch((e) => e)).toMatchObject({ gone: false });
   });
 
   it("pin is absolute: setting it twice leaves it set", async () => {

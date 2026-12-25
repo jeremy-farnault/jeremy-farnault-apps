@@ -18,14 +18,28 @@ export type MenuUser = {
 };
 
 /**
- * The user menu for a user the app already holds (Noter's offline session snapshot), without
- * reading the session itself.
+ * What happens to the device's data at sign-out: deleted (the default), kept (changes still
+ * waiting to be sent, which the user chose to keep for their next sign-in), or no sign-out.
  */
-export function UserMenuFor({ user }: { user: MenuUser | null | undefined }) {
+export type BeforeLogout = () => Promise<"clear" | "keep" | "cancel">;
+
+/**
+ * The user menu for a user the app already holds (Noter's offline session snapshot), without
+ * reading the session itself. `beforeLogout` lets the app ask first (Noter's unsent changes).
+ */
+export function UserMenuFor({
+  user,
+  beforeLogout,
+}: {
+  user: MenuUser | null | undefined;
+  beforeLogout?: BeforeLogout;
+}) {
   if (!user?.email) return null;
 
   async function handleLogout() {
-    await clearLocalData();
+    const local = beforeLogout ? await beforeLogout() : "clear";
+    if (local === "cancel") return;
+    if (local === "clear") await clearLocalData();
     await signOut();
     const authUrl = process.env.NEXT_PUBLIC_AUTH_URL ?? "http://localhost:3003";
     window.location.href = `${authUrl}/login`;
