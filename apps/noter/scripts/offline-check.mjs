@@ -131,7 +131,7 @@ try {
 
   // 0. Signed out (no middleware since Local First ticket 08): the API answers for itself with
   // a 401 and a JSON body, and the pages send you to sign in without any of your data.
-  for (const path of ["/api/sync/pull", "/api/reminders"]) {
+  for (const path of ["/api/sync/pull", "/api/reminders", "/api/search?q=x"]) {
     const res = await fetch(`${base}${path}`, { redirect: "manual" });
     const body = await res.text();
     check(res.status === 401 && body.includes("Unauthorized"), `${path} signed out is a 401 JSON`);
@@ -212,6 +212,9 @@ try {
   );
   await app.route("**/api/sync/pull**", (route) => route.fulfill({ json: fixture.body }));
   await app.route("**/api/reminders", (route) => route.fulfill({ json: [] }));
+  // The server's search answers with the note inside the folder, whatever the query: seeing it
+  // proves the server's results replace the device's.
+  await app.route("**/api/search?**", (route) => route.fulfill({ json: [fixture.body.notes[1]] }));
   await app.route("**/api/auth/get-session", (route) =>
     route.fulfill({
       json: {
@@ -277,6 +280,17 @@ try {
   );
   await uiShot("07-app-archive");
 
+  // Search (ticket 14): the device's results first, the server's replace them.
+  await ui.getByRole("link", { name: "Home" }).click();
+  await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 5_000 });
+  await ui.getByPlaceholder("Search notes…").fill("shop");
+  await ui.getByText("Inside the folder").waitFor({ timeout: 5_000 });
+  check(
+    (await ui.getByText("Offline — searching notes on this device").count()) === 0,
+    "online, the server's search results replace the device's"
+  );
+  await ui.getByPlaceholder("Search notes…").fill("");
+
   // Deep links still land: a note's own page, and a note that isn't there.
   await ui.goto(`${base}/note/${fixture.ids.shopping}`);
   await ui.getByPlaceholder("Title").waitFor({ timeout: 15_000 });
@@ -322,6 +336,18 @@ try {
     }
   });
   check(!api.served && api.ms < 2_000, "offline, /api is never answered from a cache");
+
+  // Offline, search runs on the device and says so (the stub goes: it would answer offline).
+  await app.unroute("**/api/search?**");
+  await ui.goto(`${base}/`);
+  await ui.getByPlaceholder("Search notes…").fill("shop");
+  await ui.getByText("Offline — searching notes on this device").waitFor({ timeout: 10_000 });
+  check(
+    (await ui.getByText(FIXTURE_NOTE).count()) > 0 &&
+      (await ui.getByText("Inside the folder").count()) === 0,
+    "offline, search finds notes on the device and says so"
+  );
+  await uiShot("12-offline-search");
 
   // Offline the app reads only (ticket 13): the banner shows, the editor refuses input.
   await ui.goto(`${base}/note/${fixture.ids.shopping}`);

@@ -1,7 +1,6 @@
 "use client";
 
 import type { Folder, Note } from "@/lib/types";
-import { SpinnerGapIcon } from "@phosphor-icons/react";
 import { NoteCard } from "./note-card";
 
 type Props = {
@@ -9,7 +8,8 @@ type Props = {
   allFolders: Folder[];
   onNoteClick: (note: Note) => void;
   onFolderLinkClick: () => void;
-  isLoading: boolean;
+  /** The server didn't answer: these are the device's own results. */
+  degraded: boolean;
   query: string;
 };
 
@@ -18,34 +18,40 @@ export function SearchResults({
   allFolders,
   onNoteClick,
   onFolderLinkClick,
-  isLoading,
+  degraded,
   query,
 }: Props) {
-  if (isLoading) {
+  const chip = degraded && (
+    <p className="mb-4 inline-flex rounded-control border border-(--border) bg-(--lift-150) px-3 py-1 text-xs text-(--text-muted)">
+      Offline — searching notes on this device
+    </p>
+  );
+
+  if (notes.length === 0) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <SpinnerGapIcon size={32} className="animate-spin text-(--text-muted)" />
-      </div>
+      <>
+        {chip}
+        <p>No results for &ldquo;{query}&rdquo;.</p>
+      </>
     );
   }
 
-  if (notes.length === 0) {
-    return <p>No results for &ldquo;{query}&rdquo;.</p>;
-  }
-
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-      {notes.map((note) => (
-        <NoteCard
-          key={note.id}
-          note={note}
-          allFolders={allFolders}
-          onNoteClick={onNoteClick}
-          onFolderLinkClick={onFolderLinkClick}
-          showFolderLink
-          parentFolderId={note.parentFolderId}
-        />
-      ))}
-    </div>
+    <>
+      {chip}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        {notes.map((note) => (
+          <NoteCard
+            key={note.id}
+            note={note}
+            allFolders={allFolders}
+            onNoteClick={onNoteClick}
+            onFolderLinkClick={onFolderLinkClick}
+            showFolderLink
+            parentFolderId={note.parentFolderId}
+          />
+        ))}
+      </div>
+    </>
   );
 }

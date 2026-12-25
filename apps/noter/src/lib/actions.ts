@@ -6,7 +6,7 @@ import { db, folders, notes, withTransaction } from "@jf/db";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDescendantIds } from "./folder-utils";
 import { assertOwnFolder } from "./ownership";
-import { type Note, getAllFolders, searchNotes } from "./queries";
+import { getAllFolders } from "./queries";
 import { noteSearchText } from "./search-text";
 
 // ─── Folder actions ───────────────────────────────────────────────────────────
@@ -231,14 +231,6 @@ export const updateFolderColor = action(async function updateFolderColor(
 export const deleteFolder = action(async function deleteFolder(folderId: string): Promise<void> {
   const userId = await requireAppAccess("noter");
   await db.delete(folders).where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
-});
-
-export const searchNotesAction = action(async function searchNotesAction(
-  query: string
-): Promise<Note[]> {
-  if (!query.trim()) return [];
-  const userId = await requireAppAccess("noter");
-  return searchNotes(userId, query.trim());
 });
 
 export const moveNote = action(async function moveNote(
