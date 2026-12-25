@@ -276,11 +276,15 @@ export const balance = {
      * Train (mini-games ticket 02): pull-ups. A bar sweeps across the track and
      * back, one way in `sweepMs`; each tap is a rep, good when the bar is inside
      * that rep's zone (centred on `zones[rep]`, `zoneWidth` wide, on a 0–1
-     * track). One rep per zone: 8 reps, about 10–15 s.
+     * track). One rep per zone: 8 reps, about 10–15 s. Since mini-games 4
+     * ticket 01 each good rep quickens the sweep and narrows the zone, evenly,
+     * down to `lastSweepMs` and `lastZoneWidth` for the 8th after 7 good ones.
      */
     train: {
       sweepMs: 1100,
+      lastSweepMs: 650,
       zoneWidth: 0.22,
+      lastZoneWidth: 0.12,
       zones: [0.5, 0.72, 0.3, 0.62, 0.38, 0.78, 0.22, 0.5],
     },
     /**
@@ -324,30 +328,35 @@ export const balance = {
      * the cells within `towelRadius` of the finger; a grimy cell comes clean
      * after `passes` passes of it (each time the towel comes onto it). The game
      * ends when it's all clean, or after `durationMs`. Score: the share cleaned.
+     * Since mini-games 4 ticket 01: 6 patches (4) and 4 passes (3), still 12 s.
      */
     scrub: {
       cols: 10,
       rows: 8,
-      patches: 4,
+      patches: 6,
       minRadius: 0.12,
       maxRadius: 0.2,
       towelRadius: 0.09,
-      passes: 3,
+      passes: 4,
       durationMs: 12_000,
     },
     /**
      * Gyoza pan, Cook's game (mini-games 3 ticket 02): `count` gyoza go into the
-     * pan `everyMs` apart; each turns golden after its own seeded time between
-     * `goldenMs` and ×`spread`, stays golden for `windowMs`, then burns. A tap
+     * pan one after another, a seeded gap between `minGapMs` and `maxGapMs`
+     * apart; each turns golden after its own seeded time between `goldenMs`
+     * and ×`spread`, stays golden for `windowMs`, then burns. Since mini-games 4
+     * ticket 01: 8 gyoza (6), irregular gaps (0.9 s), golden for 0.7 s (1.1 s),
+     * the golden moments spread wider (×2.4, ×1.8). A tap
      * while golden takes it off right; too early or burnt is a miss. Score: the
      * share taken off golden.
      */
     gyoza: {
-      count: 6,
-      everyMs: 900,
-      goldenMs: 3_500,
-      spread: 1.8,
-      windowMs: 1_100,
+      count: 8,
+      minGapMs: 500,
+      maxGapMs: 1_300,
+      goldenMs: 3_000,
+      spread: 2.4,
+      windowMs: 700,
     },
     /**
      * Swat the mosquito, Nap's game (mini-games 3 ticket 01): `rounds` times a
