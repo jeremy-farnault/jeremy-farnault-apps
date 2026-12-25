@@ -289,7 +289,7 @@ export const balance = {
     },
     /**
      * Cram (mini-games ticket 03): memory. A sequence of `length` icons (of the
-     * six) flashes one at a time, `flashMs` each with `gapMs` between, then the
+     * ten since mini-games 4) flashes one at a time, `flashMs` each with `gapMs` between, then the
      * player taps them back in order. The score is how far they got. About
      * 10–15 s.
      */
@@ -299,27 +299,37 @@ export const balance = {
      * `peeks` times, each a `creakMs` warning then `lookMs` looking, spread at
      * random over `durationMs` (at least `gapMs` between them). Holding while
      * he looks costs `caughtCost` of the meter. A full meter ends it early.
+     * Since mini-games 4 ticket 02 each creak warns for a seeded
+     * `minCreakMs`–`maxCreakMs` (0.6 s before), and `fakes` creaks are fake:
+     * the door opens a little, then closes in `closeMs`, and he doesn't look.
+     * The game is 18 s (15) to fit them, and the meter fills in 8 s (7).
      */
     lookBusy: {
-      durationMs: 15_000,
-      fillMs: 7_000,
+      durationMs: 18_000,
+      fillMs: 8_000,
       peeks: 4,
-      creakMs: 600,
+      fakes: 2,
+      minCreakMs: 300,
+      maxCreakMs: 900,
       lookMs: 1_000,
-      gapMs: 1_200,
+      closeMs: 500,
+      gapMs: 900,
       caughtCost: 0.25,
     },
     /**
      * Glare, Squat's game (mini-games 2 ticket 02): `passers` people walk past
-     * the konbini, one every `everyMs`, each crossing in `walkMs`; `punks` of
-     * them are punks to stare down, the rest the cop and the obaachan, to leave
-     * alone. Score: punks stared down, minus wrong glares, over the punks.
+     * the konbini, one every `everyMs`, each crossing in a seeded
+     * `minWalkMs`–`maxWalkMs`; `punks` of them are punks to stare down, the
+     * rest bystanders of eight kinds, to leave alone. Score: punks stared down,
+     * minus wrong glares, over the punks. Mini-games 4 ticket 02: 18 people,
+     * 12 punks (12 and 8), six new kinds, each at their own pace (2.4 s).
      */
     glare: {
-      passers: 12,
-      punks: 8,
-      everyMs: 1_050,
-      walkMs: 2_400,
+      passers: 18,
+      punks: 12,
+      everyMs: 900,
+      minWalkMs: 1_200,
+      maxWalkMs: 2_800,
     },
     /**
      * Scrub, the Sento's game (mini-games 3 ticket 03): his back is a grid of
