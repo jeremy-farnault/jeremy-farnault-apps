@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { leaderboardSnapshot } from "../db/schema";
 import { castTestVote, seed, seedPerson } from "../test/people";
-import { testService } from "../test/pglite";
+import { fakeClock, testService } from "../test/pglite";
 
 // Each round trip costs a few milliseconds next to the database, and ~90 ms from another
 // region: these ceilings keep pages and votes from quietly getting slower. Later tickets
 // lower them.
-async function seeded() {
-  const setup = await testService();
+async function seeded(overrides: Parameters<typeof testService>[0] = {}) {
+  const setup = await testService(overrides);
   const [a = "", b = ""] = await seed(setup.service, [
     seedPerson(1),
     seedPerson(2),
@@ -54,12 +55,30 @@ describe("Round trips", () => {
   });
 
   it("keeps the leaderboard and person pages within their budgets", async () => {
-    const { service, roundTrips, a } = await seeded();
+    // As the app runs: boards kept for a minute.
+    const clock = fakeClock();
+    const { service, roundTrips, a } = await seeded({ clock, leaderboardCacheSeconds: 60 });
     await service.listPools();
 
-    expect(await roundTrips.measure(() => service.leaderboard("mixed"))).toBeLessThanOrEqual(7);
-    expect(await roundTrips.measure(() => service.filterOptions("mixed"))).toBeLessThanOrEqual(2);
-    expect(await roundTrips.measure(() => service.getPerson(a))).toBeLessThanOrEqual(6);
+    // Building a board: 1, then 4 at once. Afterwards everyone reads it for free.
+    expect(await roundTrips.measure(() => service.leaderboard("mixed"))).toBeLessThanOrEqual(5);
+    expect(await roundTrips.measure(() => service.leaderboard("mixed"))).toBe(0);
+    expect(await roundTrips.measure(() => service.filterOptions("mixed"))).toBe(0);
+    expect(await roundTrips.measure(() => service.leaderboard("mixed", { living: true }))).toBe(0);
+    // Its own 4 reads, plus building the one board of theirs not yet cached (Male).
+    expect(await roundTrips.measure(() => service.getPerson(a))).toBeLessThanOrEqual(9);
+    expect(await roundTrips.measure(() => service.getPerson(a))).toBeLessThanOrEqual(4);
+
+    clock.advance(61_000);
+    expect(await roundTrips.measure(() => service.leaderboard("mixed"))).toBeLessThanOrEqual(5);
+  });
+
+  it("writes nothing when a leaderboard is read", async () => {
+    const { service, db } = await seeded();
+    await service.leaderboard("mixed");
+    await service.getPerson((await service.leaderboard("mixed"))[0]?.personId ?? "");
+
+    expect(await db.select().from(leaderboardSnapshot)).toHaveLength(0);
   });
 
   it("casts a vote in at most 3 round trips", async () => {

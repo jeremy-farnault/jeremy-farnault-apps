@@ -143,6 +143,9 @@ export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db"
     safetyCheck: overrides.safetyCheck ?? passingSafetyCheck,
     photoStore: overrides.photoStore ?? fakePhotoStore(),
     ...(overrides.random && { random: overrides.random }),
+    ...(overrides.leaderboardCacheSeconds !== undefined && {
+      leaderboardCacheSeconds: overrides.leaderboardCacheSeconds,
+    }),
   });
   return { service, db, client, clock, roundTrips };
 }

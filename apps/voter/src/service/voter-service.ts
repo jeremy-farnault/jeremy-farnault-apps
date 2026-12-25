@@ -48,6 +48,11 @@ export interface VoterServiceDeps {
   photoStore: PhotoStore;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
+  /**
+   * How long a pool's leaderboard is kept and shared by every viewer, in seconds. The app
+   * uses about a minute; defaults to 0 (always fresh), which tests rely on.
+   */
+  leaderboardCacheSeconds?: number;
 }
 
 export interface NewPhoto {
@@ -255,6 +260,7 @@ export function createVoterService({
   safetyCheck,
   photoStore,
   random = Math.random,
+  leaderboardCacheSeconds = 0,
 }: VoterServiceDeps) {
   async function poolBySlug(slug: string) {
     const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
@@ -431,8 +437,81 @@ export function createVoterService({
       .where(and(eq(entry.poolId, poolId), eq(person.status, "approved"), gte(entry.voteCount, 1)))
       .orderBy(
         desc(sql`${entry.rating} - ${SETTINGS.leaderboard.deviationPenalty} * ${entry.deviation}`),
-        desc(entry.rating)
+        desc(entry.rating),
+        asc(person.id)
       );
+  }
+
+  /** What a pool's leaderboard is built from, kept for `leaderboardCacheSeconds`. */
+  interface Board {
+    poolId: string;
+    ranked: Awaited<ReturnType<typeof ranking>>;
+    covers: Map<string, { id: string; url: string; credit: string }>;
+    /** Positions from the snapshot about a week old (or the oldest there is). */
+    before: Record<string, number>;
+    options: { countries: string[]; occupations: string[] };
+  }
+  const boards = new Map<string, { at: number; board: Promise<Board> }>();
+
+  /** A pool's board, from the cache while it's fresh. Reading it never writes. */
+  function board(poolSlug: string): Promise<Board> {
+    const now = clock.now().getTime();
+    const cached = boards.get(poolSlug);
+    if (cached && now - cached.at < leaderboardCacheSeconds * 1000) return cached.board;
+    const loading = loadBoard(poolSlug);
+    boards.set(poolSlug, { at: now, board: loading });
+    // A failed load isn't kept: the next read tries again.
+    loading.catch(() => boards.delete(poolSlug));
+    return loading;
+  }
+
+  async function loadBoard(poolSlug: string): Promise<Board> {
+    const target = await poolBySlug(poolSlug);
+    const day = 24 * 60 * 60 * 1000;
+    const weekAgo = new Date(clock.now().getTime() - SETTINGS.leaderboard.trendDays * day);
+    const taken = leaderboardSnapshot.takenAt;
+    const [ranked, snapshots, everyone, photos] = await Promise.all([
+      ranking(target.id),
+      // The latest snapshot from at least a week ago; failing that, the oldest one.
+      db
+        .select({ positions: leaderboardSnapshot.positions })
+        .from(leaderboardSnapshot)
+        .where(eq(leaderboardSnapshot.poolId, target.id))
+        .orderBy(
+          desc(sql`${taken} <= ${sql.param(weekAgo, taken)}`),
+          desc(sql`case when ${taken} <= ${sql.param(weekAgo, taken)} then ${taken} end`),
+          asc(taken)
+        )
+        .limit(1),
+      db
+        .select({ countries: person.countries, occupations: person.occupations })
+        .from(entry)
+        .innerJoin(person, eq(person.id, entry.personId))
+        .where(and(eq(entry.poolId, target.id), eq(person.status, "approved"))),
+      // Each ranked person's first live photo.
+      db
+        .selectDistinctOn([photo.personId], {
+          personId: photo.personId,
+          id: photo.id,
+          url: photo.url,
+          credit: photo.credit,
+        })
+        .from(photo)
+        .innerJoin(entry, and(eq(entry.personId, photo.personId), eq(entry.poolId, target.id)))
+        .where(and(eq(photo.status, "live"), gte(entry.voteCount, 1)))
+        .orderBy(photo.personId, asc(photo.createdAt), asc(photo.id)),
+    ]);
+    const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+    return {
+      poolId: target.id,
+      ranked,
+      covers: new Map(photos.map(({ personId, ...p }) => [personId, p])),
+      before: snapshots[0]?.positions ?? {},
+      options: {
+        countries: sorted(everyone.flatMap((p) => p.countries)),
+        occupations: sorted(everyone.flatMap((p) => p.occupations)),
+      },
+    };
   }
 
   /**
@@ -567,19 +646,6 @@ export function createVoterService({
       select (case when n = 2 then null else ${VOTE_CONFLICT} || n end)::int as conflict
       from updated
     `);
-  }
-
-  /** One live photo per person for lists: their oldest, so it stays put between visits. */
-  async function coverPhotos(personIds: string[]) {
-    const covers = new Map<string, { id: string; url: string; credit: string }>();
-    if (personIds.length === 0) return covers;
-    const photos = await db
-      .select({ id: photo.id, url: photo.url, credit: photo.credit, personId: photo.personId })
-      .from(photo)
-      .where(and(inArray(photo.personId, personIds), eq(photo.status, "live")))
-      .orderBy(asc(photo.createdAt), asc(photo.id));
-    for (const { personId, ...p } of photos) if (!covers.has(personId)) covers.set(personId, p);
-    return covers;
   }
 
   return {
@@ -1005,6 +1071,8 @@ export function createVoterService({
      * uploader loses upload rights after too many removals.
      */
     async removePhoto(photoId: string) {
+      // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
+      boards.clear();
       const [removed] = await db
         .update(photo)
         .set({ status: "removed" })
@@ -1032,6 +1100,8 @@ export function createVoterService({
 
     /** Takes a person out of Voter: out of every pool, matchup and leaderboard. */
     async removePerson(personId: string, reason = "Removed") {
+      // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
+      boards.clear();
       await db
         .update(person)
         .set({ status: "rejected", rejectionReason: reason })
@@ -1070,6 +1140,8 @@ export function createVoterService({
      * the rule join it from then on, like the built-in pools.
      */
     async createPool({ slug, name, rule }: { slug: string; name: string; rule: PoolRule }) {
+      // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
+      boards.clear();
       if (!isPoolSlug(slug)) throw new VoterError("unknown_pool", "Use lowercase words and dashes");
       await ensurePools();
       const [existing] = await db.select({ id: pool.id }).from(pool).where(eq(pool.slug, slug));
@@ -1153,47 +1225,13 @@ export function createVoterService({
 
     /**
      * A pool's ranking, everyone with a vote, with each person's move since about a week
-     * ago.
+     * ago. Built from the pool's cached board; filters apply to it. Reading writes nothing.
      */
     async leaderboard(
       poolSlug: string,
       filters: LeaderboardFilters = {}
     ): Promise<LeaderboardRow[]> {
-      const target = await poolBySlug(poolSlug);
-      const ranked = await ranking(target.id);
-
-      // Snapshots keep the whole pool's positions, so any filter can compute its own trend.
-      const positions = Object.fromEntries(ranked.map((r, i) => [r.personId, i + 1]));
-      const now = clock.now();
-      const day = 24 * 60 * 60 * 1000;
-
-      // Compare with the snapshot from a week ago, or the oldest one there is; then save
-      // today's positions, at most once a day.
-      const snapshots = eq(leaderboardSnapshot.poolId, target.id);
-      const weekAgo = new Date(now.getTime() - SETTINGS.leaderboard.trendDays * day);
-      const [before] = await db
-        .select({ positions: leaderboardSnapshot.positions })
-        .from(leaderboardSnapshot)
-        .where(and(snapshots, lte(leaderboardSnapshot.takenAt, weekAgo)))
-        .orderBy(desc(leaderboardSnapshot.takenAt))
-        .limit(1);
-      const [oldest] = before
-        ? [before]
-        : await db
-            .select({ positions: leaderboardSnapshot.positions })
-            .from(leaderboardSnapshot)
-            .where(snapshots)
-            .orderBy(asc(leaderboardSnapshot.takenAt))
-            .limit(1);
-      const [latest] = await db
-        .select({ takenAt: leaderboardSnapshot.takenAt })
-        .from(leaderboardSnapshot)
-        .where(snapshots)
-        .orderBy(desc(leaderboardSnapshot.takenAt))
-        .limit(1);
-      if (!latest || now.getTime() - latest.takenAt.getTime() >= day) {
-        await db.insert(leaderboardSnapshot).values({ poolId: target.id, takenAt: now, positions });
-      }
+      const { ranked, covers, before } = await board(poolSlug);
       const rows = ranked
         .filter((r) =>
           matchesRule(
@@ -1210,13 +1248,12 @@ export function createVoterService({
       // The filtered list's positions back then: the same people, in the snapshot's order.
       const shown = new Set(rows.map((r) => r.personId));
       const previous = Object.fromEntries(
-        Object.entries(oldest?.positions ?? {})
+        Object.entries(before)
           .filter(([id]) => shown.has(id))
           .sort(([, a], [, b]) => a - b)
           .map(([id], i) => [id, i + 1])
       );
 
-      const photos = await coverPhotos(rows.map((r) => r.personId));
       return rows.map((r, i) => {
         const was = previous[r.personId];
         const position = i + 1;
@@ -1232,7 +1269,7 @@ export function createVoterService({
           position,
           ...r,
           provisional: r.voteCount < SETTINGS.leaderboard.settledVotes,
-          photo: photos.get(r.personId) ?? null,
+          photo: covers.get(r.personId) ?? null,
           trend,
         };
       });
@@ -1257,7 +1294,6 @@ export function createVoterService({
 
       const memberships = await db
         .select({
-          poolId: pool.id,
           slug: pool.slug,
           name: pool.name,
           voteCount: entry.voteCount,
@@ -1273,16 +1309,17 @@ export function createVoterService({
         .where(eq(vote.winnerId, personId))
         .groupBy(vote.poolId);
 
+      const boardsOf = await Promise.all(memberships.map((m) => board(m.slug)));
       const standings: PoolStanding[] = [];
-      for (const m of memberships) {
-        const ranked = await ranking(m.poolId);
+      for (const [i, m] of memberships.entries()) {
+        const { poolId, ranked } = boardsOf[i] as Board;
         const index = ranked.findIndex((r) => r.personId === personId);
         const countryPositions = found.countries.flatMap((country) => {
           const local = ranked.filter((r) => r.countries.includes(country));
           const at = local.findIndex((r) => r.personId === personId);
           return at === -1 ? [] : [{ country, position: at + 1 }];
         });
-        const won = wins.find((w) => w.poolId === m.poolId)?.count ?? 0;
+        const won = wins.find((w) => w.poolId === poolId)?.count ?? 0;
         standings.push({
           poolSlug: m.slug,
           poolName: m.name,
@@ -1306,17 +1343,38 @@ export function createVoterService({
 
     /** The countries and occupations a pool's leaderboard can be filtered by. */
     async filterOptions(poolSlug: string) {
-      const target = await poolBySlug(poolSlug);
-      const people = await db
-        .select({ countries: person.countries, occupations: person.occupations })
-        .from(entry)
-        .innerJoin(person, eq(person.id, entry.personId))
-        .where(and(eq(entry.poolId, target.id), eq(person.status, "approved")));
-      const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
-      return {
-        countries: sorted(people.flatMap((p) => p.countries)),
-        occupations: sorted(people.flatMap((p) => p.occupations)),
-      };
+      return (await board(poolSlug)).options;
+    },
+
+    /**
+     * Saves every pool's positions, for weekly trends. Run once a day by a scheduled job, in
+     * one statement; a pool with a snapshot from the last 20 hours is left alone, so a rerun
+     * changes nothing. Returns how many pools got one.
+     */
+    async takeSnapshots(): Promise<number> {
+      await ensurePools();
+      const now = clock.now();
+      const recent = new Date(now.getTime() - 20 * 60 * 60 * 1000);
+      const score = sql`e.rating - ${SETTINGS.leaderboard.deviationPenalty} * e.deviation`;
+      const result = await db.execute(sql`
+        insert into ${leaderboardSnapshot} (pool_id, taken_at, positions)
+        select p.id, ${sql.param(now, leaderboardSnapshot.takenAt)}, coalesce((
+          select jsonb_object_agg(ranked.person_id, ranked.position)
+          from (
+            select e.person_id,
+              row_number() over (order by ${score} desc, e.rating desc, e.person_id asc) as position
+            from ${entry} e join ${person} pe on pe.id = e.person_id
+            where e.pool_id = p.id and pe.status = 'approved' and e.vote_count >= 1
+          ) ranked
+        ), '{}'::jsonb)
+        from ${pool} p
+        where not exists (
+          select 1 from ${leaderboardSnapshot} s
+          where s.pool_id = p.id and s.taken_at > ${sql.param(recent, leaderboardSnapshot.takenAt)}
+        )
+        returning 1
+      `);
+      return (result as unknown as { rows: unknown[] }).rows.length;
     },
 
     /**
