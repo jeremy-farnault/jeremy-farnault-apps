@@ -1,3 +1,4 @@
+import { Photo } from "@/components/photo";
 import { TakedownForm } from "@/components/takedown-form";
 import { voterService } from "@/service";
 import { notFound } from "next/navigation";
@@ -26,7 +27,12 @@ export default async function TakedownPage({
           : `You're asking for ${page.name} to be removed from Voter.`}
       </p>
       {target && (
-        <img src={target.url} alt={page.name} className="w-40 rounded-card object-cover" />
+        <Photo
+          width={500}
+          src={target.url}
+          alt={page.name}
+          className="w-40 rounded-card object-cover"
+        />
       )}
       <TakedownForm personId={page.personId} photoId={target?.id ?? null} />
     </main>

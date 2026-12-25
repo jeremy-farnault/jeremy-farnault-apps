@@ -1,5 +1,6 @@
 "use client";
 
+import { Photo } from "@/components/photo";
 import type { Matchup, MatchupSide, ReportReason } from "@/service";
 import { Button } from "@jf/ui";
 import { FlagIcon } from "@phosphor-icons/react";
@@ -139,7 +140,8 @@ function Card({
         aria-label={`Vote for ${side.name}`}
         className="overflow-hidden rounded-card bg-(--surface-200) focus-visible:outline-2 focus-visible:outline-(--primary)"
       >
-        <img
+        <Photo
+          width={500}
           src={side.photo.url}
           alt={side.name}
           draggable={false}

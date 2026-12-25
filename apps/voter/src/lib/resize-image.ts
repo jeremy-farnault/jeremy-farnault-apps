@@ -1,5 +1,8 @@
-/** The longest side photos are shrunk to before upload. */
-const MAX_SIDE = 1600;
+/**
+ * The longest side photos are shrunk to before upload: a portrait comes out about 600 px wide,
+ * plenty for a photo shown at half a phone's width.
+ */
+const MAX_SIDE = 800;
 
 /**
  * Shrinks a photo in the browser to a JPEG no wider or taller than MAX_SIDE, so uploads stay
