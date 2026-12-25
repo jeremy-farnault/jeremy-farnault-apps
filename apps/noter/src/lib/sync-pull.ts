@@ -78,6 +78,7 @@ export async function pullChanges(
 
   return {
     now: now.toISOString(),
+    userId,
     folders: folderRows.map(toDto),
     notes: noteRows.map(toDto),
     reminders: reminderRows.map(toDto),
