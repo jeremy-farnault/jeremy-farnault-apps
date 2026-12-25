@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { folderFromDto, noteFromDto, reminderFromDto, toDto } from "./sync-protocol";
+import {
+  OP_TYPES,
+  type Op,
+  folderFromDto,
+  noteFromDto,
+  reminderFromDto,
+  toDto,
+} from "./sync-protocol";
 import type { Folder, Note, Reminder } from "./types";
 
 const at = (iso: string) => new Date(iso);
@@ -57,5 +64,41 @@ describe("sync protocol", () => {
     const back = reminderFromDto(JSON.parse(JSON.stringify(toDto(reminder))));
     expect(back).toEqual(reminder);
     expect(back.scheduledAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("ops", () => {
+  // A switch with a `never` default: adding an op type without handling it fails to compile.
+  function describeOp(op: Op): string {
+    switch (op.type) {
+      case "folder.create":
+      case "folder.rename":
+      case "folder.setColor":
+      case "folder.move":
+      case "folder.setArchived":
+      case "folder.delete":
+        return `folder ${op.id}`;
+      case "note.create":
+      case "note.update":
+      case "note.move":
+      case "note.setPinned":
+      case "note.setArchived":
+      case "note.delete":
+        return `note ${op.id}`;
+      case "reminder.create":
+      case "reminder.update":
+      case "reminder.delete":
+        return `reminder ${op.id}`;
+      default: {
+        const unhandled: never = op;
+        return unhandled;
+      }
+    }
+  }
+
+  it("lists every op type once, and each is handled", () => {
+    expect(new Set(OP_TYPES).size).toBe(OP_TYPES.length);
+    expect(OP_TYPES).toHaveLength(15);
+    expect(describeOp({ type: "note.setPinned", id: "n1", pinned: true })).toBe("note n1");
   });
 });
