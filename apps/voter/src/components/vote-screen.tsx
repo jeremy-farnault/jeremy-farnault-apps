@@ -7,6 +7,7 @@ import {
   reportPhotoAction,
   setLivingOnlyAction,
 } from "@/app/actions";
+import { useFreshSessionCookie } from "@/lib/fresh-session";
 import type { Matchup, ReportReason } from "@/service";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -42,12 +43,15 @@ export function VoteScreen({
   initialPool,
   initialLivingOnly,
   initialVotes,
+  signedIn,
 }: {
   pools: { slug: string; name: string; queue: Matchup[] }[];
   initialPool: string;
   initialLivingOnly: boolean;
   initialVotes: number;
+  signedIn: boolean;
 }) {
+  useFreshSessionCookie(signedIn);
   const [pool, setPool] = useState(initialPool);
   const [livingOnly, setLivingOnly] = useState(initialLivingOnly);
   const [queues, setQueues] = useState<Queues>(() =>
