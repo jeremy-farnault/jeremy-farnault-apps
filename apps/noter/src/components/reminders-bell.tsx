@@ -6,6 +6,7 @@ import { cn, iconButtonClass } from "@jf/ui";
 import { BellIcon, CheckIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { OfflineLock } from "./offline-lock";
 import { ShellLink } from "./shell-link";
 
 type ReminderItem = {
@@ -41,14 +42,16 @@ function ReminderRow({ item, onDone, onClose }: ReminderRowProps) {
         {item.noteTitle && <p className="truncate text-xs text-(--text-muted)">{item.noteTitle}</p>}
         <p className="mt-0.5 text-xs text-(--text-subtle)">{formatDate(item.scheduledAt)}</p>
       </ShellLink>
-      <button
-        type="button"
-        onClick={() => onDone(item.id)}
-        className="mt-0.5 shrink-0 rounded p-1 text-(--text-subtle) hover:bg-(--surface-200) hover:text-(--text-secondary)"
-        title="Mark done"
-      >
-        <CheckIcon size={14} />
-      </button>
+      <OfflineLock>
+        <button
+          type="button"
+          onClick={() => onDone(item.id)}
+          className="mt-0.5 shrink-0 rounded p-1 text-(--text-subtle) hover:bg-(--surface-200) hover:text-(--text-secondary)"
+          title="Mark done"
+        >
+          <CheckIcon size={14} />
+        </button>
+      </OfflineLock>
     </div>
   );
 }

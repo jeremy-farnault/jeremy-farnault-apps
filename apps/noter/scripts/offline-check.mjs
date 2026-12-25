@@ -322,7 +322,30 @@ try {
     }
   });
   check(!api.served && api.ms < 2_000, "offline, /api is never answered from a cache");
+
+  // Offline the app reads only (ticket 13): the banner shows, the editor refuses input.
+  await ui.goto(`${base}/note/${fixture.ids.shopping}`);
+  const banner = ui.getByText("Offline — reading only");
+  await banner.waitFor({ timeout: 10_000 });
+  check(true, "offline, the banner says the app is reading only");
+  const editor = ui.locator(".ProseMirror");
+  await editor.waitFor({ timeout: 10_000 });
+  check(
+    (await editor.getAttribute("contenteditable")) === "false" &&
+      (await ui.getByPlaceholder("Title").isDisabled()),
+    "offline, the editor and the title refuse input"
+  );
+  check(
+    (await ui.locator("[data-offline-lock=locked]").count()) > 0,
+    "offline, the note's colour, toolbar and actions are locked"
+  );
+  await uiShot("11-offline-note");
   await app.setOffline(false);
+  await banner.waitFor({ state: "detached", timeout: 15_000 });
+  check(
+    (await editor.getAttribute("contenteditable")) === "true",
+    "back online after a pull, the editor takes input again"
+  );
 
   // 5. The auth gate (ticket 11): with no answer from the session check, the device's session
   // keeps the app open; an answer that nobody is signed in sends the visitor to sign in.

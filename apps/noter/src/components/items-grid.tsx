@@ -19,6 +19,7 @@ import { EmptyState } from "./empty-state";
 import { FolderCard } from "./folder-card";
 import { NewFolderButton } from "./new-folder-button";
 import { NoteCard } from "./note-card";
+import { OfflineLock } from "./offline-lock";
 import { OptimisticItemsContext, applyItemsAction } from "./optimistic-items";
 import { SearchResults } from "./search-results";
 import { ShellLink } from "./shell-link";
@@ -183,18 +184,20 @@ export function ItemsGrid({ folderId }: { folderId: string | null }) {
         )}
 
         {/* Floating CTAs */}
-        <FloatingActions
-          secondary={{
-            icon: <FolderPlusIcon size={22} />,
-            label: "New folder",
-            onClick: () => setFolderModalOpen(true),
-          }}
-          primary={{
-            icon: <NotePencilIcon size={22} />,
-            label: "New note",
-            onClick: () => setPanel({ mode: "new" }),
-          }}
-        />
+        <OfflineLock>
+          <FloatingActions
+            secondary={{
+              icon: <FolderPlusIcon size={22} />,
+              label: "New folder",
+              onClick: () => setFolderModalOpen(true),
+            }}
+            primary={{
+              icon: <NotePencilIcon size={22} />,
+              label: "New note",
+              onClick: () => setPanel({ mode: "new" }),
+            }}
+          />
+        </OfflineLock>
 
         {panel && (
           <NotePanel

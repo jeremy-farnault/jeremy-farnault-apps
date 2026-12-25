@@ -1,6 +1,7 @@
 import { AuthGate } from "@/components/auth-gate";
 import { LocalSync } from "@/components/local-sync";
 import { NoterUserMenu, NoterViewer } from "@/components/noter-viewer";
+import { OfflineBanner } from "@/components/offline-lock";
 import { RemindersBell } from "@/components/reminders-bell";
 import { StaticAppLayout } from "@jf/app-shell/static-layout";
 
@@ -12,6 +13,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       <StaticAppLayout appId="noter" startSlot={<RemindersBell />} rightSlot={<NoterUserMenu />}>
         <AuthGate>
           <LocalSync />
+          <OfflineBanner />
           {children}
         </AuthGate>
       </StaticAppLayout>
