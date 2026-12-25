@@ -2,6 +2,9 @@
 const path = require("node:path");
 const withSerwistInit = require("@serwist/next").default;
 
+/** Unique per build: the commit (when Vercel gives it) and the build's start. */
+const BUILD_REVISION = `${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? "local"}-${Date.now().toString(36)}`;
+
 /** Workspace packages every app may import as TypeScript source. */
 const WORKSPACE_PACKAGES = ["@jf/app-shell", "@jf/ui", "@jf/auth", "@jf/db", "@jf/changelog"];
 
@@ -11,9 +14,16 @@ const WORKSPACE_PACKAGES = ["@jf/app-shell", "@jf/ui", "@jf/auth", "@jf/db", "@j
  * (the shared one unless the app has its own).
  *
  * @param {import("next").NextConfig} config the app's own settings, merged in
- * @param {{ transpile?: string[]; imagesFolder?: string; serviceWorker?: boolean | string }} options
+ * `precachePages` adds prerendered pages to the worker's precache (Noter's offline shell: `/`),
+ * under a revision that changes with every build, so a deploy always replaces them.
+ *
+ * @param {import("next").NextConfig} config the app's own settings, merged in
+ * @param {{ transpile?: string[]; imagesFolder?: string; serviceWorker?: boolean | string; precachePages?: string[] }} options
  */
-function withJfNext(config = {}, { transpile = [], imagesFolder, serviceWorker = true } = {}) {
+function withJfNext(
+  config = {},
+  { transpile = [], imagesFolder, serviceWorker = true, precachePages = [] } = {}
+) {
   /** @type {import("next").NextConfig} */
   const nextConfig = {
     ...config,
@@ -44,6 +54,14 @@ function withJfNext(config = {}, { transpile = [], imagesFolder, serviceWorker =
     swSrc: typeof serviceWorker === "string" ? serviceWorker : path.join(__dirname, "sw.ts"),
     swDest: "public/sw.js",
     disable: process.env.NODE_ENV === "development",
+    ...(precachePages.length
+      ? {
+          additionalPrecacheEntries: precachePages.map((url) => ({
+            url,
+            revision: BUILD_REVISION,
+          })),
+        }
+      : {}),
   });
   return withSerwist(nextConfig);
 }
