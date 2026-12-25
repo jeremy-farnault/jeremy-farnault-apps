@@ -1,6 +1,6 @@
 import { wrapPlainTextAsDoc } from "@jf/ui/rich-text";
 import { describe, expect, it } from "vitest";
-import { noteSearchText, toPrefixTsQuery } from "./search-text";
+import { noteSearchText, toPrefixTsQuery, tokenizeQuery } from "./search-text";
 
 describe("noteSearchText", () => {
   it("indexes the editor's text, not its JSON", () => {
@@ -27,5 +27,12 @@ describe("toPrefixTsQuery", () => {
   it("drops punctuation that would break the query", () => {
     expect(toPrefixTsQuery("a&b | c:* !")).toBe("a:* & b:* & c:*");
     expect(toPrefixTsQuery("!!")).toBe("");
+  });
+});
+
+describe("tokenizeQuery", () => {
+  it("splits the query into folded words, punctuation dropped", () => {
+    expect(tokenizeQuery("  Crème-brûlée, café! ")).toEqual(["creme", "brulee", "cafe"]);
+    expect(tokenizeQuery("...")).toEqual([]);
   });
 });

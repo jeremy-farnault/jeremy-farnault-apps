@@ -1,10 +1,12 @@
 "use client";
 
-import { searchNotesAction } from "@/lib/actions";
 import { type SortOption, splitItems } from "@/lib/grid-utils";
+import { localDb } from "@/lib/local/db";
 import { useFolderView, useSort } from "@/lib/local/hooks";
+import { localAllNotes } from "@/lib/local/queries";
+import { localSearchNotes } from "@/lib/local/search";
+import { type NoteDto, noteFromDto } from "@/lib/sync-protocol";
 import type { Folder, Note } from "@/lib/types";
-import { unwrap } from "@jf/auth/action";
 import { Divider, FloatingActions, Grid, SearchInput, Toolbar, toolbarButtonClass } from "@jf/ui";
 import {
   ArchiveIcon,
@@ -13,7 +15,7 @@ import {
   NotePencilIcon,
 } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
-import { useEffect, useOptimistic, useState } from "react";
+import { useEffect, useOptimistic, useRef, useState } from "react";
 import { Breadcrumb } from "./breadcrumb";
 import { EmptyState } from "./empty-state";
 import { FolderCard } from "./folder-card";
@@ -69,7 +71,9 @@ export function ItemsGrid({ folderId }: { folderId: string | null }) {
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Note[] | null>(null);
-  const [searchLoading, setSearchLoading] = useState(false);
+  // The server didn't answer: the results are the device's own.
+  const [searchDegraded, setSearchDegraded] = useState(false);
+  const searchRun = useRef(0);
   const [items, applyOptimistic] = useOptimistic(
     { folders: ready?.folders ?? NO_FOLDERS, notes: ready?.notes ?? NO_NOTES },
     applyItemsAction
@@ -83,22 +87,35 @@ export function ItemsGrid({ folderId }: { folderId: string | null }) {
   const hasPinned = pinnedItems.length > 0;
   const isEmpty = pinnedItems.length === 0 && normalItems.length === 0;
 
+  // The device's results show at once; the server's (ranked by Postgres) replace them when they
+  // arrive. No answer within 2.5 s, or offline: the device's stay, and say so. Never decided on
+  // `navigator.onLine`: the request is always tried.
   async function handleDebouncedSearch(query: string) {
+    const run = ++searchRun.current;
     if (!query.trim()) {
       setIsSearching(false);
       setSearchQuery("");
       setSearchResults(null);
-      setSearchLoading(false);
+      setSearchDegraded(false);
       return;
     }
     setIsSearching(true);
     setSearchQuery(query);
-    setSearchLoading(true);
+    const local = localSearchNotes(await localAllNotes(localDb()), query);
+    if (run !== searchRun.current) return;
+    setSearchResults(local);
     try {
-      const results = await unwrap(searchNotesAction(query));
-      setSearchResults(results);
-    } finally {
-      setSearchLoading(false);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(2500),
+      });
+      if (!res.ok) throw new Error(`search ${res.status}`);
+      const server = ((await res.json()) as NoteDto[]).map(noteFromDto);
+      if (run !== searchRun.current) return;
+      setSearchResults(server);
+      setSearchDegraded(false);
+    } catch {
+      if (run === searchRun.current) setSearchDegraded(true);
     }
   }
 
@@ -140,7 +157,7 @@ export function ItemsGrid({ folderId }: { folderId: string | null }) {
               setIsSearching(false);
               setSearchResults(null);
             }}
-            isLoading={searchLoading}
+            degraded={searchDegraded}
             query={searchQuery}
           />
         ) : isEmpty ? (

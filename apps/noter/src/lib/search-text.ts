@@ -10,7 +10,14 @@ export function noteSearchText(title: string | null, body: string | null): strin
   return foldText(`${title ?? ""} ${extractPlainText(body, Number.POSITIVE_INFINITY)}`).trim();
 }
 
+/** The query's words, folded: the server query and the device's search split them alike. */
+export function tokenizeQuery(raw: string): string[] {
+  return foldText(raw).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
 /** Each word of the query as a prefix, all required: "crè bru" → "cre:* & bru:*". */
 export function toPrefixTsQuery(raw: string): string {
-  return (foldText(raw).match(/[\p{L}\p{N}]+/gu) ?? []).map((w) => `${w}:*`).join(" & ");
+  return tokenizeQuery(raw)
+    .map((w) => `${w}:*`)
+    .join(" & ");
 }
