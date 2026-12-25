@@ -71,6 +71,7 @@ describe("pullChanges", () => {
   it("hydrates everything of the user's, archived rows included, with the ids", async () => {
     const res = await pullChanges(db, "me", { since: null, manifestHash: null }, later(120_000));
     expect(res.now).toBe(later(120_000).toISOString());
+    expect(res.userId).toBe("me");
     expect(res.folders.map((f) => f.name).sort()).toEqual(["Old", "Work"]);
     expect(res.notes.map((n) => n.title).sort()).toEqual(["Later", "Plan"]);
     expect(res.reminders.map((r) => r.title)).toEqual(["Call"]);

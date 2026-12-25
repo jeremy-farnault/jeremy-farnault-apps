@@ -23,6 +23,8 @@ export type SyncIds = Record<SyncTable, string[]>;
 export interface PullResponse {
   /** The server's clock when the pull started: the client's next `since`. */
   now: string;
+  /** Whose rows these are: a device that held another user's wipes them first. */
+  userId: string;
   folders: FolderDto[];
   notes: NoteDto[];
   reminders: ReminderDto[];

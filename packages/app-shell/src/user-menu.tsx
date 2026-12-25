@@ -3,6 +3,7 @@
 import { signOut, useSession } from "@jf/auth/client";
 import { getHomeCurrencySetting, setHomeCurrency, setTheme } from "@jf/auth/settings-actions";
 import { UserMenu } from "@jf/ui";
+import { clearLocalData } from "./local-data";
 
 /** The header's user menu, wired to the session and the shared settings. */
 export function UserMenuConnected() {
@@ -11,6 +12,7 @@ export function UserMenuConnected() {
   if (!session?.user?.email) return null;
 
   async function handleLogout() {
+    await clearLocalData();
     await signOut();
     const authUrl = process.env.NEXT_PUBLIC_AUTH_URL ?? "http://localhost:3003";
     window.location.href = `${authUrl}/login`;
