@@ -1,9 +1,9 @@
 "use client";
 
 import { archiveFolder, deleteFolder, updateFolderColor } from "@/lib/actions";
+import { write } from "@/lib/local/live";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
-import type { Folder } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import type { Folder } from "@/lib/types";
 import {
   ActionModal,
   CardActionButton,
@@ -54,7 +54,7 @@ export function FolderActionsMenu({
     startTransition(async () => {
       applyOptimistic({ type: "remove-folder", folderId: folder.id });
       try {
-        await unwrap(archiveFolder(folder.id));
+        await write(archiveFolder(folder.id));
         toast.success("Folder archived");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -63,7 +63,7 @@ export function FolderActionsMenu({
   }
 
   async function handleDeleteConfirm() {
-    await unwrap(deleteFolder(folder.id));
+    await write(deleteFolder(folder.id));
     toast.success("Folder deleted");
   }
 
@@ -71,7 +71,7 @@ export function FolderActionsMenu({
     const newColor = color === DEFAULT_COLOR ? null : color;
     startTransition(async () => {
       try {
-        await unwrap(updateFolderColor(folder.id, newColor));
+        await write(updateFolderColor(folder.id, newColor));
         setModal(null);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");

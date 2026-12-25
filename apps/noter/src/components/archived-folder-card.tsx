@@ -1,8 +1,8 @@
 "use client";
 
 import { deleteFolder, restoreFolder } from "@/lib/actions";
-import type { Folder } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import { write } from "@/lib/local/live";
+import type { Folder } from "@/lib/types";
 import { ConfirmDialog, cardClass, cn, iconButtonClass } from "@jf/ui";
 import {
   ArrowCounterClockwiseIcon,
@@ -36,7 +36,7 @@ export function ArchivedFolderCard({ folder }: Props) {
     setMenuOpen(false);
     startTransition(async () => {
       try {
-        await unwrap(restoreFolder(folder.id));
+        await write(restoreFolder(folder.id));
         toast.success("Folder restored");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -106,7 +106,7 @@ export function ArchivedFolderCard({ folder }: Props) {
         title="Delete folder"
         paragraph={`Permanently delete "${folder.name}" and all its contents? This cannot be undone.`}
         onConfirm={async () => {
-          await unwrap(deleteFolder(folder.id));
+          await write(deleteFolder(folder.id));
           toast.success("Folder deleted");
         }}
       />

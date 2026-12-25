@@ -1,6 +1,6 @@
 "use client";
 
-import type { Folder } from "@/lib/queries";
+import type { Folder } from "@/lib/types";
 import { ArrowElbowDownRightIcon, MapPinIcon } from "@phosphor-icons/react";
 
 type FolderNode = Pick<Folder, "id" | "name" | "parentFolderId">;

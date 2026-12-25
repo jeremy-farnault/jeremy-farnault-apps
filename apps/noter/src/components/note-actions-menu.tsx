@@ -1,8 +1,8 @@
 "use client";
 
 import { archiveNote, deleteNote, toggleNotePin } from "@/lib/actions";
-import type { Folder, Note } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import { write } from "@/lib/local/live";
+import type { Folder, Note } from "@/lib/types";
 import { CardActionButton, CardActions, ConfirmDialog, cn, iconButtonClass } from "@jf/ui";
 import {
   ArchiveIcon,
@@ -54,7 +54,7 @@ export function NoteActionsMenu({
       setOptimisticPinned(!pinned);
       applyOptimistic({ type: "toggle-pin", noteId: note.id });
       try {
-        await unwrap(toggleNotePin(note.id));
+        await write(toggleNotePin(note.id));
         toast.success(pinned ? "Note unpinned" : "Note pinned");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -67,7 +67,7 @@ export function NoteActionsMenu({
     startTransition(async () => {
       applyOptimistic({ type: "remove-note", noteId: note.id });
       try {
-        await unwrap(archiveNote(note.id));
+        await write(archiveNote(note.id));
         toast.success("Note archived");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -76,7 +76,7 @@ export function NoteActionsMenu({
   }
 
   async function handleDeleteConfirm() {
-    await unwrap(deleteNote(note.id));
+    await write(deleteNote(note.id));
     toast.success("Note deleted");
   }
 

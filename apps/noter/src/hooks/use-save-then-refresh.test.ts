@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSaveThenRefresh } from "./use-save-then-refresh";
 
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/lib/local/live", () => ({ refreshLocal: () => refresh() }));
 
 beforeEach(() => {
   vi.useFakeTimers();

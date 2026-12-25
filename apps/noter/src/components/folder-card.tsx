@@ -1,10 +1,10 @@
 "use client";
 
+import { folderHref, navigate } from "@/lib/local/router";
 import { DEFAULT_COLOR, noteFillStyle } from "@/lib/note-utils";
-import type { Folder as FolderRow } from "@/lib/queries";
+import type { Folder as FolderRow } from "@/lib/types";
 import { isDarkSurface } from "@jf/ui";
 import { FolderIcon } from "@phosphor-icons/react/dist/ssr";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { FolderActionsMenu } from "./folder-actions-menu";
@@ -15,7 +15,6 @@ type Props = {
 };
 
 export function FolderCard({ folder, allFolders }: Props) {
-  const router = useRouter();
   const pointerDownOnCard = useRef(false);
   const [menuVisible, setMenuVisible] = useState(false);
 
@@ -46,7 +45,7 @@ export function FolderCard({ folder, allFolders }: Props) {
         onClick={() => {
           if (!pointerDownOnCard.current) return;
           pointerDownOnCard.current = false;
-          router.push(`/${folder.id}`);
+          navigate(folderHref(folder.id));
         }}
         className="absolute inset-0 rounded-card cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
       />

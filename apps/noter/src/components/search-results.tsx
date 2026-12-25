@@ -1,6 +1,6 @@
 "use client";
 
-import type { Folder, Note } from "@/lib/queries";
+import type { Folder, Note } from "@/lib/types";
 import { SpinnerGapIcon } from "@phosphor-icons/react";
 import { NoteCard } from "./note-card";
 

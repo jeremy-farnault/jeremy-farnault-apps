@@ -1,9 +1,9 @@
 "use client";
 
 import { usePushSubscription } from "@/hooks/use-push-subscription";
+import { write } from "@/lib/local/live";
 import { createReminder, deleteReminder, updateReminder } from "@/lib/reminder-actions";
 import type { RepeatRule } from "@/lib/reminder-actions";
-import { unwrap } from "@jf/auth/action";
 import { DatePicker, Select, SelectItem, TimeInput, cn, iconButtonClass } from "@jf/ui";
 import { BellIcon, CheckIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
 import { Node, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
@@ -47,7 +47,7 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
 
     if (!reminderId) {
       try {
-        const reminder = await unwrap(
+        const reminder = await write(
           createReminder(noteId, blockId, localTitle || "Reminder", date, localRepeat)
         );
         updateAttributes({
@@ -63,7 +63,7 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
         deleteNode();
       }
     } else {
-      await unwrap(
+      await write(
         updateReminder(reminderId, {
           title: localTitle || "Reminder",
           scheduledAt: date,
@@ -105,13 +105,13 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
   }
 
   async function handleDelete() {
-    if (reminderId) await unwrap(deleteReminder(reminderId));
+    if (reminderId) await write(deleteReminder(reminderId));
     deleteNode();
   }
 
   async function handleToggleDone() {
     const next = !isDone;
-    if (reminderId) await unwrap(updateReminder(reminderId, { isDone: next }));
+    if (reminderId) await write(updateReminder(reminderId, { isDone: next }));
     updateAttributes({ isDone: next });
   }
 
