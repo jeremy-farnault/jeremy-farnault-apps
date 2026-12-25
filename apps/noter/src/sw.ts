@@ -1,10 +1,31 @@
 /// <reference lib="webworker" />
 import { defaultCache } from "@serwist/next/worker";
-import { Serwist } from "serwist";
+import { NetworkOnly, type RuntimeCaching, Serwist } from "serwist";
+import { parseView } from "./lib/local/view";
 
 declare const self: ServiceWorkerGlobalScope & {
   __SW_MANIFEST: (string | { url: string; revision: string | null })[];
 };
+
+// Every Noter page is the same static shell (Local First ticket 10): the client reads the path
+// and shows the view. So a navigation to any of them is answered with the precached `/`, at
+// once and offline, and the shell renders the note, folder or archive from the device's store.
+// Other pages (the changelog) keep Serwist's defaults.
+const SHELL = "/";
+
+const noterRoutes: RuntimeCaching[] = [
+  // The API is never answered from a cache: offline, a sync fails fast instead of reading stale
+  // data. The device's store is the cache.
+  {
+    matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/"),
+    handler: new NetworkOnly(),
+  },
+  {
+    matcher: ({ request, url, sameOrigin }) =>
+      sameOrigin && request.mode === "navigate" && parseView(url.pathname) !== null,
+    handler: async ({ request }) => (await serwist.matchPrecache(SHELL)) ?? fetch(request),
+  },
+];
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -12,8 +33,10 @@ const serwist = new Serwist({
   // over a page that runs the old build's code.
   skipWaiting: false,
   clientsClaim: true,
-  navigationPreload: true,
-  runtimeCaching: defaultCache,
+  // Pages come from the precache, so preloading them from the network is wasted.
+  navigationPreload: false,
+  // Serwist matches in order: Noter's routes before the defaults.
+  runtimeCaching: [...noterRoutes, ...defaultCache],
 });
 
 serwist.addEventListeners();

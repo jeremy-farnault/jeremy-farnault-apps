@@ -94,6 +94,14 @@ async function waitFor(url, ms = 60_000) {
   throw new Error(`${url} never answered`);
 }
 
+/** The precached shell's revision in a built worker (ticket 12), or null. */
+function shellRevision() {
+  if (!existsSync(SW_FILE)) return null;
+  const match = readFileSync(SW_FILE, "utf8").match(/\{'revision':'([^']+)','url':'\/'\}/);
+  return match?.[1] ?? null;
+}
+const revisionBefore = shellRevision();
+
 if (!process.argv.includes("--no-build")) {
   console.log("Building Noter…");
   const build = spawnSync("pnpm", ["build"], { cwd: APP, env: ENV, stdio: "inherit" });
@@ -155,17 +163,12 @@ try {
   check(true, "service worker activated and controls the page");
   await shot("01-online");
 
-  // 2. Offline, a reload paints the page. Not yet: the worker caches no pages until the
-  // navigation fallback (Local First ticket 12), so for now this only reports the gap.
-  await context.setOffline(true);
-  const offlinePaints = await page
-    .reload()
-    .then(async () => /changelog/i.test(await page.locator("body").innerText()))
-    .catch(() => false);
-  if (offlinePaints) check(true, "offline reload paints the page");
-  else console.log("– offline reload: not yet (the navigation fallback is ticket 12)");
-  await context.setOffline(false);
-  await page.goto(`${base}/changelog`);
+  // 2. The shell `/` is precached, under a revision new with every build (ticket 12).
+  const revision = shellRevision();
+  check(revision !== null, "the worker precaches the shell /");
+  if (!process.argv.includes("--no-build")) {
+    check(revision !== revisionBefore, "the shell's revision changed with this build");
+  }
 
   // 3. A new build's worker waits and offers to reload; Reload hands over and reloads once.
   const firstScript = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL);
@@ -286,9 +289,43 @@ try {
   await ui.getByText("Nothing here").waitFor({ timeout: 15_000 });
   check(true, "a missing note says so once the pull has settled");
 
+  // Offline (ticket 12): the worker answers Noter's pages with the shell, which reads the store.
+  await ui.goto(`${base}/`);
+  await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 15_000 });
+  await ui.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+    timeout: 15_000,
+  });
+  await app.setOffline(true);
+  await ui.reload();
+  await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 10_000 });
+  check(true, "offline, a reload of / paints the notes from the store");
+  await uiShot("10-offline-root");
+  await ui.goto(`${base}/note/${fixture.ids.shopping}`);
+  await ui.getByPlaceholder("Title").waitFor({ timeout: 10_000 });
+  check(
+    (await ui.getByPlaceholder("Title").inputValue()) === FIXTURE_NOTE,
+    "offline, a note's deep link opens it"
+  );
+  await ui.goto(`${base}/${fixture.ids.folder}`);
+  await ui.getByText("Inside the folder").waitFor({ timeout: 10_000 });
+  check(true, "offline, a folder's deep link opens it");
+  await ui.goto(`${base}/archive`);
+  await ui.getByText("An archived note").waitFor({ timeout: 10_000 });
+  check(true, "offline, the archive opens");
+  const api = await ui.evaluate(async () => {
+    const start = performance.now();
+    try {
+      const res = await fetch("/api/cron/reminders", { cache: "no-store" }); // not stubbed
+      return { served: true, status: res.status, ms: performance.now() - start };
+    } catch {
+      return { served: false, ms: performance.now() - start };
+    }
+  });
+  check(!api.served && api.ms < 2_000, "offline, /api is never answered from a cache");
+  await app.setOffline(false);
+
   // 5. The auth gate (ticket 11): with no answer from the session check, the device's session
   // keeps the app open; an answer that nobody is signed in sends the visitor to sign in.
-  // (A true cold start offline needs the worker's navigation fallback: ticket 12.)
   await ui.goto(`${base}/`);
   await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 15_000 });
   // On the context, not the page: the worker's requests only go through the context's routes.
