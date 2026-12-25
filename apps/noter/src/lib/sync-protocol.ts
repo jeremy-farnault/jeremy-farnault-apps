@@ -66,3 +66,100 @@ function fromDto<T>(dto: object, dateKeys: readonly string[]): T {
 export const folderFromDto = (dto: FolderDto): Folder => fromDto(dto, DATE_KEYS.folders);
 export const noteFromDto = (dto: NoteDto): Note => fromDto(dto, DATE_KEYS.notes);
 export const reminderFromDto = (dto: ReminderDto): Reminder => fromDto(dto, DATE_KEYS.reminders);
+
+// ─── Pushing changes (Local First phase 3) ───────────────────────────────────
+//
+// Every change Noter makes, as an operation the device can queue offline and the server can
+// replay safely. Each names its row by an id the device chose (creates included), states the
+// value it sets rather than a change to make (pin = true, not "toggle"), and does nothing more
+// the second time.
+
+export type RepeatRule = Reminder["repeatRule"];
+
+export type Op =
+  | {
+      type: "folder.create";
+      id: string;
+      parentFolderId: string | null;
+      name: string;
+      color: string | null;
+    }
+  | { type: "folder.rename"; id: string; name: string }
+  | { type: "folder.setColor"; id: string; color: string | null }
+  | { type: "folder.move"; id: string; parentFolderId: string | null }
+  /** `archivedAt` null restores; a folder takes its subfolders and their notes along. */
+  | { type: "folder.setArchived"; id: string; archivedAt: string | null }
+  | { type: "folder.delete"; id: string }
+  | {
+      type: "note.create";
+      id: string;
+      parentFolderId: string | null;
+      title: string | null;
+      body: string | null;
+      backgroundColor: string;
+    }
+  | {
+      type: "note.update";
+      id: string;
+      title: string | null;
+      body: string | null;
+      backgroundColor: string;
+    }
+  | { type: "note.move"; id: string; parentFolderId: string | null }
+  | { type: "note.setPinned"; id: string; pinned: boolean }
+  | { type: "note.setArchived"; id: string; archivedAt: string | null }
+  | { type: "note.delete"; id: string }
+  | {
+      type: "reminder.create";
+      id: string;
+      noteId: string;
+      blockId: string;
+      title: string;
+      scheduledAt: string;
+      repeatRule: RepeatRule;
+    }
+  | {
+      type: "reminder.update";
+      id: string;
+      fields: { title?: string; scheduledAt?: string; repeatRule?: RepeatRule; isDone?: boolean };
+    }
+  | { type: "reminder.delete"; id: string };
+
+export type OpType = Op["type"];
+
+/** Every op type, for exhaustiveness checks and validation. */
+export const OP_TYPES = [
+  "folder.create",
+  "folder.rename",
+  "folder.setColor",
+  "folder.move",
+  "folder.setArchived",
+  "folder.delete",
+  "note.create",
+  "note.update",
+  "note.move",
+  "note.setPinned",
+  "note.setArchived",
+  "note.delete",
+  "reminder.create",
+  "reminder.update",
+  "reminder.delete",
+] as const satisfies readonly OpType[];
+
+/** An op as the device queues it: `opId` makes a replay recognisable, `clientAt` is when it was made. */
+export type Envelope = { opId: string; clientAt: string; op: Op };
+
+/** What an op wrote, so the device reconciles without reading again. */
+export type OpRowsDto = {
+  folders?: FolderDto[];
+  notes?: NoteDto[];
+  reminders?: ReminderDto[];
+  deleted?: Partial<Record<SyncTable, string[]>>;
+};
+
+export type OpResult =
+  | { opId: string; status: "ok"; rows: OpRowsDto }
+  /** `permanent`: replaying won't help (invalid, not the user's); else retry later. */
+  | { opId: string; status: "failed"; permanent: boolean; error: string }
+  /** Not tried: an op before it failed and may be retried, so order is kept. */
+  | { opId: string; status: "skipped" };
