@@ -1,6 +1,7 @@
 "use client";
 
 import { noteFillStyle } from "@/lib/note-utils";
+import { OfflineLock } from "./offline-lock";
 
 import { deleteNote, restoreNote } from "@/lib/actions";
 import { write } from "@/lib/local/live";
@@ -59,94 +60,96 @@ export function ArchivedNoteCard({ note }: Props) {
 
   return (
     <>
-      <div
-        className="note-fill relative flex h-[150px] flex-col rounded-card border p-4 shadow-sm"
-        style={
-          {
-            ...noteFillStyle(bgColor),
-            opacity: isPending ? 0.5 : 1,
-          } as CSSProperties
-        }
-      >
+      <OfflineLock>
         <div
-          className="flex-1 overflow-hidden pointer-events-none"
-          style={{ maskImage: "linear-gradient(to bottom, black 60%, transparent 100%)" }}
+          className="note-fill relative flex h-[150px] flex-col rounded-card border p-4 shadow-sm"
+          style={
+            {
+              ...noteFillStyle(bgColor),
+              opacity: isPending ? 0.5 : 1,
+            } as CSSProperties
+          }
         >
-          {note.title && (
-            <div className="mb-1 min-w-0 w-full">
-              <span
-                className="text-base font-semibold truncate block"
-                style={{ color: textStrong }}
-              >
-                {note.title}
-              </span>
-            </div>
-          )}
-          {note.body && (
-            <div
-              className="jf-rich-text note-card-body text-sm"
-              style={{ color: textSoft }}
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: renderToHtml escapes text and attributes and emits only fixed tags (see @jf/ui rich-text)
-              dangerouslySetInnerHTML={{ __html: renderToHtml(note.body) }}
-            />
-          )}
-        </div>
-
-        <div className="flex items-center justify-end">
-          <div ref={menuRef} className="flex items-center" style={{ position: "relative" }}>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                setMenuOpen((o) => !o);
-              }}
-              aria-label="Note actions"
-              style={{ color: textSoft }}
-              className={cn(
-                iconButtonClass(),
-                strongFill ? "hover:bg-(--strong-fill-chip)" : "hover:bg-(--surface-150)"
-              )}
-            >
-              <DotsThreeVerticalIcon size={16} />
-            </button>
-            {menuOpen && (
-              <div className="absolute right-full top-0 flex flex-row items-center gap-1 pr-1">
-                <button
-                  type="button"
-                  onClick={handleRestore}
-                  disabled={isPending}
-                  aria-label="Restore"
-                  className={iconBtnClass}
+          <div
+            className="flex-1 overflow-hidden pointer-events-none"
+            style={{ maskImage: "linear-gradient(to bottom, black 60%, transparent 100%)" }}
+          >
+            {note.title && (
+              <div className="mb-1 min-w-0 w-full">
+                <span
+                  className="text-base font-semibold truncate block"
+                  style={{ color: textStrong }}
                 >
-                  <ArrowCounterClockwiseIcon size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setShowDelete(true);
-                  }}
-                  aria-label="Delete"
-                  className={iconBtnClass}
-                >
-                  <TrashIcon size={14} />
-                </button>
+                  {note.title}
+                </span>
               </div>
             )}
+            {note.body && (
+              <div
+                className="jf-rich-text note-card-body text-sm"
+                style={{ color: textSoft }}
+                // biome-ignore lint/security/noDangerouslySetInnerHtml: renderToHtml escapes text and attributes and emits only fixed tags (see @jf/ui rich-text)
+                dangerouslySetInnerHTML={{ __html: renderToHtml(note.body) }}
+              />
+            )}
+          </div>
+
+          <div className="flex items-center justify-end">
+            <div ref={menuRef} className="flex items-center" style={{ position: "relative" }}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMenuOpen((o) => !o);
+                }}
+                aria-label="Note actions"
+                style={{ color: textSoft }}
+                className={cn(
+                  iconButtonClass(),
+                  strongFill ? "hover:bg-(--strong-fill-chip)" : "hover:bg-(--surface-150)"
+                )}
+              >
+                <DotsThreeVerticalIcon size={16} />
+              </button>
+              {menuOpen && (
+                <div className="absolute right-full top-0 flex flex-row items-center gap-1 pr-1">
+                  <button
+                    type="button"
+                    onClick={handleRestore}
+                    disabled={isPending}
+                    aria-label="Restore"
+                    className={iconBtnClass}
+                  >
+                    <ArrowCounterClockwiseIcon size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setShowDelete(true);
+                    }}
+                    aria-label="Delete"
+                    className={iconBtnClass}
+                  >
+                    <TrashIcon size={14} />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      <ConfirmDialog
-        isOpen={showDelete}
-        onClose={() => setShowDelete(false)}
-        title="Delete note"
-        paragraph={`Permanently delete "${note.title ?? "Untitled"}"? This cannot be undone.`}
-        onConfirm={async () => {
-          await write(deleteNote(note.id));
-          toast.success("Note deleted");
-        }}
-      />
+        <ConfirmDialog
+          isOpen={showDelete}
+          onClose={() => setShowDelete(false)}
+          title="Delete note"
+          paragraph={`Permanently delete "${note.title ?? "Untitled"}"? This cannot be undone.`}
+          onConfirm={async () => {
+            await write(deleteNote(note.id));
+            toast.success("Note deleted");
+          }}
+        />
+      </OfflineLock>
     </>
   );
 }

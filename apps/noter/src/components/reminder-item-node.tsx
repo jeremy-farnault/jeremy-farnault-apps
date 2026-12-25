@@ -10,6 +10,7 @@ import { Node, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { OfflineLock } from "./offline-lock";
 
 // ─── Node view component ──────────────────────────────────────────────────────
 
@@ -129,115 +130,121 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
 
   return (
     <NodeViewWrapper>
-      <div
-        className={cn(
-          "flex items-center gap-2 rounded-card border border-(--border)",
-          "bg-(--surface-100) px-3 py-2 text-sm",
-          isDone && "opacity-50",
-          isDue && "border-(--error)/50"
-        )}
-      >
-        <BellIcon size={14} className="shrink-0 text-(--text-muted)" />
-        <span className={cn("flex-1 truncate", isDone && "line-through text-(--text-subtle)")}>
-          {title || "Reminder"}
-        </span>
-        {formattedDate && (
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              setPickerOpen(true);
-            }}
-            className="shrink-0 text-xs text-(--text-muted) hover:text-(--text)"
-          >
-            {formattedDate}
-          </button>
-        )}
-        {repeatRule !== "NONE" && (
-          <span className="shrink-0 rounded px-1.5 py-0.5 text-xs bg-(--surface-200) text-(--text-secondary)">
-            {repeatRule.toLowerCase()}
+      <OfflineLock>
+        <div
+          className={cn(
+            "flex items-center gap-2 rounded-card border border-(--border)",
+            "bg-(--surface-100) px-3 py-2 text-sm",
+            isDone && "opacity-50",
+            isDue && "border-(--error)/50"
+          )}
+        >
+          <BellIcon size={14} className="shrink-0 text-(--text-muted)" />
+          <span className={cn("flex-1 truncate", isDone && "line-through text-(--text-subtle)")}>
+            {title || "Reminder"}
           </span>
-        )}
-        {reminderId && (
-          <div className="flex">
+          {formattedDate && (
             <button
               type="button"
               onMouseDown={(e) => {
                 e.preventDefault();
-                handleToggleDone();
+                setPickerOpen(true);
               }}
-              className={iconButtonClass()}
-              title="Toggle done"
+              className="shrink-0 text-xs text-(--text-muted) hover:text-(--text)"
             >
-              <CheckIcon size={14} />
+              {formattedDate}
             </button>
-            <button
-              type="button"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleDelete();
-              }}
-              className={iconButtonClass({ tone: "danger" })}
-              title="Delete reminder"
-            >
-              <TrashIcon size={14} />
-            </button>
-          </div>
-        )}
-      </div>
+          )}
+          {repeatRule !== "NONE" && (
+            <span className="shrink-0 rounded px-1.5 py-0.5 text-xs bg-(--surface-200) text-(--text-secondary)">
+              {repeatRule.toLowerCase()}
+            </span>
+          )}
+          {reminderId && (
+            <div className="flex">
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleToggleDone();
+                }}
+                className={iconButtonClass()}
+                title="Toggle done"
+              >
+                <CheckIcon size={14} />
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleDelete();
+                }}
+                className={iconButtonClass({ tone: "danger" })}
+                title="Delete reminder"
+              >
+                <TrashIcon size={14} />
+              </button>
+            </div>
+          )}
+        </div>
 
-      {pickerOpen && (
-        <div className="mt-1 rounded-card border border-(--border) bg-(--card) overflow-hidden">
-          <div className="flex flex-col gap-3 p-3 border-b border-(--border)">
-            <input
-              value={localTitle}
-              onChange={(e) => setLocalTitle(e.target.value)}
-              placeholder="Reminder title"
-              className="rounded-control bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none"
-            />
-            <Select
-              value={localRepeat}
-              onValueChange={(v) => setLocalRepeat(v as RepeatRule)}
-              placeholder="Repeat"
-            >
-              <SelectItem value="NONE">No repeat</SelectItem>
-              <SelectItem value="DAILY">Daily</SelectItem>
-              <SelectItem value="WEEKLY">Weekly</SelectItem>
-              <SelectItem value="MONTHLY">Monthly</SelectItem>
-              <SelectItem value="YEARLY">Yearly</SelectItem>
-            </Select>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <DatePicker value={localDate} onChange={setLocalDate} accentColor="var(--primary)" />
-              <TimeInput
-                value={localTime}
-                onChange={setLocalTime}
-                accentColor="var(--primary)"
-                align="end"
+        {pickerOpen && (
+          <div className="mt-1 rounded-card border border-(--border) bg-(--card) overflow-hidden">
+            <div className="flex flex-col gap-3 p-3 border-b border-(--border)">
+              <input
+                value={localTitle}
+                onChange={(e) => setLocalTitle(e.target.value)}
+                placeholder="Reminder title"
+                className="rounded-control bg-(--lift-150) lift-edge px-3 py-2 text-sm outline-none"
               />
+              <Select
+                value={localRepeat}
+                onValueChange={(v) => setLocalRepeat(v as RepeatRule)}
+                placeholder="Repeat"
+              >
+                <SelectItem value="NONE">No repeat</SelectItem>
+                <SelectItem value="DAILY">Daily</SelectItem>
+                <SelectItem value="WEEKLY">Weekly</SelectItem>
+                <SelectItem value="MONTHLY">Monthly</SelectItem>
+                <SelectItem value="YEARLY">Yearly</SelectItem>
+              </Select>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <DatePicker
+                  value={localDate}
+                  onChange={setLocalDate}
+                  accentColor="var(--primary)"
+                />
+                <TimeInput
+                  value={localTime}
+                  onChange={setLocalTime}
+                  accentColor="var(--primary)"
+                  align="end"
+                />
+              </div>
+            </div>
+            <div className="flex flex-row justify-end gap-2 p-2">
+              <button
+                type="button"
+                onClick={handleCancel}
+                aria-label="Cancel"
+                title="Cancel"
+                className={iconButtonClass()}
+              >
+                <XIcon size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={handlePickerConfirm}
+                aria-label="Save reminder"
+                title="Save reminder"
+                className={iconButtonClass()}
+              >
+                <CheckIcon size={14} />
+              </button>
             </div>
           </div>
-          <div className="flex flex-row justify-end gap-2 p-2">
-            <button
-              type="button"
-              onClick={handleCancel}
-              aria-label="Cancel"
-              title="Cancel"
-              className={iconButtonClass()}
-            >
-              <XIcon size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={handlePickerConfirm}
-              aria-label="Save reminder"
-              title="Save reminder"
-              className={iconButtonClass()}
-            >
-              <CheckIcon size={14} />
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </OfflineLock>
     </NodeViewWrapper>
   );
 }
