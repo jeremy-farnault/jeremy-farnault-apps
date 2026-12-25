@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { SortOption } from "../grid-utils";
+import type { Op } from "../sync-protocol";
 import type { Folder, Note, Reminder } from "../types";
 
 // Noter's copy on the device (IndexedDB, through Dexie), filled by the pull sync.
@@ -46,11 +47,40 @@ export type MetaKey = keyof MetaValues;
 
 type MetaRow = { key: string; value: unknown };
 
+/** What a change is about. */
+export type OutboxEntity = "folder" | "note" | "reminder";
+
+/**
+ * A change made on the device, waiting to reach the server (Local First phase 3). Sent in
+ * `seq` order; `opId` lets the server recognise a replay.
+ */
+export type OutboxItem = {
+  /** Auto-incremented: the order the changes were made in. */
+  seq?: number;
+  opId: string;
+  entity: OutboxEntity;
+  /** The row it changes: always an id the device chose. */
+  entityId: string;
+  op: Op;
+  /** `failed`: refused for good; it waits behind the badge for Retry or Discard. */
+  status: "pending" | "inflight" | "failed";
+  attempts: number;
+  /** Epoch ms: not sent before (the backoff after a retryable failure). */
+  nextAttemptAt: number;
+  lastError?: string;
+  createdAt: number;
+};
+
+/** Another user's unsent changes, set aside when someone else signs in on the device. */
+export type QuarantinedItem = OutboxItem & { userId: string | null; quarantinedAt: number };
+
 export class NoterLocalDb extends Dexie {
   folders!: EntityTable<Folder, "id">;
   notes!: EntityTable<LocalNote, "id">;
   reminders!: EntityTable<Reminder, "id">;
   meta!: EntityTable<MetaRow, "key">;
+  outbox!: EntityTable<OutboxItem, "seq">;
+  outboxQuarantine!: EntityTable<QuarantinedItem, "seq">;
 
   constructor(name = "noter") {
     super(name);
@@ -59,6 +89,11 @@ export class NoterLocalDb extends Dexie {
       notes: "id, parentFolderId, updatedAt",
       reminders: "id, noteId, scheduledAt, [noteId+blockId]",
       meta: "key",
+    });
+    // Phase 3: the changes waiting to reach the server. Never cleared by `wipe`.
+    this.version(2).stores({
+      outbox: "++seq, status, [status+seq], entityId",
+      outboxQuarantine: "++seq, userId",
     });
   }
 
@@ -71,7 +106,10 @@ export class NoterLocalDb extends Dexie {
     await this.meta.put({ key, value });
   }
 
-  /** Every row and every meta value gone: signed out, or another user. */
+  /**
+   * Every row and every meta value gone: signed out, or another user. The outbox stays: unsent
+   * changes are never dropped (another user's go to the quarantine first, see `quarantine`).
+   */
   async wipe(): Promise<void> {
     await this.transaction("rw", [this.folders, this.notes, this.reminders, this.meta], () =>
       Promise.all([

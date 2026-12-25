@@ -1,6 +1,7 @@
 import type { Table } from "dexie";
 import { noteSearchText } from "../search-text";
 import {
+  type OpRowsDto,
   type PullResponse,
   SYNC_PROTOCOL_VERSION,
   type SyncIds,
@@ -10,6 +11,7 @@ import {
 } from "../sync-protocol";
 import type { LocalNote, NoterLocalDb } from "./db";
 import { isNoteOpen } from "./open-notes";
+import { outboxCounts, quarantineOutbox, queuedEntityIds } from "./outbox";
 
 export type PullOutcome = "synced" | "signed-out" | "offline" | "failed" | "upgrade-required";
 
@@ -41,10 +43,12 @@ export function createSync(db: NoterLocalDb, fetcher: PullFetcher = browserFetch
     } catch {
       return "offline";
     }
-    // Signed out (here or in another app): the device keeps nobody's notes. Phase 2 has no
-    // unsent changes to lose; a sign-in hydrates again.
+    // Signed out (here or in another app): the device keeps nobody's notes, unless changes
+    // are still waiting to be sent. Then everything stays until the user signs in again (the
+    // auth gate asks), so the changes can still reach the server.
     if (res.status === 401) {
-      await db.wipe();
+      const { pending, failed } = await outboxCounts(db);
+      if (pending + failed === 0) await db.wipe();
       return "signed-out";
     }
     if (res.status === 409) {
@@ -56,7 +60,9 @@ export function createSync(db: NoterLocalDb, fetcher: PullFetcher = browserFetch
     const body = (await res.json()) as PullResponse;
     const owner = await db.getMeta("userId");
     if (owner !== undefined && owner !== body.userId) {
-      // Another account on this device: start from nothing with a full pull.
+      // Another account on this device: the previous one's unsent changes are set aside, and
+      // the new one starts from nothing with a full pull.
+      await quarantineOutbox(db, owner);
       await db.wipe();
       return pullOnce();
     }
@@ -92,21 +98,52 @@ async function prune(
   if (gone.length) await table.bulkDelete(gone);
 }
 
-/** One pull's rows, deletions and cursor, all in one transaction. */
+/**
+ * One pull's rows, deletions and cursor, all in one transaction. Rows with a change still in
+ * the outbox, and notes open in an editor, are left as the device has them: they're newer.
+ */
 async function apply(db: NoterLocalDb, body: PullResponse): Promise<void> {
   const ids: SyncIds | undefined = body.manifest.ids;
-  await db.transaction("rw", [db.folders, db.notes, db.reminders, db.meta], async () => {
-    await db.folders.bulkPut(body.folders.map(folderFromDto));
-    await db.notes.bulkPut(body.notes.filter((n) => !isNoteOpen(n.id)).map(toLocalNote));
-    await db.reminders.bulkPut(body.reminders.map(reminderFromDto));
+  const tables = [db.folders, db.notes, db.reminders, db.meta, db.outbox];
+  await db.transaction("rw", tables, async () => {
+    const queued = await queuedEntityIds(db);
+    const keep = (id: string) => queued.has(id);
+    const keepNote = (id: string) => queued.has(id) || isNoteOpen(id);
+    await db.folders.bulkPut(body.folders.filter((f) => !keep(f.id)).map(folderFromDto));
+    await db.notes.bulkPut(body.notes.filter((n) => !keepNote(n.id)).map(toLocalNote));
+    await db.reminders.bulkPut(body.reminders.filter((r) => !keep(r.id)).map(reminderFromDto));
     if (ids) {
-      await prune(db.folders, ids.folders);
-      await prune(db.notes, ids.notes, isNoteOpen);
-      await prune(db.reminders, ids.reminders);
+      await prune(db.folders, ids.folders, keep);
+      await prune(db.notes, ids.notes, keepNote);
+      await prune(db.reminders, ids.reminders, keep);
     }
     await db.setMeta("syncCursor", body.now);
     await db.setMeta("manifestHash", body.manifest.hash);
     await db.setMeta("userId", body.userId);
     await db.setMeta("protocolVersion", SYNC_PROTOCOL_VERSION);
   });
+}
+
+/**
+ * What a pushed op wrote (the server's answer), into the device's store, in the caller's
+ * transaction. Rows that still have a change queued, or a note open in an editor, keep the
+ * device's version: the later change carries it.
+ */
+export async function applyPushedRows(db: NoterLocalDb, rows: OpRowsDto): Promise<void> {
+  const queued = await queuedEntityIds(db);
+  const keep = (id: string) => queued.has(id) || isNoteOpen(id);
+  if (rows.folders) {
+    await db.folders.bulkPut(rows.folders.filter((f) => !keep(f.id)).map(folderFromDto));
+  }
+  if (rows.notes) await db.notes.bulkPut(rows.notes.filter((n) => !keep(n.id)).map(toLocalNote));
+  if (rows.reminders) {
+    await db.reminders.bulkPut(rows.reminders.filter((r) => !keep(r.id)).map(reminderFromDto));
+  }
+  const deleted = rows.deleted ?? {};
+  if (deleted.folders?.length)
+    await db.folders.bulkDelete(deleted.folders.filter((id) => !keep(id)));
+  if (deleted.notes?.length) await db.notes.bulkDelete(deleted.notes.filter((id) => !keep(id)));
+  if (deleted.reminders?.length) {
+    await db.reminders.bulkDelete(deleted.reminders.filter((id) => !keep(id)));
+  }
 }

@@ -83,6 +83,7 @@ describe("pushOps", () => {
       status: "failed",
       permanent: true,
       error: "Note not found",
+      gone: true,
     });
     expect(results[1]).toMatchObject({ opId: "garbage", status: "failed", permanent: true });
     expect(results[2]?.status).toBe("ok");
@@ -113,17 +114,17 @@ describe("pushOps", () => {
 
 describe("parsePushBody", () => {
   it("takes v 1 and an array of ops", () => {
-    expect(parsePushBody({ v: 1, ops: [] })).toEqual({ ops: [] });
+    expect(parsePushBody({ v: 1, userId: "me", ops: [] })).toEqual({ userId: "me", ops: [] });
   });
 
   it("asks another version to upgrade, and refuses bad or oversized bodies", () => {
     expect(parsePushBody({ v: 2, ops: [] })).toEqual({ upgradeRequired: true });
     expect(parsePushBody({ ops: [] })).toEqual({ upgradeRequired: true });
     expect(parsePushBody(null)).toEqual({ error: "Invalid body" });
-    expect(parsePushBody({ v: 1, ops: {} })).toEqual({ error: "Invalid ops" });
-    expect(parsePushBody({ v: 1, ops: Array(MAX_OPS_PER_PUSH + 1).fill({}) })).toHaveProperty(
-      "error"
-    );
+    expect(parsePushBody({ v: 1, ops: [] })).toEqual({ error: "Invalid userId" });
+    expect(parsePushBody({ v: 1, userId: "me", ops: {} })).toEqual({ error: "Invalid ops" });
+    const tooMany = Array(MAX_OPS_PER_PUSH + 1).fill({});
+    expect(parsePushBody({ v: 1, userId: "me", ops: tooMany })).toHaveProperty("error");
   });
 });
 

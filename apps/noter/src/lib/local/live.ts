@@ -1,9 +1,13 @@
 "use client";
 
 import { type ActionResult, unwrap } from "@jf/auth/action";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useSyncExternalStore } from "react";
+import type { Op } from "../sync-protocol";
 import { OfflineError, markOffline, markOnline } from "./connection";
 import { localDb } from "./db";
+import { createFlusher } from "./flush";
+import { type OutboxCounts, enqueue, outboxCounts } from "./outbox";
 import { type PullOutcome, createSync } from "./sync";
 
 // The page's one store and one sync, and what the screens need to know about them.
@@ -21,6 +25,7 @@ export async function pullNow(): Promise<PullOutcome> {
     void askToKeepStore();
   } else if (outcome === "offline" || outcome === "failed") markOffline();
   else if (outcome === "upgrade-required") void upgradeAndReload();
+  else if (outcome === "signed-out") rejectAuth();
   if (!firstPullSettled) {
     firstPullSettled = true;
     for (const listener of listeners) listener();
@@ -112,4 +117,62 @@ export async function write<T>(result: Promise<ActionResult<T>>): Promise<T> {
  */
 export function refreshLocal(): void {
   setTimeout(() => void pullNow(), 0);
+}
+
+// ─── The outbox (Local First phase 3) ────────────────────────────────────────
+
+let flusher: ReturnType<typeof createFlusher> | undefined;
+
+function theFlusher() {
+  flusher ??= createFlusher(localDb(), {
+    onAuthRejected: rejectAuth,
+    onUpgradeRequired: () => void upgradeAndReload(),
+    // Another account signed in: the pull sees it, sets these changes aside and starts over.
+    onWrongUser: () => void pullNow(),
+  });
+  return flusher;
+}
+
+/** Sends the outbox's due changes (one flush at a time, one tab at a time). */
+export function flushNow() {
+  return theFlusher().flush();
+}
+
+/**
+ * Queues a change for the server and, when the browser thinks it's online, tries to send it
+ * at once. Offline it waits for the next trigger (back online, back in the app, 30 s).
+ */
+export async function enqueueOp(op: Op): Promise<void> {
+  await enqueue(localDb(), op);
+  if (navigator.onLine) void flushNow();
+}
+
+const NO_COUNTS: OutboxCounts = { pending: 0, failed: 0 };
+
+/** Changes waiting to be sent, and changes the server refused, live. */
+export function useOutboxCounts(): OutboxCounts {
+  return useLiveQuery(() => outboxCounts(localDb()), []) ?? NO_COUNTS;
+}
+
+// ─── Signed out under our feet ───────────────────────────────────────────────
+
+let authRejected = false;
+const authListeners = new Set<() => void>();
+
+/** The server said nobody is signed in (a pull, a push or the session check): the gate acts. */
+export function rejectAuth(): void {
+  if (authRejected) return;
+  authRejected = true;
+  for (const listener of authListeners) listener();
+}
+
+export function useAuthRejected(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      authListeners.add(listener);
+      return () => authListeners.delete(listener);
+    },
+    () => authRejected,
+    () => false
+  );
 }
