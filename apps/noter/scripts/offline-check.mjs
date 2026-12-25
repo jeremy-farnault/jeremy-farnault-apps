@@ -285,6 +285,47 @@ try {
   await ui.goto(`${base}/note/${ZERO_ID}`);
   await ui.getByText("Nothing here").waitFor({ timeout: 15_000 });
   check(true, "a missing note says so once the pull has settled");
+
+  // 5. The auth gate (ticket 11): with no answer from the session check, the device's session
+  // keeps the app open; an answer that nobody is signed in sends the visitor to sign in.
+  // (A true cold start offline needs the worker's navigation fallback: ticket 12.)
+  await ui.goto(`${base}/`);
+  await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 15_000 });
+  // On the context, not the page: the worker's requests only go through the context's routes.
+  await app.unroute("**/api/auth/get-session");
+  await app.unroute("**/api/sync/pull**");
+  await app.route("**/api/auth/get-session", (route) => route.abort("internetdisconnected"));
+  await app.route("**/api/sync/pull**", (route) => route.abort("internetdisconnected"));
+  const loginRequests = [];
+  ui.on("request", (req) => {
+    if (req.url().includes("/login?redirect=")) loginRequests.push(req.url());
+  });
+  await ui.reload();
+  await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 15_000 });
+  await ui.waitForTimeout(1_000);
+  check(
+    loginRequests.length === 0 && new URL(ui.url()).origin === base,
+    "no answer from the session check: the app stays open on the device's session"
+  );
+  check(
+    (await ui.locator("header").getByText("M", { exact: true }).count()) > 0,
+    "the user menu shows from the snapshot"
+  );
+  await uiShot("09-app-unreachable-session");
+
+  await app.unroute("**/api/auth/get-session");
+  await app.route("**/api/auth/get-session", (route) =>
+    route.fulfill({ status: 401, json: { error: "Unauthorized" } })
+  );
+  const toLogin = ui.waitForRequest((req) => req.url().includes("/login?redirect="), {
+    timeout: 15_000,
+  });
+  await ui.reload().catch(() => {});
+  const login = await toLogin.catch(() => null);
+  check(
+    login !== null && new URL(login.url()).searchParams.get("redirect") === `${base}/`,
+    "a 401 from the session check sends the visitor to sign in, coming back here"
+  );
   await app.close();
 
   check(

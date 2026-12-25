@@ -17,6 +17,17 @@ import type { Folder, Note, Reminder } from "../types";
 /** A note as the device keeps it: the title and the body's text, accents folded, for search. */
 export type LocalNote = Note & { searchText: string };
 
+/** Who is signed in, as the last session check saw them: enough to open the app offline. */
+export type SessionSnapshot = {
+  user: {
+    id: string;
+    email: string;
+    name: string | null;
+    image: string | null;
+    role: string | null;
+  };
+};
+
 export type MetaValues = {
   /** The server clock of the last pull: the next pull's `since`. */
   syncCursor: string;
@@ -25,7 +36,7 @@ export type MetaValues = {
   sort: SortOption;
   /** Whose rows these are: another user's pull wipes them first. */
   userId: string;
-  session: unknown;
+  session: SessionSnapshot;
   protocolVersion: number;
 };
 
