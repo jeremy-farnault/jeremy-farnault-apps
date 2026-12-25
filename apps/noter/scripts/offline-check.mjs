@@ -136,6 +136,15 @@ try {
     const body = await res.text();
     check(res.status === 401 && body.includes("Unauthorized"), `${path} signed out is a 401 JSON`);
   }
+  const push = await fetch(`${base}/api/sync/push`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ v: 1, ops: [] }),
+  });
+  check(
+    push.status === 401 && (await push.text()).includes("Unauthorized"),
+    "/api/sync/push signed out is a 401 JSON"
+  );
   const cron = await fetch(`${base}/api/cron/reminders`, { redirect: "manual" });
   check(cron.status === 401, "/api/cron/reminders without its token is a 401, not a redirect");
   // The pages are one static shell since ticket 10: no redirect, and nothing of anyone's in
