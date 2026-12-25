@@ -246,10 +246,25 @@ export function fightChance(state: FuryoState): number {
   return Math.min(maxChance, Math.max(minChance, (base + state.stats.guts * gutsWeight + state.stats.power * powerWeight) / 100))
 }
 
-/** What a cart costs, at the balance file's prices. */
-export function cartTotal(cart: Cart): number {
+/**
+ * What the next copy of `item` costs him, with `inCart` copies already in the
+ * cart (balance pass ticket 04): its base price plus `perPoint` for each
+ * point of its stat, counting +`amount` for every copy he owns or has in the
+ * cart, up to 100.
+ */
+export function itemPrice(state: FuryoState, item: ItemId, inCart = 0): number {
+  const { stat, amount, price, perPoint } = balance.items[item]
+  if (perPoint === 0) return price
+  const counted = Math.min(100, state.stats[stat] + amount * (state.inventory[item] + inCart))
+  return Math.round(price + perPoint * counted)
+}
+
+/** What a cart costs him as he is: each copy at its own price (`itemPrice`). */
+export function cartTotal(state: FuryoState, cart: Cart): number {
   let total = 0
-  for (const [item, count] of Object.entries(cart) as [ItemId, number][]) total += balance.items[item].price * count
+  for (const [item, count] of Object.entries(cart) as [ItemId, number][]) {
+    for (let k = 0; k < count; k++) total += itemPrice(state, item, k)
+  }
   return total
 }
 
@@ -664,7 +679,7 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
       const counts = Object.entries(command.cart) as [ItemId, number][]
       const valid = counts.every(([, n]) => Number.isInteger(n) && n >= 0)
       if (!valid || counts.every(([, n]) => n === 0)) return refuse('emptyCart')
-      const total = cartTotal(command.cart)
+      const total = cartTotal(state, command.cart)
       if (total > state.stats.yen) return refuse('notEnoughYen')
       const inventory = { ...state.inventory }
       for (const [item, n] of counts) inventory[item] += n
