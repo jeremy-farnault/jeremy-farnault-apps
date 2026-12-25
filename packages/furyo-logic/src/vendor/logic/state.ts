@@ -33,7 +33,7 @@ export const VISITORS = Object.keys(balance.visitors.kinds) as VisitorId[]
 /** What each visitor can be answered with. The first is the one the popup puts first. */
 export const VISITOR_RESPONSES = {
   rival: ['fight', 'backOff'],
-  friend: ['lend', 'refuse'],
+  friend: ['help', 'refuse'],
   cop: ['comply'],
   obaachan: ['share', 'notToday'],
   delivery: ['accept'],

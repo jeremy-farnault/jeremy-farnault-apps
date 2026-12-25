@@ -231,24 +231,30 @@ export const balance = {
     quietHours: 4,
     windowMinutes: 2,
     kinds: {
+      /*
+       * Since the balance pass (ticket 03) each visitor stands for one growth
+       * stat, +5 when it goes well and −3 when it doesn't: the Friend Smarts,
+       * the Cop Rep, Obaachan Guts, the Rival Power.
+       */
       /**
        * A fight: he wins if a roll in [0, 1) falls under his chance, which
-       * is (guts × gutsWeight + power × powerWeight) / 100, kept between
-       * minChance and maxChance. From the start stats (80 guts, 40 power): 60%.
+       * is (base + guts × gutsWeight + power × powerWeight) / 100, kept
+       * between minChance and maxChance: 30% for a new furyo, 90% at 100
+       * guts and 100 power.
        */
       rival: {
         weight: 3,
-        fight: { gutsWeight: 0.5, powerWeight: 0.5, minChance: 0.1, maxChance: 0.9, win: { rep: 25, guts: 5 }, lose: { stamina: -30, rep: -10 } },
-        backOff: { rep: -5 },
+        fight: { base: 30, gutsWeight: 0.3, powerWeight: 0.3, minChance: 0.3, maxChance: 0.9, win: { power: 5 }, lose: { stamina: -30, power: -3 } },
+        backOff: { power: -3 },
       },
-      /** Lends `amount`, repaid with `bonus` on top `repayAfterHours` later, even while the game is closed. */
-      friend: { weight: 2, loan: { amount: 500, bonus: 300, repayAfterHours: 24 }, refuse: { rep: -10 } },
+      /** Asks to copy his homework (the money loan is gone; loans in old saves are still repaid). */
+      friend: { weight: 2, help: { smarts: 5 }, refuse: { smarts: -3 } },
       /** Checks his style: under `styleBelow`, a fine (it takes only what's left); otherwise `pass`, for looking sharp. */
-      cop: { weight: 2, styleBelow: 50, fine: { yen: -500, rep: -5 }, pass: { rep: 5 } },
-      /** Obaachan forgot her lunch: sharing one of `food` with her gives him `effects`. */
-      obaachan: { weight: 2, food: 'onigiri', effects: { guts: 25, rep: 5 } },
-      /** Drops `count` free items, each picked from `items` by the seed. */
-      delivery: { weight: 1, count: 2, items: ['onigiri', 'energyDrink', 'wetWipes', 'manga', 'proteinShake'] },
+      cop: { weight: 2, styleBelow: 50, fine: { yen: -500, rep: -3 }, pass: { rep: 5 } },
+      /** Obaachan forgot her lunch: sharing one of `food` with her gives him `effects`; not today costs `refuse`. */
+      obaachan: { weight: 2, food: 'onigiri', effects: { guts: 5 }, refuse: { guts: -3 } },
+      /** Drops `count` free items, each picked from `items` by the seed: vital items only (balance pass). */
+      delivery: { weight: 1, count: 2, items: ['onigiri', 'energyDrink', 'wetWipes'] },
     },
   },
 
