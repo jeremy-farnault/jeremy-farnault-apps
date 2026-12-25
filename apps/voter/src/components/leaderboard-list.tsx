@@ -1,3 +1,4 @@
+import { Photo } from "@/components/photo";
 import type { LeaderboardRow } from "@/service";
 import Link from "next/link";
 import { TrendBadge } from "./trend-badge";
@@ -18,7 +19,8 @@ export function LeaderboardList({ rows }: { rows: LeaderboardRow[] }) {
           >
             <span className="w-8 text-right font-semibold tabular-nums">{row.position}</span>
             {row.photo ? (
-              <img
+              <Photo
+                width={250}
                 src={row.photo.url}
                 alt=""
                 className="h-12 w-12 shrink-0 rounded-control object-cover"

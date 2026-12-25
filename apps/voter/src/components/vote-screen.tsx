@@ -8,6 +8,7 @@ import {
   setLivingOnlyAction,
 } from "@/app/actions";
 import { useFreshSessionCookie } from "@/lib/fresh-session";
+import { photoUrl } from "@/lib/photo-url";
 import type { Matchup, ReportReason } from "@/service";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -119,7 +120,8 @@ export function VoteScreen({
         .flatMap(([, q]) => q.slice(0, 1)),
     ];
     for (const m of next) {
-      for (const url of [m.left.photo.url, m.right.photo.url]) new Image().src = url;
+      // The same size the cards load, or the preload is wasted.
+      for (const url of [m.left.photo.url, m.right.photo.url]) new Image().src = photoUrl(url, 500);
     }
   }, [queues, pool]);
 

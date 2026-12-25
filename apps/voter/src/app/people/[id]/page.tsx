@@ -1,5 +1,6 @@
 import { AddPhotoForm } from "@/components/add-photo-form";
 import { NavTabs } from "@/components/nav-tabs";
+import { Photo } from "@/components/photo";
 import { ShareButton } from "@/components/share-button";
 import { signedInUserId } from "@/lib/auth-guards";
 import { type PoolStanding, voterService } from "@/service";
@@ -94,7 +95,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <section className="grid grid-cols-2 gap-3">
         {page.photos.map((p) => (
           <figure key={p.id} className="flex flex-col gap-1">
-            <img
+            <Photo
+              width={500}
               src={p.url}
               alt={page.name}
               className="aspect-[3/4] w-full rounded-card object-cover"
