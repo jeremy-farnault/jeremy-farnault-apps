@@ -12,6 +12,9 @@ export async function GET(request: Request) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const params = parsePullParams(new URL(request.url));
+  if ("upgradeRequired" in params) {
+    return NextResponse.json({ upgradeRequired: true }, { status: 409 });
+  }
   if ("error" in params) return NextResponse.json({ error: params.error }, { status: 400 });
 
   const body = await pullChanges(dbRead, session.user.id, params, now);

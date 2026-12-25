@@ -16,13 +16,54 @@ const listeners = new Set<() => void>();
 export async function pullNow(): Promise<PullOutcome> {
   sync ??= createSync(localDb());
   const outcome = await sync.pull();
-  if (outcome === "synced") markOnline();
-  else if (outcome === "offline" || outcome === "failed") markOffline();
+  if (outcome === "synced") {
+    markOnline();
+    void askToKeepStore();
+  } else if (outcome === "offline" || outcome === "failed") markOffline();
+  else if (outcome === "upgrade-required") void upgradeAndReload();
   if (!firstPullSettled) {
     firstPullSettled = true;
     for (const listener of listeners) listener();
   }
   return outcome;
+}
+
+/**
+ * After the first good sync, asks the browser to keep the store when space runs low (Safari
+ * otherwise clears a site's storage after about a week unused). Asked once; the answer is kept.
+ */
+async function askToKeepStore(): Promise<void> {
+  const db = localDb();
+  if ((await db.getMeta("storagePersisted")) !== undefined) return;
+  const persisted = (await navigator.storage?.persist?.().catch(() => false)) ?? false;
+  await db.setMeta("storagePersisted", persisted);
+}
+
+const UPGRADE_KEY = "noter.upgradeAt";
+const UPGRADE_EVERY_MS = 60_000;
+
+/**
+ * The server speaks a newer sync protocol than this page's code: fetch the new worker, let it
+ * take over, and reload into the new build. At most once a minute, so a server that keeps
+ * asking can't loop the page.
+ */
+async function upgradeAndReload(): Promise<void> {
+  const last = Number(sessionStorage.getItem(UPGRADE_KEY) ?? 0);
+  if (Date.now() - last < UPGRADE_EVERY_MS) return;
+  sessionStorage.setItem(UPGRADE_KEY, String(Date.now()));
+  const reg = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+  await reg?.update().catch(() => {});
+  const waiting = reg?.waiting ?? reg?.installing;
+  if (waiting && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), {
+      once: true,
+    });
+    waiting.postMessage({ type: "SKIP_WAITING" });
+    // Reload anyway if the handover doesn't come.
+    setTimeout(() => window.location.reload(), 5_000);
+    return;
+  }
+  window.location.reload();
 }
 
 /**

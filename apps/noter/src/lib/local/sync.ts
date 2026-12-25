@@ -11,7 +11,7 @@ import {
 import type { LocalNote, NoterLocalDb } from "./db";
 import { isNoteOpen } from "./open-notes";
 
-export type PullOutcome = "synced" | "signed-out" | "offline" | "failed";
+export type PullOutcome = "synced" | "signed-out" | "offline" | "failed" | "upgrade-required";
 
 /** Fetches one pull; the browser's fetch in the app, a stub in tests. */
 export type PullFetcher = (query: URLSearchParams) => Promise<Response>;
@@ -46,6 +46,10 @@ export function createSync(db: NoterLocalDb, fetcher: PullFetcher = browserFetch
     if (res.status === 401) {
       await db.wipe();
       return "signed-out";
+    }
+    if (res.status === 409) {
+      const body = (await res.json().catch(() => null)) as { upgradeRequired?: boolean } | null;
+      if (body?.upgradeRequired) return "upgrade-required";
     }
     if (!res.ok) return "failed";
 

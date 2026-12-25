@@ -3,7 +3,10 @@
 
 import type { Folder, Note, Reminder } from "./types";
 
-/** Bumped when the wire format changes; the pull route refuses other versions (ticket 15). */
+/**
+ * Bumped when the wire format changes. The pull route answers any other version with a 409
+ * `{ upgradeRequired: true }`, and that client updates its worker and reloads (ticket 15).
+ */
 export const SYNC_PROTOCOL_VERSION = 1;
 
 /** A row as it travels: every Date as an ISO string. */
