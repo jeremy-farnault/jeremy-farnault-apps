@@ -171,6 +171,8 @@ export interface SeedPerson {
 export interface MatchupSide {
   personId: string;
   name: string;
+  /** Has a death date: lets the browser apply 'Living only' to queued matchups. */
+  deceased: boolean;
   photo: { id: string; url: string; credit: string };
 }
 
@@ -311,6 +313,91 @@ export function createVoterService({
   async function anonymousVoteWeight(): Promise<number> {
     const [row] = await db.select().from(setting).where(eq(setting.key, "anonymousVoteWeight"));
     return typeof row?.value === "number" ? row.value : 1;
+  }
+
+  type LivePhoto = { id: string; url: string; credit: string; wins: number; appearances: number };
+  interface PoolQueueRow {
+    slug: string;
+    name: string;
+    candidates: {
+      personId: string;
+      name: string;
+      deceased: boolean;
+      rating: number;
+      deviation: number;
+      photos: LivePhoto[];
+    }[];
+    seen: [string, string][];
+  }
+
+  /**
+   * For one pool, or all of them: its candidates with their live photos (minus those this
+   * voter reported) and the pairs this voter voted on or skipped there. One round trip.
+   */
+  async function poolQueueRows(voterId: string, livingOnly: boolean, poolSlug?: string) {
+    const result = await db.execute(sql`
+      select
+        ${pool.slug} as slug,
+        ${pool.name} as name,
+        coalesce((
+          select json_agg(json_build_object(
+            'personId', ${person.id}, 'name', ${person.name},
+            'deceased', ${person.deathDate} is not null,
+            'rating', ${entry.rating}, 'deviation', ${entry.deviation}, 'photos', live.photos))
+          from ${entry}
+          join ${person} on ${person.id} = ${entry.personId}
+          cross join lateral (
+            select json_agg(json_build_object(
+              'id', ${photo.id}, 'url', ${photo.url}, 'credit', ${photo.credit},
+              'wins', ${photo.wins}, 'appearances', ${photo.appearances})) as photos
+            from ${photo}
+            where ${photo.personId} = ${person.id} and ${photo.status} = 'live'
+              and not ${reportedBy(voterId)}
+          ) live
+          where ${entry.poolId} = ${pool.id} and ${person.status} = 'approved'
+            and live.photos is not null
+            ${livingOnly ? sql`and ${person.deathDate} is null` : sql``}
+        ), '[]') as candidates,
+        coalesce((
+          select json_agg(pair) from (
+            select json_build_array(${vote.winnerId}, ${vote.loserId}) as pair
+            from ${vote} where ${vote.voterId} = ${voterId} and ${vote.poolId} = ${pool.id}
+            union all
+            select json_build_array(${skip.leftId}, ${skip.rightId})
+            from ${skip} where ${skip.voterId} = ${voterId} and ${skip.poolId} = ${pool.id}
+          ) judged
+        ), '[]') as seen
+      from ${pool}
+      ${poolSlug === undefined ? sql`` : sql`where ${pool.slug} = ${poolSlug}`}
+    `);
+    return (result as unknown as { rows: PoolQueueRow[] }).rows;
+  }
+
+  /** Up to `count` matchups from a pool's candidates, never a seen or excluded pair. */
+  function buildQueue(row: PoolQueueRow, count: number, exclude: [string, string][]) {
+    const seen = new Set([...row.seen, ...exclude].map(([a, b]) => pairKey(a, b)));
+    const shownPhoto = (photos: LivePhoto[]) => {
+      const picked = weightedPick(photos, photoWeight, random);
+      return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : null;
+    };
+    const matchups: Matchup[] = [];
+    while (matchups.length < count) {
+      const pair = pickPair(row.candidates, seen, random);
+      if (!pair) break;
+      seen.add(pairKey(pair[0].personId, pair[1].personId));
+      // Which side each person lands on is random too.
+      const [a, b] = random() < 0.5 ? pair : [pair[1], pair[0]];
+      const [photoA, photoB] = [shownPhoto(a.photos), shownPhoto(b.photos)];
+      if (!photoA || !photoB) continue;
+      const side = (c: typeof a, shown: NonNullable<typeof photoA>) => ({
+        personId: c.personId,
+        name: c.name,
+        deceased: c.deceased,
+        photo: shown,
+      });
+      matchups.push({ poolSlug: row.slug, left: side(a, photoA), right: side(b, photoB) });
+    }
+    return matchups;
   }
 
   /** Photos this voter reported: they never see them again. */
@@ -571,81 +658,25 @@ export function createVoterService({
         exclude = [],
       }: { livingOnly?: boolean; count?: number; exclude?: [string, string][] } = {}
     ): Promise<Matchup[]> {
-      const result = await db.execute(sql`
-        select
-          ${pool.id} as pool_id,
-          coalesce((
-            select json_agg(json_build_object(
-              'personId', ${person.id}, 'name', ${person.name},
-              'rating', ${entry.rating}, 'deviation', ${entry.deviation}, 'photos', live.photos))
-            from ${entry}
-            join ${person} on ${person.id} = ${entry.personId}
-            cross join lateral (
-              select json_agg(json_build_object(
-                'id', ${photo.id}, 'url', ${photo.url}, 'credit', ${photo.credit},
-                'wins', ${photo.wins}, 'appearances', ${photo.appearances})) as photos
-              from ${photo}
-              where ${photo.personId} = ${person.id} and ${photo.status} = 'live'
-                and not ${reportedBy(voterId)}
-            ) live
-            where ${entry.poolId} = ${pool.id} and ${person.status} = 'approved'
-              and live.photos is not null
-              ${livingOnly ? sql`and ${person.deathDate} is null` : sql``}
-          ), '[]') as candidates,
-          coalesce((
-            select json_agg(json_build_array(${vote.winnerId}, ${vote.loserId}))
-            from ${vote} where ${vote.voterId} = ${voterId} and ${vote.poolId} = ${pool.id}
-          ), '[]') as voted,
-          coalesce((
-            select json_agg(json_build_array(${skip.leftId}, ${skip.rightId}))
-            from ${skip} where ${skip.voterId} = ${voterId} and ${skip.poolId} = ${pool.id}
-          ), '[]') as skipped
-        from ${pool}
-        where ${pool.slug} = ${poolSlug}
-      `);
-      type LivePhoto = {
-        id: string;
-        url: string;
-        credit: string;
-        wins: number;
-        appearances: number;
-      };
-      const [row] = (result as unknown as { rows: unknown[] }).rows as {
-        candidates: {
-          personId: string;
-          name: string;
-          rating: number;
-          deviation: number;
-          photos: LivePhoto[];
-        }[];
-        voted: [string, string][];
-        skipped: [string, string][];
-      }[];
+      const [row] = await poolQueueRows(voterId, livingOnly, poolSlug);
       if (!row) throw new VoterError("unknown_pool", `No pool "${poolSlug}"`);
+      return buildQueue(row, count, exclude);
+    },
 
-      const seen = new Set(
-        [...row.voted, ...row.skipped, ...exclude].map(([a, b]) => pairKey(a, b))
-      );
-      const shownPhoto = (photos: LivePhoto[]) => {
-        const picked = weightedPick(photos, photoWeight, random);
-        return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : null;
-      };
-      const matchups: Matchup[] = [];
-      while (matchups.length < count) {
-        const pair = pickPair(row.candidates, seen, random);
-        if (!pair) break;
-        seen.add(pairKey(pair[0].personId, pair[1].personId));
-        // Which side each person lands on is random too.
-        const [a, b] = random() < 0.5 ? pair : [pair[1], pair[0]];
-        const [photoA, photoB] = [shownPhoto(a.photos), shownPhoto(b.photos)];
-        if (!photoA || !photoB) continue;
-        matchups.push({
-          poolSlug,
-          left: { personId: a.personId, name: a.name, photo: photoA },
-          right: { personId: b.personId, name: b.name, photo: photoB },
-        });
-      }
-      return matchups;
+    /**
+     * Every pool the voter can pick, in picker order, each with up to `count` matchups ready:
+     * one round trip (plus one the first time pools are saved). Lets the browser switch pools
+     * at once. A pool made from a rule is included as soon as it exists.
+     */
+    async matchupsForPools(
+      voterId: string,
+      { livingOnly = false, count = 3 }: { livingOnly?: boolean; count?: number } = {}
+    ): Promise<{ slug: string; name: string; queue: Matchup[] }[]> {
+      await ensurePools();
+      const rows = await poolQueueRows(voterId, livingOnly);
+      return rows
+        .map((row) => ({ slug: row.slug, name: row.name, queue: buildQueue(row, count, []) }))
+        .sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug) || a.name.localeCompare(b.name));
     },
 
     /** The next matchup for a voter, or null when every pair has been seen. */
