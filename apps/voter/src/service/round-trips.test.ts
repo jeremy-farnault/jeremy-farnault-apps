@@ -46,12 +46,8 @@ describe("Round trips", () => {
 
     const page = await roundTrips.measure(async () => {
       await service.mergeVoter("device:1", voter);
-      await Promise.all([
-        service.listPools(),
-        service.getPreferences(voter),
-        service.voteCount(voter),
-      ]);
-      await service.nextMatchup("mixed", voter);
+      await Promise.all([service.getPreferences(voter), service.voteCount(voter)]);
+      await service.matchupsForPools(voter, { count: 3 });
     });
 
     expect(page).toBeLessThanOrEqual(5);
