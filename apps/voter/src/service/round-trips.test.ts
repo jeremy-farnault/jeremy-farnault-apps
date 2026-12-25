@@ -54,7 +54,7 @@ describe("Round trips", () => {
       await service.nextMatchup("mixed", voter);
     });
 
-    expect(page).toBeLessThanOrEqual(10);
+    expect(page).toBeLessThanOrEqual(5);
   });
 
   it("keeps the leaderboard and person pages within their budgets", async () => {
