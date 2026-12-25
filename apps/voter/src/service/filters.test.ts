@@ -72,7 +72,7 @@ describe("Filters", () => {
   it("computes trends within the filtered list", async () => {
     const { service, db, clock, ids } = await setup();
     const [, p2 = "", , p4 = ""] = ids;
-    await service.leaderboard("mixed");
+    await service.takeSnapshots();
 
     clock.advance(8 * DAY);
     for (let i = 0; i < 4; i++) await castTestVote(service, db, "mixed", p4, p2);

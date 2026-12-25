@@ -15,6 +15,8 @@ export function voterService(): VoterService {
     wikidata: wikidataApi,
     safetyCheck: rekognitionSafetyCheck,
     photoStore: s3PhotoStore,
+    // Leaderboards are the same for everyone: built about once a minute, not per view.
+    leaderboardCacheSeconds: 60,
   });
   return _service;
 }

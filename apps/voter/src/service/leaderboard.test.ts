@@ -76,6 +76,7 @@ describe("Leaderboards", () => {
 
     const first = await service.leaderboard("mixed");
     expect(first.map((r) => r.trend)).toEqual([{ kind: "new" }, { kind: "new" }]);
+    await service.takeSnapshots();
 
     clock.advance(8 * DAY);
     await castTestVote(service, db, "mixed", b, a);
