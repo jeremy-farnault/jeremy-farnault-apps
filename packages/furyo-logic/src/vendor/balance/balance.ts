@@ -56,17 +56,20 @@ export const balance = {
    * Instant boosts, sold at the konbini. From the POC: its five items, plus
    * its Cram Burst and Rounds as the cram book and the arcade round. The
    * three vital items give a quarter of a vital for ¥100, half an hour of
-   * Hustle pay. Growth items keep the POC's prices: they
-   * are what spare yen is for.
+   * Hustle pay. Growth items (balance pass ticket 04) all give +10 and
+   * cost `price` + `perPoint` × their stat: the weakest stat's item is
+   * always the cheapest, so yen helps a stat catch up and never favours
+   * one. Each copy already owned or earlier in the cart counts as +10 to
+   * the stat, so stocking up while it's low doesn't work.
    */
   items: {
-    wetWipes: { stat: 'style', amount: 25, price: 100 },
-    onigiri: { stat: 'belly', amount: 25, price: 100 },
-    energyDrink: { stat: 'stamina', amount: 25, price: 100 },
-    manga: { stat: 'guts', amount: 20, price: 300 },
-    proteinShake: { stat: 'power', amount: 10, price: 500 },
-    cramBook: { stat: 'smarts', amount: 10, price: 800 },
-    arcadeRound: { stat: 'rep', amount: 10, price: 1000 },
+    wetWipes: { stat: 'style', amount: 25, price: 100, perPoint: 0 },
+    onigiri: { stat: 'belly', amount: 25, price: 100, perPoint: 0 },
+    energyDrink: { stat: 'stamina', amount: 25, price: 100, perPoint: 0 },
+    manga: { stat: 'guts', amount: 10, price: 500, perPoint: 20 },
+    proteinShake: { stat: 'power', amount: 10, price: 500, perPoint: 20 },
+    cramBook: { stat: 'smarts', amount: 10, price: 500, perPoint: 20 },
+    arcadeRound: { stat: 'rep', amount: 10, price: 500, perPoint: 20 },
   },
 
   /**
