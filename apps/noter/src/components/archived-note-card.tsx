@@ -3,8 +3,8 @@
 import { noteFillStyle } from "@/lib/note-utils";
 
 import { deleteNote, restoreNote } from "@/lib/actions";
-import type { Note } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import { write } from "@/lib/local/live";
+import type { Note } from "@/lib/types";
 import { ConfirmDialog, cn, iconButtonClass, isDarkSurface } from "@jf/ui";
 import { renderToHtml } from "@jf/ui/rich-text";
 import { ArrowCounterClockwiseIcon, DotsThreeVerticalIcon, TrashIcon } from "@phosphor-icons/react";
@@ -42,7 +42,7 @@ export function ArchivedNoteCard({ note }: Props) {
     setMenuOpen(false);
     startTransition(async () => {
       try {
-        await unwrap(restoreNote(note.id));
+        await write(restoreNote(note.id));
         toast.success("Note restored");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -143,7 +143,7 @@ export function ArchivedNoteCard({ note }: Props) {
         title="Delete note"
         paragraph={`Permanently delete "${note.title ?? "Untitled"}"? This cannot be undone.`}
         onConfirm={async () => {
-          await unwrap(deleteNote(note.id));
+          await write(deleteNote(note.id));
           toast.success("Note deleted");
         }}
       />

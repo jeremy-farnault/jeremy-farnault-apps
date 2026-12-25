@@ -11,6 +11,10 @@
       "types": "./src/protected-layout.tsx",
       "import": "./src/protected-layout.tsx"
     },
+    "./static-layout": {
+      "types": "./src/static-layout.tsx",
+      "import": "./src/static-layout.tsx"
+    },
     "./metadata": {
       "types": "./src/metadata.ts",
       "import": "./src/metadata.ts"

@@ -2,7 +2,8 @@
 
 import { searchNotesAction } from "@/lib/actions";
 import { type SortOption, splitItems } from "@/lib/grid-utils";
-import type { Folder, Note } from "@/lib/queries";
+import { useFolderView, useSort } from "@/lib/local/hooks";
+import type { Folder, Note } from "@/lib/types";
 import { unwrap } from "@jf/auth/action";
 import { Divider, FloatingActions, Grid, SearchInput, Toolbar, toolbarButtonClass } from "@jf/ui";
 import {
@@ -12,16 +13,16 @@ import {
   NotePencilIcon,
 } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
 import { useEffect, useOptimistic, useState } from "react";
+import { Breadcrumb } from "./breadcrumb";
 import { EmptyState } from "./empty-state";
 import { FolderCard } from "./folder-card";
 import { NewFolderButton } from "./new-folder-button";
 import { NoteCard } from "./note-card";
 import { OptimisticItemsContext, applyItemsAction } from "./optimistic-items";
 import { SearchResults } from "./search-results";
+import { ShellLink } from "./shell-link";
+import { Missing, SkeletonGrid } from "./view-states";
 
 // The editor (TipTap and its extensions) loads apart from the grid, which only needs the
 // previews: the grid paints without it, and it's fetched once the page is idle.
@@ -45,28 +46,16 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 
 type PanelState = { mode: "new" } | { mode: "existing"; note: Note };
 
-type Props = {
-  folders: Folder[];
-  notes: Note[];
-  sort: SortOption;
-  breadcrumb: ReactNode;
-  currentFolderId: string | null;
-  allFolders: Folder[];
-  folderEffectiveDates?: Record<string, number>;
-};
+const NO_FOLDERS: Folder[] = [];
+const NO_NOTES: Note[] = [];
 
-export function ItemsGrid({
-  folders,
-  notes,
-  sort,
-  breadcrumb,
-  currentFolderId,
-  allFolders,
-  folderEffectiveDates,
-}: Props) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+/** A folder's grid (`null`: the root), read from the device's store. */
+export function ItemsGrid({ folderId }: { folderId: string | null }) {
+  const view = useFolderView(folderId);
+  const [sort, setSort] = useSort();
+  const ready = view.status === "ready" ? view : null;
+  const allFolders = ready?.allFolders ?? NO_FOLDERS;
+  const currentFolderId = folderId;
 
   const [panel, setPanel] = useState<PanelState | null>(null);
 
@@ -80,12 +69,15 @@ export function ItemsGrid({
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Note[] | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
-  const [items, applyOptimistic] = useOptimistic({ folders, notes }, applyItemsAction);
+  const [items, applyOptimistic] = useOptimistic(
+    { folders: ready?.folders ?? NO_FOLDERS, notes: ready?.notes ?? NO_NOTES },
+    applyItemsAction
+  );
   const { pinnedItems, normalItems } = splitItems(
     items.folders,
     items.notes,
     sort,
-    folderEffectiveDates
+    ready?.folderEffectiveDates
   );
   const hasPinned = pinnedItems.length > 0;
   const isEmpty = pinnedItems.length === 0 && normalItems.length === 0;
@@ -109,31 +101,32 @@ export function ItemsGrid({
     }
   }
 
-  function handleSortChange(value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("sort", value);
-    router.replace(`${pathname}?${params.toString()}`);
-  }
+  if (view.status === "missing") return <Missing what="folder" />;
+  if (!ready) return <SkeletonGrid />;
 
   return (
     <OptimisticItemsContext value={applyOptimistic}>
       <div className="w-full px-4 pt-6 pb-floating">
-        {breadcrumb}
+        <Breadcrumb crumbs={ready.crumbs} />
 
         <Toolbar
           search={
             <SearchInput placeholder="Search notes…" onDebouncedChange={handleDebouncedSearch} />
           }
-          sort={{ value: sort, onValueChange: handleSortChange, options: SORT_OPTIONS }}
+          sort={{
+            value: sort,
+            onValueChange: (value) => setSort(value as SortOption),
+            options: SORT_OPTIONS,
+          }}
           actions={
-            <Link
+            <ShellLink
               href="/archive"
               title="Archive"
               aria-label="Archive"
               className={toolbarButtonClass()}
             >
               <ArchiveIcon size={20} />
-            </Link>
+            </ShellLink>
           }
         />
 

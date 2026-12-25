@@ -4,7 +4,6 @@ import { requireAppAccess } from "@jf/auth";
 import { ActionError, action } from "@jf/auth/action";
 import { db, folders, notes, withTransaction } from "@jf/db";
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
 import { getDescendantIds } from "./folder-utils";
 import { assertOwnFolder } from "./ownership";
 import { type Note, getAllFolders, searchNotes } from "./queries";
@@ -24,7 +23,6 @@ export const createFolder = action(async function createFolder(
     parentFolderId,
     name: name.trim(),
   });
-  revalidatePath("/", "layout");
 });
 
 export const renameFolder = action(async function renameFolder(
@@ -37,7 +35,6 @@ export const renameFolder = action(async function renameFolder(
     .update(folders)
     .set({ name: name.trim(), updatedAt: new Date() })
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
-  revalidatePath("/", "layout");
 });
 
 export const moveFolder = action(async function moveFolder(
@@ -57,7 +54,6 @@ export const moveFolder = action(async function moveFolder(
     .update(folders)
     .set({ parentFolderId: newParentFolderId, updatedAt: new Date() })
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
-  revalidatePath("/", "layout");
 });
 
 export const archiveFolder = action(async function archiveFolder(folderId: string): Promise<void> {
@@ -76,8 +72,6 @@ export const archiveFolder = action(async function archiveFolder(folderId: strin
       .set({ archivedAt: now, updatedAt: now })
       .where(and(eq(notes.userId, userId), inArray(notes.parentFolderId, folderIds)));
   });
-
-  revalidatePath("/", "layout");
 });
 
 export const restoreFolder = action(async function restoreFolder(folderId: string): Promise<void> {
@@ -123,8 +117,6 @@ export const restoreFolder = action(async function restoreFolder(folderId: strin
       .set({ archivedAt: null, updatedAt: now })
       .where(and(eq(notes.userId, userId), inArray(notes.parentFolderId, folderIds)));
   });
-
-  revalidatePath("/", "layout");
 });
 
 // ─── Note actions ─────────────────────────────────────────────────────────────
@@ -178,7 +170,6 @@ export const archiveNote = action(async function archiveNote(noteId: string): Pr
     .update(notes)
     .set({ archivedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
-  revalidatePath("/", "layout");
 });
 
 export const restoreNote = action(async function restoreNote(noteId: string): Promise<void> {
@@ -204,7 +195,6 @@ export const restoreNote = action(async function restoreNote(noteId: string): Pr
     .update(notes)
     .set({ archivedAt: null, parentFolderId: targetFolderId, updatedAt: new Date() })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
-  revalidatePath("/", "layout");
 });
 
 export const toggleNotePin = action(async function toggleNotePin(noteId: string): Promise<void> {
@@ -220,14 +210,11 @@ export const toggleNotePin = action(async function toggleNotePin(noteId: string)
     .update(notes)
     .set({ pinned: !note.pinned, updatedAt: new Date() })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
-
-  revalidatePath("/", "layout");
 });
 
 export const deleteNote = action(async function deleteNote(noteId: string): Promise<void> {
   const userId = await requireAppAccess("noter");
   await db.delete(notes).where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
-  revalidatePath("/", "layout");
 });
 
 export const updateFolderColor = action(async function updateFolderColor(
@@ -239,13 +226,11 @@ export const updateFolderColor = action(async function updateFolderColor(
     .update(folders)
     .set({ color, updatedAt: new Date() })
     .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
-  revalidatePath("/", "layout");
 });
 
 export const deleteFolder = action(async function deleteFolder(folderId: string): Promise<void> {
   const userId = await requireAppAccess("noter");
   await db.delete(folders).where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
-  revalidatePath("/", "layout");
 });
 
 export const searchNotesAction = action(async function searchNotesAction(
@@ -266,5 +251,4 @@ export const moveNote = action(async function moveNote(
     .update(notes)
     .set({ parentFolderId: newParentFolderId, updatedAt: new Date() })
     .where(and(eq(notes.id, noteId), eq(notes.userId, userId)));
-  revalidatePath("/", "layout");
 });

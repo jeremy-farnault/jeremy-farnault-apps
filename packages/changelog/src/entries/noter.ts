@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-instant-folders",
+    date: "2026-12-25",
+    kind: "improved",
+    title: "Folders open instantly",
+    description:
+      "Noter keeps a copy of your notes on your device and shows them from there: folders, the archive and your notes open at once, without waiting for the server, and the sort you pick is remembered on the device.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-faster-open",
     date: "2026-12-24",
     kind: "improved",

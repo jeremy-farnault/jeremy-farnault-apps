@@ -11,8 +11,9 @@ import {
 } from "@/components/rich-text-editor";
 import { useSaveThenRefresh } from "@/hooks/use-save-then-refresh";
 import { createNote, updateNote } from "@/lib/actions";
+import { markNoteOpen } from "@/lib/local/open-notes";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
-import type { Folder, Note } from "@/lib/queries";
+import type { Folder, Note } from "@/lib/types";
 import { unwrap } from "@jf/auth/action";
 import { TextInput } from "@jf/ui";
 import { CircleNotchIcon } from "@phosphor-icons/react";
@@ -47,6 +48,9 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
   useEffect(() => {
     noteIdRef.current = noteId;
   }, [noteId]);
+
+  // While it's open, pulls leave this note alone: the editor holds its newest text.
+  useEffect(() => (noteId ? markNoteOpen(noteId) : undefined), [noteId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: titleRef/bodyRef/noteIdRef are refs read at call time to avoid stale closures
   useEffect(() => {

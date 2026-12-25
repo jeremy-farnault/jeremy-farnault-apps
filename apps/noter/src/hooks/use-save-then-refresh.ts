@@ -1,18 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { refreshLocal } from "@/lib/local/live";
 import { useEffect, useRef } from "react";
 
 /**
- * Saves from an open note without refreshing the page each time: the editor already shows what
- * was typed. The page's server data (the grid behind the panel, the folder you go back to)
- * catches up once, when the note closes and its last save has landed.
+ * Saves from an open note without refreshing the screens each time: the editor already shows
+ * what was typed, and pulls leave an open note alone. The device's copy (the grid behind the
+ * panel, the folder you go back to) catches up once, when the note closes and its last save
+ * has landed.
  *
  * `schedule` debounces a save; `run` starts one now. A save still waiting when the note closes
  * still runs: closing never drops the last words typed.
  */
 export function useSaveThenRefresh() {
-  const router = useRouter();
   const state = useRef({
     changed: false,
     closed: false,
@@ -24,7 +24,7 @@ export function useSaveThenRefresh() {
     const s = state.current;
     if (s.closed && s.changed && s.saving === 0 && s.timer === null) {
       s.changed = false;
-      router.refresh();
+      refreshLocal();
     }
   }
 
@@ -49,7 +49,7 @@ export function useSaveThenRefresh() {
     }, ms);
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: settle reads the ref and the stable router at call time
+  // biome-ignore lint/correctness/useExhaustiveDependencies: settle reads the ref at call time
   useEffect(() => {
     // Reset on mount too: Strict Mode unmounts and remounts once in development.
     state.current.closed = false;

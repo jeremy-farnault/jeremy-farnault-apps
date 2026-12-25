@@ -1,13 +1,13 @@
 "use client";
 
 import { DEFAULT_COLOR, noteFillStyle } from "@/lib/note-utils";
-import type { Folder, Note } from "@/lib/queries";
+import type { Folder, Note } from "@/lib/types";
 import { cn, iconButtonClass, isDarkSurface } from "@jf/ui";
 import { extractPlainText, renderToHtml } from "@jf/ui/rich-text";
 import { FolderIcon, PushPinIcon } from "@phosphor-icons/react";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { NoteActionsMenu } from "./note-actions-menu";
+import { ShellLink } from "./shell-link";
 
 type Props = {
   note: Note;
@@ -118,7 +118,7 @@ export function NoteCard({
           />
         </div>
         {showFolderLink && (
-          <Link
+          <ShellLink
             href={parentFolderId ? `/${parentFolderId}` : "/"}
             onClick={(e) => {
               e.stopPropagation();
@@ -132,7 +132,7 @@ export function NoteCard({
             )}
           >
             <FolderIcon size={16} />
-          </Link>
+          </ShellLink>
         )}
       </div>
     </div>
