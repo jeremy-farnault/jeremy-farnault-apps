@@ -4,20 +4,23 @@ import { currentVoter } from "@/lib/voter";
 import { type Matchup, type ReportReason, voterService } from "@/service";
 import { VoterError } from "@/service/errors";
 
-export type VoteResult = { matchup: Matchup | null; error?: string };
+export type RecordResult = { ok: true } | { ok: false; rateLimited: true };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Votes for one side of a matchup, or skips it, and returns the next one. `clientId` is made
- * by the browser for each swipe, so a request sent twice counts once.
+ * Records a vote for one side of a matchup, or a skip. The browser has already moved on, so
+ * this only answers whether it counted; `clientId` (made per swipe) makes a resend count
+ * once. A stale matchup (a photo removed meanwhile) is dropped quietly.
  */
-export async function voteAction(
+export async function recordAction(
   matchup: Matchup,
   pick: "left" | "right" | "skip",
   clientId: string
-): Promise<VoteResult> {
-  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return { matchup };
+): Promise<RecordResult> {
+  if (!UUID.test(clientId)) return { ok: true };
   const voter = await currentVoter();
-  if (!voter) return { matchup: null };
+  if (!voter) return { ok: true };
   const service = voterService();
   const { left, right, poolSlug } = matchup;
   try {
@@ -41,11 +44,36 @@ export async function voteAction(
     }
   } catch (error) {
     if (!(error instanceof VoterError)) throw error;
-    // Too fast: keep the same matchup. A stale one (a photo removed meanwhile) moves on.
-    if (error.code === "rate_limited") return { matchup, error: error.message };
+    if (error.code === "rate_limited") return { ok: false, rateLimited: true };
   }
-  const { livingOnly } = await service.getPreferences(voter.voterId);
-  return { matchup: await service.nextMatchup(poolSlug, voter.voterId, { livingOnly }) };
+  return { ok: true };
+}
+
+/** The most pairs the browser may ask to leave out: the ones it holds and just sent. */
+const MAX_EXCLUDED = 100;
+
+/** More matchups for the browser's queue, leaving out the pairs it holds or just sent. */
+export async function moreMatchupsAction(
+  poolSlug: string,
+  livingOnly: boolean,
+  exclude: [string, string][],
+  count: number
+): Promise<Matchup[]> {
+  const voter = await currentVoter();
+  if (!voter) return [];
+  const pairs = exclude
+    .slice(-MAX_EXCLUDED)
+    .filter((p): p is [string, string] => Array.isArray(p) && p.every((id) => UUID.test(id)));
+  try {
+    return await voterService().nextMatchups(poolSlug, voter.voterId, {
+      livingOnly,
+      exclude: pairs,
+      count: Math.min(Math.max(count, 1), 5),
+    });
+  } catch (error) {
+    if (error instanceof VoterError) return [];
+    throw error;
+  }
 }
 
 /** Remembers the pool this voter votes in. */
@@ -66,18 +94,9 @@ export async function setLivingOnlyAction(livingOnly: boolean) {
 
 const VOTER_REASONS: ReportReason[] = ["inappropriate", "wrong_person", "copyright"];
 
-/** Reports a photo from a matchup, then moves on: the reporter won't see that photo again. */
-export async function reportPhotoAction(
-  matchup: Matchup,
-  photoId: string,
-  reason: ReportReason
-): Promise<VoteResult> {
+/** Reports a photo from a matchup. The browser drops the matchups showing it. */
+export async function reportPhotoAction(photoId: string, reason: ReportReason) {
   const voter = await currentVoter();
-  if (!voter || !VOTER_REASONS.includes(reason)) return { matchup };
-  const service = voterService();
-  await service.reportPhoto(voter.voterId, photoId, reason);
-  const { livingOnly } = await service.getPreferences(voter.voterId);
-  return {
-    matchup: await service.nextMatchup(matchup.poolSlug, voter.voterId, { livingOnly }),
-  };
+  if (!voter || !VOTER_REASONS.includes(reason) || !UUID.test(photoId)) return;
+  await voterService().reportPhoto(voter.voterId, photoId, reason);
 }

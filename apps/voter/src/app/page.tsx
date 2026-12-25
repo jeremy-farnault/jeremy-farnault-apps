@@ -23,7 +23,7 @@ export default async function HomePage() {
     ? (preferences.poolSlug ?? DEFAULT_POOL)
     : DEFAULT_POOL;
   const { livingOnly } = preferences;
-  const matchup = await service.nextMatchup(current, voterId, { livingOnly });
+  const queue = await service.nextMatchups(current, voterId, { livingOnly, count: 3 });
 
   return (
     <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
@@ -33,14 +33,14 @@ export default async function HomePage() {
       <p className="text-center text-sm text-(--text-subtle)">
         Who's better looking? Swipe or tap to vote.
       </p>
-      {matchup ? (
-        // Keyed by pool and filter, so switching starts from the server's fresh matchup.
-        <MatchupView key={`${current}-${livingOnly}`} initial={matchup} initialVotes={votes} />
-      ) : (
-        <p className="py-16 text-center text-(--text-subtle)">
-          Nothing left to vote on here. Check back soon.
-        </p>
-      )}
+      {/* Keyed by pool and filter, so switching starts from the server's fresh queue. */}
+      <MatchupView
+        key={`${current}-${livingOnly}`}
+        poolSlug={current}
+        livingOnly={livingOnly}
+        initialQueue={queue}
+        initialVotes={votes}
+      />
     </main>
   );
 }
