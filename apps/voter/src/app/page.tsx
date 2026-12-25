@@ -31,6 +31,7 @@ export default async function HomePage() {
         initialPool={current}
         initialLivingOnly={livingOnly}
         initialVotes={votes}
+        signedIn={voter?.anonymous === false}
       />
     </main>
   );
