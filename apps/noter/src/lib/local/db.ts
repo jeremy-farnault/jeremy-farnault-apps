@@ -38,6 +38,8 @@ export type MetaValues = {
   userId: string;
   session: SessionSnapshot;
   protocolVersion: number;
+  /** What the browser answered when asked to keep the store (`navigator.storage.persist`). */
+  storagePersisted: boolean;
 };
 
 export type MetaKey = keyof MetaValues;

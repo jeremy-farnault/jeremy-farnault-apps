@@ -229,3 +229,17 @@ describe("local queries", () => {
     expect((await localCrumbs(db, "b")).map((c) => c.id)).toEqual(["a", "b"]);
   });
 });
+
+describe("protocol upgrade", () => {
+  it("reports an upgrade the server asks for, and keeps the store", async () => {
+    const db = new NoterLocalDb(`test-upgrade-${Date.now()}`);
+    const sync = createSync(
+      db,
+      async () => new Response(JSON.stringify({ upgradeRequired: true }), { status: 409 })
+    );
+    await db.setMeta("syncCursor", "2026-12-24T00:00:00.000Z");
+    expect(await sync.pull()).toBe("upgrade-required");
+    expect(await db.getMeta("syncCursor")).toBe("2026-12-24T00:00:00.000Z");
+    await db.delete();
+  });
+});

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { folders, notes, reminders } from "@jf/db";
 import { and, eq, getTableColumns, gte, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { type PullResponse, type SyncIds, toDto } from "./sync-protocol";
+import { type PullResponse, SYNC_PROTOCOL_VERSION, type SyncIds, toDto } from "./sync-protocol";
 
 // Server side of the pull: what changed for a user since the client's last pull.
 
@@ -30,9 +30,12 @@ type IdRow = { folders: string[] | null; notes: string[] | null; reminders: stri
 export type PullParams = { since: Date | null; manifestHash: string | null };
 
 /** The query string, or why it's refused. */
-export function parsePullParams(url: URL): PullParams | { error: string } {
-  const v = url.searchParams.get("v");
-  if (v !== null && v !== "1") return { error: "Unsupported sync protocol version" };
+export function parsePullParams(
+  url: URL
+): PullParams | { error: string } | { upgradeRequired: true } {
+  // A client on another protocol (a stale shell from the worker's cache, or none named) must
+  // update before it syncs: it gets `upgradeRequired` and reloads into the current build.
+  if (url.searchParams.get("v") !== String(SYNC_PROTOCOL_VERSION)) return { upgradeRequired: true };
   const sinceRaw = url.searchParams.get("since");
   const since = sinceRaw ? new Date(sinceRaw) : null;
   if (since && Number.isNaN(since.getTime())) return { error: "Invalid since" };

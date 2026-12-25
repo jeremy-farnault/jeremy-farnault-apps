@@ -130,11 +130,12 @@ describe("parsePullParams", () => {
       since: T0,
       manifestHash: "abc",
     });
-    expect(parse("")).toEqual({ since: null, manifestHash: null });
+    expect(parse("?v=1")).toEqual({ since: null, manifestHash: null });
   });
 
-  it("refuses a bad date or another protocol version", () => {
-    expect(parse("?since=yesterday")).toEqual({ error: "Invalid since" });
-    expect(parse("?v=2")).toEqual({ error: "Unsupported sync protocol version" });
+  it("refuses a bad date, and asks another protocol version to upgrade", () => {
+    expect(parse("?v=1&since=yesterday")).toEqual({ error: "Invalid since" });
+    expect(parse("?v=2")).toEqual({ upgradeRequired: true });
+    expect(parse("")).toEqual({ upgradeRequired: true });
   });
 });

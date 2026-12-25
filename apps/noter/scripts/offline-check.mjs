@@ -246,6 +246,22 @@ try {
       })
   );
   check(cursor === fixture.body.now, "meta.syncCursor is set by the pull");
+  const persisted = await ui.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const open = indexedDB.open("noter");
+        open.onsuccess = () => {
+          const get = open.result.transaction("meta").objectStore("meta").get("storagePersisted");
+          get.onsuccess = () => resolve(get.result?.value ?? null);
+          get.onerror = () => resolve(null);
+        };
+        open.onerror = () => resolve(null);
+      })
+  );
+  check(
+    typeof persisted === "boolean",
+    `the browser was asked to keep the store (answered ${persisted})`
+  );
   check(
     (await ui.getByText("An archived note").count()) === 0,
     "archived notes stay out of the grid"
@@ -372,6 +388,25 @@ try {
     (await editor.getAttribute("contenteditable")) === "true",
     "back online after a pull, the editor takes input again"
   );
+
+  // A server on a newer sync protocol (ticket 15): the page updates and reloads by itself.
+  await ui.goto(`${base}/`);
+  await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 15_000 });
+  await app.unroute("**/api/sync/pull**");
+  await app.route("**/api/sync/pull**", (route) =>
+    route.fulfill({ status: 409, json: { upgradeRequired: true } })
+  );
+  const loads = [];
+  ui.on("load", () => loads.push(Date.now()));
+  await ui.reload();
+  await ui.waitForTimeout(3_000);
+  check(
+    loads.length >= 2,
+    "a 409 upgradeRequired from the pull reloads the page into the new build"
+  );
+  check((await ui.getByText(FIXTURE_NOTE).count()) > 0, "the store survives the upgrade reload");
+  await app.unroute("**/api/sync/pull**");
+  await app.route("**/api/sync/pull**", (route) => route.fulfill({ json: fixture.body }));
 
   // 5. The auth gate (ticket 11): with no answer from the session check, the device's session
   // keeps the app open; an answer that nobody is signed in sends the visitor to sign in.
