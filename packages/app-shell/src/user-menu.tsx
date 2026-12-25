@@ -8,8 +8,21 @@ import { clearLocalData } from "./local-data";
 /** The header's user menu, wired to the session and the shared settings. */
 export function UserMenuConnected() {
   const { data: session } = useSession();
+  return <UserMenuFor user={session?.user} />;
+}
 
-  if (!session?.user?.email) return null;
+export type MenuUser = {
+  email?: string | null | undefined;
+  name?: string | null | undefined;
+  image?: string | null | undefined;
+};
+
+/**
+ * The user menu for a user the app already holds (Noter's offline session snapshot), without
+ * reading the session itself.
+ */
+export function UserMenuFor({ user }: { user: MenuUser | null | undefined }) {
+  if (!user?.email) return null;
 
   async function handleLogout() {
     await clearLocalData();
@@ -20,9 +33,9 @@ export function UserMenuConnected() {
 
   return (
     <UserMenu
-      email={session.user.email}
-      name={session.user.name ?? undefined}
-      {...(session.user.image ? { image: session.user.image } : {})}
+      email={user.email}
+      {...(user.name ? { name: user.name } : {})}
+      {...(user.image ? { image: user.image } : {})}
       onLogout={handleLogout}
       onThemeChange={setTheme}
       loadHomeCurrency={getHomeCurrencySetting}
