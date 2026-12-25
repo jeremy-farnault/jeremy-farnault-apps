@@ -89,7 +89,8 @@ export type VisitorOutcome =
   /** `won` when `roll` fell under `chance`. */
   | { kind: 'fight'; won: boolean; chance: number; roll: number }
   | { kind: 'backedOff' }
-  | { kind: 'lent'; loan: Loan }
+  /** Let the Friend copy his homework, or not. */
+  | { kind: 'helped' }
   | { kind: 'refused' }
   /** The Cop's style check: fined when his style was under the line. */
   | { kind: 'checked'; fined: boolean }
@@ -241,8 +242,8 @@ export function careerFor(stats: Record<StatId, number>, careMistakes: number): 
 
 /** His odds of beating the Rival, from his guts and power (the balance file's weights and bounds). */
 export function fightChance(state: FuryoState): number {
-  const { gutsWeight, powerWeight, minChance, maxChance } = balance.visitors.kinds.rival.fight
-  return Math.min(maxChance, Math.max(minChance, (state.stats.guts * gutsWeight + state.stats.power * powerWeight) / 100))
+  const { base, gutsWeight, powerWeight, minChance, maxChance } = balance.visitors.kinds.rival.fight
+  return Math.min(maxChance, Math.max(minChance, (base + state.stats.guts * gutsWeight + state.stats.power * powerWeight) / 100))
 }
 
 /** What a cart costs, at the balance file's prices. */
@@ -498,12 +499,8 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
     }
     case 'backOff':
       return { ...none, outcome: { kind: 'backedOff' }, effects: kinds.rival.backOff }
-    case 'lend': {
-      const { amount, bonus, repayAfterHours } = kinds.friend.loan
-      if (state.stats.yen < amount) return 'notEnoughYen'
-      const loan: Loan = { amount, repayment: amount + bonus, lentAt: at, repayAt: at + repayAfterHours * MS_PER_HOUR }
-      return { ...none, outcome: { kind: 'lent', loan }, effects: { yen: -amount }, loan }
-    }
+    case 'help':
+      return { ...none, outcome: { kind: 'helped' }, effects: kinds.friend.help }
     case 'refuse':
       return { ...none, outcome: { kind: 'refused' }, effects: kinds.friend.refuse }
     case 'comply': {
@@ -516,7 +513,7 @@ function answer(state: FuryoState, visitor: VisitorId, response: VisitorResponse
       return { ...none, outcome: { kind: 'shared' }, effects: kinds.obaachan.effects, items: { [food]: -1 } }
     }
     case 'notToday':
-      return { ...none, outcome: { kind: 'declined' } }
+      return { ...none, outcome: { kind: 'declined' }, effects: kinds.obaachan.refuse }
     case 'accept': {
       const list = kinds.delivery.items
       const delivered: ItemId[] = []
