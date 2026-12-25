@@ -12,11 +12,16 @@ export type Recurrence =
   | { every: 'month'; day: number; time: number }
   /** Once, this many minutes after the furyo was born. */
   | { once: 'afterBirth'; minutes: number }
+  /** Once, on the `day`th day after the day he was born, at `time` (as his graduation is counted). */
+  | { once: 'onDay'; day: number; time: number }
 
 /** The first time the rule happens strictly after `after`, or null if it never will again. */
 export function nextOccurrence(rule: Recurrence, after: number, timeZone: string, bornAt: number): number | null {
   if ('once' in rule) {
-    const at = bornAt + rule.minutes * MS_PER_MINUTE
+    const at =
+      rule.once === 'onDay'
+        ? moment(localDay(bornAt, timeZone) + rule.day * MS_PER_DAY + rule.time * MS_PER_MINUTE, timeZone)
+        : bornAt + rule.minutes * MS_PER_MINUTE
     return at > after ? at : null
   }
   const today = localDay(after, timeZone)
