@@ -446,6 +446,69 @@ try {
   // The stub stays: the real route would answer 401 and sign the page out. The next pull
   // (the fixture's) brings the old title back for the checks below.
 
+  // Reminder notifications (ticket 21): a push shows; one for a reminder deleted offline, with
+  // the change still waiting, closes at once. Pushes go straight to the worker over CDP.
+  await app.grantPermissions(["notifications"], { origin: base });
+  const cdp = await app.newCDPSession(ui);
+  const registrations = new Map();
+  cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations: list }) => {
+    for (const r of list) registrations.set(r.scopeURL, r.registrationId);
+  });
+  await cdp.send("ServiceWorker.enable");
+  for (let i = 0; i < 25 && !registrations.has(`${base}/`); i++) await ui.waitForTimeout(200);
+  const pushReminder = async () => {
+    await cdp.send("ServiceWorker.deliverPushMessage", {
+      origin: base,
+      registrationId: registrations.get(`${base}/`),
+      data: JSON.stringify({
+        reminderId: fixture.ids.reminder,
+        noteId: fixture.ids.shopping,
+        title: "Buy milk",
+        body: FIXTURE_NOTE,
+        url: `/note/${fixture.ids.shopping}`,
+      }),
+    });
+    await ui.waitForTimeout(1_000);
+    return ui.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      const shown = await reg.getNotifications();
+      for (const n of shown) n.close();
+      return shown.map((n) => n.title);
+    });
+  };
+  const shown = await pushReminder();
+  check(shown.length === 1 && shown[0] === "Buy milk", "a reminder's push shows its notification");
+  // The reminder deleted on the device, the change waiting (far in the future: never sent here).
+  await ui.evaluate(
+    ({ reminderId }) =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open("noter");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("outbox", "readwrite");
+          tx.objectStore("outbox").add({
+            opId: crypto.randomUUID(),
+            entity: "reminder",
+            entityId: reminderId,
+            op: { type: "reminder.delete", id: reminderId },
+            status: "pending",
+            attempts: 0,
+            nextAttemptAt: Date.now() + 3_600_000,
+            createdAt: Date.now(),
+          });
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve(null);
+          };
+        };
+      }),
+    { reminderId: fixture.ids.reminder }
+  );
+  check(
+    (await pushReminder()).length === 0,
+    "a push for a reminder deleted on the device, not yet sent, shows nothing"
+  );
+
   // A server on a newer sync protocol (ticket 15): the page updates and reloads by itself.
   await ui.goto(`${base}/`);
   await ui.getByText(FIXTURE_NOTE).waitFor({ timeout: 15_000 });
