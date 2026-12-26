@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
 import { defaultCache } from "@serwist/next/worker";
 import { NetworkOnly, type RuntimeCaching, Serwist } from "serwist";
+import { NoterLocalDb } from "./lib/local/db";
+import { isReminderSettledLocally } from "./lib/local/push-guard";
 import { parseView } from "./lib/local/view";
 
 declare const self: ServiceWorkerGlobalScope & {
@@ -45,6 +47,22 @@ self.addEventListener("message", (event: ExtendableMessageEvent) => {
   if ((event.data as { type?: string } | null)?.type === "SKIP_WAITING") void self.skipWaiting();
 });
 
+/**
+ * Whether the device already deleted or completed this reminder offline, with the change still
+ * waiting to reach the server (ticket 21). Fails open: any error means "notify".
+ */
+async function settledLocally(reminderId?: string, noteId?: string): Promise<boolean> {
+  const db = new NoterLocalDb();
+  try {
+    return await isReminderSettledLocally(db, reminderId, noteId);
+  } catch (err) {
+    console.warn("[SW] Couldn't read the device's store, notifying anyway:", err);
+    return false;
+  } finally {
+    db.close();
+  }
+}
+
 self.addEventListener("push", (event: PushEvent) => {
   event.waitUntil(
     (async () => {
@@ -53,16 +71,30 @@ self.addEventListener("push", (event: PushEvent) => {
           title?: string;
           body?: string;
           url?: string;
+          reminderId?: string;
+          noteId?: string;
         };
         const title = data?.title ?? "Reminder";
         const body = data?.body ?? "";
         const url = data?.url ?? "/";
+        const tag = data?.reminderId ? `reminder-${data.reminderId}` : undefined;
+        // Out of date here (deleted or done offline, not yet on the server): shown silently and
+        // closed at once. Still shown, because a push that shows nothing can cost the
+        // subscription (iOS revokes it).
+        const settled = tag !== undefined && (await settledLocally(data.reminderId, data.noteId));
 
         await self.registration.showNotification(title, {
           body,
           icon: "/icons/icon-192x192.png",
           data: { url },
+          // A tag replaces the reminder's previous notification (a repeat): renotify keeps the alert.
+          ...(tag ? { tag, renotify: !settled } : {}),
+          ...(settled ? { silent: true } : {}),
         });
+        if (settled) {
+          for (const shown of await self.registration.getNotifications({ tag })) shown.close();
+          return;
+        }
 
         const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         for (const client of clients) {
