@@ -26,16 +26,21 @@ const NOTE_EDITOR_CLASS = cn(
  * `/reminder`, the insertion path `reminder-blocks.md` originally specified. The toolbar's bell
  * stays: both reach the same node with a fresh `blockId`.
  */
+/**
+ * A new reminder block's attributes: both ids at insert, so the block names its reminder row
+ * before anything is saved (Local First ticket 20).
+ */
+const newReminder = () => ({
+  type: "reminderItem",
+  attrs: { blockId: crypto.randomUUID(), reminderId: crypto.randomUUID() },
+});
+
 const REMINDER_COMMAND: SlashCommand = {
   title: "Reminder",
   keywords: ["bell", "remind", "due", "date"],
   icon: BellIcon,
   run: (editor) => {
-    editor
-      .chain()
-      .focus()
-      .insertContent({ type: "reminderItem", attrs: { blockId: crypto.randomUUID() } })
-      .run();
+    editor.chain().focus().insertContent(newReminder()).run();
   },
 };
 
@@ -75,13 +80,7 @@ export function FormattingToolbar({
     <SharedFormattingToolbar editor={editor}>
       <ToolbarButton
         active={editor.isActive("reminderItem")}
-        onClick={() =>
-          editor
-            .chain()
-            .focus()
-            .insertContent({ type: "reminderItem", attrs: { blockId: crypto.randomUUID() } })
-            .run()
-        }
+        onClick={() => editor.chain().focus().insertContent(newReminder()).run()}
         title="Add reminder"
         disabled={!noteId}
       >

@@ -72,6 +72,27 @@ describe("enqueue", () => {
     expect(await db.outbox.count()).toBe(4);
   });
 
+  it("never folds a body edit across a reminder created after it", async () => {
+    await enqueue(db, update(1, "before"));
+    await enqueue(db, {
+      type: "reminder.create",
+      id: id(5),
+      noteId: id(1),
+      blockId: "b",
+      title: "Call",
+      scheduledAt: "2026-12-27T09:00:00.000Z",
+      repeatRule: "NONE",
+    });
+    await enqueue(db, update(1, "with the reminder"));
+    await enqueue(db, update(1, "and more"));
+    const items = await db.outbox.orderBy("seq").toArray();
+    expect(items.map((i) => [i.op.type, "title" in i.op ? i.op.title : null])).toEqual([
+      ["note.update", "before"],
+      ["reminder.create", "Call"],
+      ["note.update", "and more"],
+    ]);
+  });
+
   it("merges a reminder's fields", async () => {
     await enqueue(db, { type: "reminder.update", id: id(5), fields: { title: "Call" } });
     await enqueue(db, { type: "reminder.update", id: id(5), fields: { isDone: true } });

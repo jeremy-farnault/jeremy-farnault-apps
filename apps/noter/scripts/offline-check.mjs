@@ -41,6 +41,20 @@ function pullFixture() {
     shopping: "22222222-2222-4222-8222-222222222222",
     inside: "33333333-3333-4333-8333-333333333333",
     old: "44444444-4444-4444-8444-444444444444",
+    reminder: "55555555-5555-4555-8555-555555555555",
+  };
+  const reminder = {
+    id: ids.reminder,
+    userId: "me",
+    noteId: ids.shopping,
+    blockId: "block-1",
+    title: "Buy milk",
+    scheduledAt: "2099-01-01T09:00:00.000Z",
+    repeatRule: "NONE",
+    firedAt: null,
+    isDone: false,
+    createdAt: at,
+    updatedAt: at,
   };
   return {
     ids,
@@ -53,13 +67,13 @@ function pullFixture() {
         { ...note, id: ids.inside, title: "Inside the folder", parentFolderId: ids.folder },
         { ...note, id: ids.old, title: "An archived note", archivedAt: at },
       ],
-      reminders: [],
+      reminders: [reminder],
       manifest: {
         hash: "fixture",
         ids: {
           folders: [ids.folder],
           notes: [ids.shopping, ids.inside, ids.old],
-          reminders: [],
+          reminders: [ids.reminder],
         },
       },
     },
@@ -131,7 +145,7 @@ try {
 
   // 0. Signed out (no middleware since Local First ticket 08): the API answers for itself with
   // a 401 and a JSON body, and the pages send you to sign in without any of your data.
-  for (const path of ["/api/sync/pull", "/api/reminders", "/api/search?q=x"]) {
+  for (const path of ["/api/sync/pull", "/api/search?q=x"]) {
     const res = await fetch(`${base}${path}`, { redirect: "manual" });
     const body = await res.text();
     check(res.status === 401 && body.includes("Unauthorized"), `${path} signed out is a 401 JSON`);
@@ -220,7 +234,6 @@ try {
     (route) => route.abort()
   );
   await app.route("**/api/sync/pull**", (route) => route.fulfill({ json: fixture.body }));
-  await app.route("**/api/reminders", (route) => route.fulfill({ json: [] }));
   // The server's search answers with the note inside the folder, whatever the query: seeing it
   // proves the server's results replace the device's.
   await app.route("**/api/search?**", (route) => route.fulfill({ json: [fixture.body.notes[1]] }));
@@ -373,6 +386,15 @@ try {
     "offline, search finds notes on the device and says so"
   );
   await uiShot("12-offline-search");
+
+  // Offline the bell lists reminders from the device (ticket 20): no request of its own.
+  await ui.getByRole("button", { name: "Reminders" }).click();
+  await ui.getByText("Buy milk").waitFor({ timeout: 10_000 });
+  check(
+    (await ui.getByText("Upcoming").count()) === 1,
+    "offline, the bell lists the device's reminders"
+  );
+  await ui.keyboard.press("Escape");
 
   // Offline everything stays editable (ticket 19): an edit is saved on the device, waits in
   // the outbox, and goes once the connection is back. No push stub yet: context routes answer

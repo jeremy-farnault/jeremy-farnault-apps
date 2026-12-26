@@ -29,7 +29,9 @@ function coalesce(older: Op, newer: Op): Op {
  * Queues a change, in the same transaction as the caller's local write when called inside one.
  * When the newest queued change for the same row is a waiting one of the same kind (two edits
  * of a note's text, two renames), the new one replaces it: twenty keystrokes send one update.
- * Never across a move, an archive, a create or a delete, and never into one already on its way.
+ * Never across a move, an archive, a create or a delete, never into one already on its way, and
+ * never across a later create of any row: a note's body that names a reminder must reach the
+ * server after the reminder's create, not jump ahead of it.
  */
 export async function enqueue(db: NoterLocalDb, op: Op, now = Date.now()): Promise<OutboxItem> {
   return db.transaction("rw", db.outbox, async () => {
@@ -40,7 +42,8 @@ export async function enqueue(db: NoterLocalDb, op: Op, now = Date.now()): Promi
       last &&
       last.status === "pending" &&
       last.op.type === op.type &&
-      UPDATE_CLASS.has(op.type)
+      UPDATE_CLASS.has(op.type) &&
+      !(await createdSince(db, last.seq ?? 0))
     ) {
       const merged = { ...last, op: coalesce(last.op, op) };
       await db.outbox.put(merged);
@@ -59,6 +62,12 @@ export async function enqueue(db: NoterLocalDb, op: Op, now = Date.now()): Promi
     const seq = await db.outbox.add(item);
     return seq === undefined ? item : { ...item, seq };
   });
+}
+
+/** Whether any row was created by an op queued after `seq`. */
+async function createdSince(db: NoterLocalDb, seq: number): Promise<boolean> {
+  const later = await db.outbox.where("seq").above(seq).toArray();
+  return later.some((item) => item.op.type.endsWith(".create"));
 }
 
 export type OutboxCounts = { pending: number; failed: number };

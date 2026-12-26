@@ -19,14 +19,14 @@ const DEBOUNCE_MS = 300;
  */
 export function useNoteAutosave(note: Note | null, parentFolderId: string | null) {
   const id = useRef(note?.id ?? crypto.randomUUID()).current;
-  const [created, setCreated] = useState(note !== null);
+
   const [title, setTitle] = useState(note?.title ?? "");
   const [body, setBody] = useState(note?.body ?? "");
   const [color, setColor] = useState(note?.backgroundColor ?? DEFAULT_COLOR);
 
   const latest = useRef({ title, body, color });
   latest.current = { title, body, color };
-  const createdRef = useRef(created);
+  const createdRef = useRef(note !== null);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -44,7 +44,6 @@ export function useNoteAutosave(note: Note | null, parentFolderId: string | null
         if (!title.trim() && !body.trim()) return;
         await mutate().createNote({ ...fields, parentFolderId }, id);
         createdRef.current = true;
-        setCreated(true);
         toast.success("Note created");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to save note");
@@ -84,8 +83,8 @@ export function useNoteAutosave(note: Note | null, parentFolderId: string | null
   useEffect(() => markNoteOpen(id), [id]);
 
   return {
-    /** Null until the note exists (reminders need a note to hang on). */
-    noteId: created ? id : null,
+    /** The note's id, chosen before it exists: its first words (or a reminder) create it. */
+    id,
     title,
     setTitle,
     body,
