@@ -147,7 +147,7 @@ describe("flush failures", () => {
   });
 
   it("a 5xx backs off, then sends the same ops in the same order", async () => {
-    let clock = 1_000_000;
+    const clock = 1_000_000;
     await enqueue(db, createNote(1));
     await enqueue(db, createNote(2));
     const server = scripted(json({ error: "down" }, 503), allOk);
@@ -158,8 +158,8 @@ describe("flush failures", () => {
     expect(waiting[0]?.nextAttemptAt).toBe(clock + 30_000);
     expect(await flusher.flush()).toBe("backoff");
     expect(server.batches).toHaveLength(1);
-    clock += 30_000;
-    expect(await flusher.flush()).toBe("done");
+    // Back online: a forced flush doesn't wait for the backoff.
+    expect(await flusher.flush(true)).toBe("done");
     expect(server.batches[1]?.map((e) => e.op.id)).toEqual([id(1), id(2)]);
     expect(server.batches[1]?.map((e) => e.opId)).toEqual(server.batches[0]?.map((e) => e.opId));
   });

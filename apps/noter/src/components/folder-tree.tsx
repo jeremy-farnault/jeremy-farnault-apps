@@ -9,7 +9,6 @@ type Props = {
   folders: FolderNode[];
   currentParentFolderId: string | null;
   onPick: (folderId: string | null) => void;
-  isPending: boolean;
 };
 
 type TreeNodeProps = {
@@ -18,17 +17,9 @@ type TreeNodeProps = {
   depth: number;
   currentParentFolderId: string | null;
   onPick: (folderId: string | null) => void;
-  isPending: boolean;
 };
 
-function TreeNode({
-  node,
-  allFolders,
-  depth,
-  currentParentFolderId,
-  onPick,
-  isPending,
-}: TreeNodeProps) {
+function TreeNode({ node, allFolders, depth, currentParentFolderId, onPick }: TreeNodeProps) {
   const children = allFolders.filter((f) => f.parentFolderId === node.id);
   const isCurrent = node.id === currentParentFolderId;
 
@@ -37,7 +28,6 @@ function TreeNode({
       <button
         type="button"
         onClick={() => onPick(node.id)}
-        disabled={isPending}
         style={{ paddingLeft: `${12 + (depth - 1) * 16}px` }}
         className="w-full flex items-center gap-1.5 rounded-control pr-3 py-2 text-left text-sm text-(--text) hover:bg-(--surface-150) disabled:opacity-50 transition-colors"
       >
@@ -55,14 +45,13 @@ function TreeNode({
           depth={depth + 1}
           currentParentFolderId={currentParentFolderId}
           onPick={onPick}
-          isPending={isPending}
         />
       ))}
     </>
   );
 }
 
-export function FolderTree({ folders, currentParentFolderId, onPick, isPending }: Props) {
+export function FolderTree({ folders, currentParentFolderId, onPick }: Props) {
   const roots = folders.filter((f) => f.parentFolderId === null);
   const isHomeActive = currentParentFolderId === null;
 
@@ -71,7 +60,6 @@ export function FolderTree({ folders, currentParentFolderId, onPick, isPending }
       <button
         type="button"
         onClick={() => onPick(null)}
-        disabled={isPending}
         className="w-full flex items-center gap-1.5 rounded-control px-3 py-2 text-left text-sm text-(--text) hover:bg-(--surface-150) disabled:opacity-50 transition-colors"
       >
         <span className="flex-1">Home</span>
@@ -87,7 +75,6 @@ export function FolderTree({ folders, currentParentFolderId, onPick, isPending }
           depth={1}
           currentParentFolderId={currentParentFolderId}
           onPick={onPick}
-          isPending={isPending}
         />
       ))}
     </div>

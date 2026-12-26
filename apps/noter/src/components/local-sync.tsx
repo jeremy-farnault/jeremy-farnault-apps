@@ -16,7 +16,8 @@ const FLUSH_EVERY_MS = 30 * 1000;
 export function LocalSync() {
   useEffect(() => {
     // Changes first, so the pull that follows already has them.
-    const sync = () => void flushNow().finally(() => void pullNow());
+    // Back online or back in the app: waiting changes go now, whatever their backoff said.
+    const sync = () => void flushNow(true).finally(() => void pullNow());
     const onVisible = () => {
       if (document.visibilityState === "visible") sync();
     };

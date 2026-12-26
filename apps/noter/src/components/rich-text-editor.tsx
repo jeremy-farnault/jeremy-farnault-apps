@@ -12,7 +12,6 @@ import {
   useRichTextEditor,
 } from "@jf/ui/components/rich-text-editor";
 import { BellIcon } from "@phosphor-icons/react";
-import { OfflineLock } from "./offline-lock";
 import { ReminderItemExtension } from "./reminder-item-node";
 
 export { EditorCharacterCount, RichTextEditor };
@@ -73,23 +72,21 @@ export function FormattingToolbar({
   if (!editor) return null;
 
   return (
-    <OfflineLock>
-      <SharedFormattingToolbar editor={editor}>
-        <ToolbarButton
-          active={editor.isActive("reminderItem")}
-          onClick={() =>
-            editor
-              .chain()
-              .focus()
-              .insertContent({ type: "reminderItem", attrs: { blockId: crypto.randomUUID() } })
-              .run()
-          }
-          title="Add reminder"
-          disabled={!noteId}
-        >
-          <BellIcon size={14} />
-        </ToolbarButton>
-      </SharedFormattingToolbar>
-    </OfflineLock>
+    <SharedFormattingToolbar editor={editor}>
+      <ToolbarButton
+        active={editor.isActive("reminderItem")}
+        onClick={() =>
+          editor
+            .chain()
+            .focus()
+            .insertContent({ type: "reminderItem", attrs: { blockId: crypto.randomUUID() } })
+            .run()
+        }
+        title="Add reminder"
+        disabled={!noteId}
+      >
+        <BellIcon size={14} />
+      </ToolbarButton>
+    </SharedFormattingToolbar>
   );
 }

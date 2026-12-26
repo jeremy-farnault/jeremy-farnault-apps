@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-edit-offline",
+    date: "2026-12-26",
+    kind: "new",
+    title: "Edit your notes offline",
+    description:
+      "Everything in Noter now works without a connection: write and edit notes, create and move folders, pin, colour, archive and set reminders. Changes show at once, are kept on your device, even if you close the tab, and are saved to your account as soon as you're back online. Anything the server refuses is never lost: it waits behind a warning in the header, to retry or discard.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-read-offline",
     date: "2026-12-25",
     kind: "new",
