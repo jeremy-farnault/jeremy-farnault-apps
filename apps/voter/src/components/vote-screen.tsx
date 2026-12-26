@@ -12,9 +12,8 @@ import { photoUrl } from "@/lib/photo-url";
 import type { Matchup, ReportReason } from "@/service";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { LivingOnlyToggle } from "./living-only-toggle";
 import { MatchupView, type Pick } from "./matchup-view";
-import { PoolPicker } from "./pool-picker";
+import { PoolChip } from "./pool-chip";
 
 /** Matchups each pool keeps ready, and the level below which it fetches more. */
 const QUEUE_SIZE = 3;
@@ -194,11 +193,13 @@ export function VoteScreen({
 
   return (
     <>
-      <PoolPicker pools={pools} current={pool} onChoose={choosePool} />
-      <LivingOnlyToggle checked={livingOnly} onChange={toggleLiving} />
-      <p className="text-center text-sm text-(--text-subtle)">
-        Who's better looking? Swipe or tap to vote.
-      </p>
+      <PoolChip
+        pools={pools}
+        current={pool}
+        livingOnly={livingOnly}
+        onChoose={choosePool}
+        onLivingOnly={toggleLiving}
+      />
       <MatchupView
         matchup={queue[0]}
         exhausted={isExhausted}

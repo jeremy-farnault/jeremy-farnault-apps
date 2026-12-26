@@ -43,13 +43,35 @@
   --photo-backdrop: #000000;
 }
 
-/* A card on the page: opaque and softly raised. */
-@utility voter-card {
-  background-color: var(--lift-100);
-  box-shadow: var(--shadow-raised);
+/*
+ * Plain classes, not @utility: this file isn't run through Tailwind, so @utility would reach
+ * the browser untouched and do nothing. In the components layer, so Tailwind's utilities
+ * (hover states, card-hover-lift) still win over them.
+ */
+@layer components {
+  /* A card on the page: opaque and softly raised. */
+  .voter-card {
+    background-color: var(--lift-100);
+    box-shadow: var(--shadow-raised);
+  }
+
+  /* A well set into the page: segmented-control tracks, placeholders, skeletons. */
+  .voter-well {
+    background-color: var(--surface-sunken);
+  }
 }
 
-/* A well set into the page: segmented-control tracks, placeholders, skeletons. */
-@utility voter-well {
-  background-color: var(--surface-sunken);
+/* Bottom sheets slide up; with reduced motion they just appear. */
+@keyframes voter-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.voter-sheet[open] {
+  animation: voter-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .voter-sheet[open] {
+    animation: none;
+  }
 }

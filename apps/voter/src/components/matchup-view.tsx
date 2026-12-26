@@ -12,6 +12,12 @@ const SWIPE_DISTANCE = 60;
 
 export type Pick = "left" | "right" | "skip";
 
+/**
+ * How tall a card is: the screen left under the header, the tabs, the pool chip and the row
+ * below the cards, so both photos are fully visible without scrolling.
+ */
+export const CARD_HEIGHT = "h-[calc(100dvh-15rem)] min-h-80 max-h-[44rem]";
+
 const keyOf = (m: Matchup) => [m.left.personId, m.right.personId].sort().join(":");
 
 /**
@@ -54,7 +60,7 @@ export function MatchupView({
   return (
     <div className="flex w-full flex-col items-center gap-3">
       <div
-        className={`grid w-full touch-pan-y grid-cols-2 gap-3 transition-opacity ${
+        className={`grid w-full touch-pan-y grid-cols-2 gap-2.5 transition-opacity ${
           paused ? "opacity-60" : ""
         }`}
         onPointerDown={(event) => {
@@ -89,12 +95,14 @@ export function MatchupView({
           disabled={paused}
         />
       </div>
-      <Button variant="ghost" size="sm" onClick={() => onPick("skip")} disabled={paused}>
-        Skip
-      </Button>
-      <p className="text-xs text-(--text-subtle)">
-        You've cast {votes} vote{votes === 1 ? "" : "s"}
-      </p>
+      <div className="flex w-full items-center justify-between px-1">
+        <p className="text-xs text-(--text-subtle)">
+          {votes} vote{votes === 1 ? "" : "s"} cast
+        </p>
+        <Button variant="ghost" size="sm" onClick={() => onPick("skip")} disabled={paused}>
+          Skip this pair
+        </Button>
+      </div>
     </div>
   );
 }
@@ -104,7 +112,7 @@ function LoadingState() {
   return (
     <div className="grid w-full grid-cols-2 gap-3" aria-busy="true">
       {[0, 1].map((i) => (
-        <div key={i} className="aspect-[3/4] w-full animate-pulse rounded-card voter-well" />
+        <div key={i} className={`${CARD_HEIGHT} w-full animate-pulse rounded-card voter-well`} />
       ))}
     </div>
   );
@@ -129,54 +137,62 @@ function Card({
 }) {
   const [reporting, setReporting] = useState(false);
   return (
-    <figure className="flex flex-col gap-1.5">
+    <figure
+      className={`relative ${CARD_HEIGHT} overflow-hidden rounded-card bg-(--photo-backdrop) card-raised`}
+    >
       <button
         type="button"
         onClick={onPick}
         disabled={disabled}
         aria-label={`Vote for ${side.name}`}
-        className="overflow-hidden rounded-card bg-(--photo-backdrop) card-raised focus-visible:outline-2 focus-visible:outline-(--primary)"
+        className="absolute inset-0 h-full w-full focus-visible:outline-2 focus-visible:outline-(--primary) focus-visible:-outline-offset-2"
       >
         <Photo
           width={500}
           src={side.photo.url}
           alt={side.name}
           draggable={false}
-          className="aspect-[3/4] w-full select-none object-cover"
+          className="h-full w-full select-none object-cover"
         />
       </button>
-      <figcaption className="relative flex flex-col px-1">
-        <button
-          type="button"
-          onClick={() => setReporting((r) => !r)}
-          aria-label={`Report this photo of ${side.name}`}
-          className="absolute top-0.5 right-0 text-(--text-subtle) hover:text-(--text)"
+      <button
+        type="button"
+        onClick={() => setReporting((r) => !r)}
+        aria-label={`Report this photo of ${side.name}`}
+        aria-expanded={reporting}
+        className="absolute top-2 right-2 rounded-full bg-black/35 p-1.5 text-white/85 backdrop-blur-sm hover:text-white"
+      >
+        <FlagIcon size={14} />
+      </button>
+      {/* The name on the photo, over a scrim so it reads on any picture, in both themes. */}
+      <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-(image:--photo-scrim) px-3 pt-10 pb-2.5 text-white">
+        <Link
+          href={`/people/${side.personId}`}
+          className="pointer-events-auto self-start text-base leading-tight font-semibold drop-shadow-sm hover:underline"
         >
-          <FlagIcon size={14} />
-        </button>
-        <Link href={`/people/${side.personId}`} className="pr-5 font-semibold hover:underline">
           {side.name}
         </Link>
-        <span className="truncate pr-5 text-xs text-(--text-subtle)">{side.photo.credit}</span>
-        {reporting && (
-          <span className="mt-1 flex flex-wrap gap-1">
-            {REASONS.map((r) => (
-              <Button
-                key={r.reason}
-                size="sm"
-                variant="outline"
-                disabled={disabled}
-                onClick={() => {
-                  setReporting(false);
-                  onReport(r.reason);
-                }}
-              >
-                {r.label}
-              </Button>
-            ))}
-          </span>
-        )}
+        <span className="truncate text-[10px] text-white/60">{side.photo.credit}</span>
       </figcaption>
+      {reporting && (
+        <div className="absolute inset-x-2 top-11 flex flex-col gap-1.5 rounded-control bg-(--surface-raised) p-2 shadow-(--shadow-lifted)">
+          <span className="px-1 text-xs text-(--text-muted)">Report this photo</span>
+          {REASONS.map((r) => (
+            <Button
+              key={r.reason}
+              size="sm"
+              variant="outline"
+              disabled={disabled}
+              onClick={() => {
+                setReporting(false);
+                onReport(r.reason);
+              }}
+            >
+              {r.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </figure>
   );
 }
