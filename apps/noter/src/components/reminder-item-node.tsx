@@ -2,6 +2,7 @@
 
 import { usePushSubscription } from "@/hooks/use-push-subscription";
 import { mutate } from "@/lib/local/live";
+import { useLocalReminder } from "@/lib/local/reminders";
 import type { RepeatRule } from "@/lib/sync-protocol";
 import { DatePicker, Select, SelectItem, TimeInput, cn, iconButtonClass } from "@jf/ui";
 import { BellIcon, CheckIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
@@ -20,77 +21,66 @@ function toTimeStr(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+type ReminderAttrs = {
+  blockId: string;
+  reminderId: string | null;
+  title: string;
+  scheduledAt: string | null;
+  repeatRule: RepeatRule;
+  isDone: boolean;
+};
+
 function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }: NodeViewProps) {
-  const { blockId, reminderId, title, scheduledAt, repeatRule, isDone } = node.attrs as {
-    blockId: string;
-    reminderId: string | null;
-    title: string;
-    scheduledAt: string | null;
-    repeatRule: RepeatRule;
-    isDone: boolean;
-  };
+  const attrs = node.attrs as ReminderAttrs;
+  const { blockId } = attrs;
   const noteId: string = (extension as { options: { noteId: string } }).options.noteId;
+
+  // The reminder row is the truth (Local First ticket 20). The block's attributes are only a
+  // cache, written for previews (renderToHtml) and shown while the store answers.
+  const row = useLocalReminder(attrs.reminderId, noteId, blockId);
+  const isDraft = row === null && !attrs.scheduledAt; // inserted, never saved
+  const isGone = row === null && !!attrs.scheduledAt; // saved once, the row is gone
+  const reminderId = row?.id ?? null;
+  const title = row ? row.title : attrs.title;
+  const scheduledAt = row ? row.scheduledAt.toISOString() : attrs.scheduledAt;
+  const repeatRule: RepeatRule = row ? row.repeatRule : (attrs.repeatRule ?? "NONE");
+  const isDone = row ? row.isDone : attrs.isDone;
 
   const { requestPushSubscription } = usePushSubscription();
 
   const initialDateTime = scheduledAt ? new Date(scheduledAt) : new Date();
 
-  const [pickerOpen, setPickerOpen] = useState(!scheduledAt);
+  const [pickerOpen, setPickerOpen] = useState(!attrs.scheduledAt);
   const [localTitle, setLocalTitle] = useState<string>(title ?? "");
-  const [localRepeat, setLocalRepeat] = useState<RepeatRule>(repeatRule ?? "NONE");
+  const [localRepeat, setLocalRepeat] = useState<RepeatRule>(repeatRule);
   const [localDate, setLocalDate] = useState<string>(toISODate(initialDateTime));
   const [localTime, setLocalTime] = useState<string>(toTimeStr(initialDateTime));
 
   async function handleConfirm(date: Date) {
-    const isoString = date.toISOString();
-
-    if (!reminderId) {
-      try {
-        const reminder = await mutate().createReminder({
-          noteId,
-          blockId,
-          title: localTitle || "Reminder",
-          scheduledAt: date,
-          repeatRule: localRepeat,
-        });
-        updateAttributes({
-          reminderId: reminder.id,
-          title: localTitle || "Reminder",
-          scheduledAt: isoString,
-          repeatRule: localRepeat,
-        });
-        setPickerOpen(false);
+    const fields = { title: localTitle || "Reminder", scheduledAt: date, repeatRule: localRepeat };
+    // The block first, with no await before it: whatever happens next, it names its row. The
+    // row is written and queued right after, before the note's body (which saves on a debounce).
+    const id = reminderId ?? attrs.reminderId ?? crypto.randomUUID();
+    updateAttributes({ ...fields, reminderId: id, scheduledAt: date.toISOString() });
+    setPickerOpen(false);
+    try {
+      if (row) {
+        await mutate().updateReminder(row.id, fields);
+      } else {
+        await mutate().createReminder({ noteId, blockId, ...fields }, id);
         requestPushSubscription();
-      } catch {
-        toast.error("Failed to save reminder");
-        deleteNode();
       }
-    } else {
-      try {
-        await mutate().updateReminder(reminderId, {
-          title: localTitle || "Reminder",
-          scheduledAt: date,
-          repeatRule: localRepeat,
-        });
-      } catch {
-        toast.error("Failed to save reminder");
-        return;
-      }
-      updateAttributes({
-        title: localTitle || "Reminder",
-        scheduledAt: isoString,
-        repeatRule: localRepeat,
-      });
-      setPickerOpen(false);
+    } catch {
+      toast.error("Failed to save reminder");
     }
   }
 
   function handleCancel() {
-    if (!reminderId) {
+    if (isDraft) {
       deleteNode();
     } else {
       setLocalTitle(title ?? "");
-      setLocalRepeat(repeatRule ?? "NONE");
+      setLocalRepeat(repeatRule);
       setPickerOpen(false);
     }
   }
@@ -111,14 +101,38 @@ function ReminderItemNodeView({ node, updateAttributes, deleteNode, extension }:
   }
 
   async function handleDelete() {
-    if (reminderId) await mutate().deleteReminder(reminderId);
     deleteNode();
+    if (reminderId) await mutate().deleteReminder(reminderId);
   }
 
   async function handleToggleDone() {
+    if (!reminderId) return;
     const next = !isDone;
-    if (reminderId) await mutate().updateReminder(reminderId, { isDone: next });
     updateAttributes({ isDone: next });
+    await mutate().updateReminder(reminderId, { isDone: next });
+  }
+
+  if (isGone) {
+    return (
+      <NodeViewWrapper>
+        <div className="flex items-center gap-2 rounded-card border border-(--border) bg-(--surface-100) px-3 py-2 text-sm opacity-50">
+          <BellIcon size={14} className="shrink-0 text-(--text-muted)" />
+          <span className="flex-1 truncate text-(--text-subtle)">Reminder deleted</span>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              deleteNode();
+            }}
+            className={iconButtonClass()}
+            title="Remove"
+            aria-label="Remove"
+          >
+            <XIcon size={14} />
+          </button>
+        </div>
+      </NodeViewWrapper>
+    );
   }
 
   const formattedDate = scheduledAt

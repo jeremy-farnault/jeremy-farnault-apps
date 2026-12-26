@@ -1,23 +1,18 @@
 "use client";
 
-import { mutate } from "@/lib/local/live";
+import { mutate, pullNow } from "@/lib/local/live";
+import { type OpenReminder, useOpenReminders } from "@/lib/local/reminders";
 import { cn, iconButtonClass } from "@jf/ui";
 import { BellIcon, CheckIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { ShellLink } from "./shell-link";
 
-type ReminderItem = {
-  id: string;
-  noteId: string;
-  title: string;
-  scheduledAt: string;
-  repeatRule: string;
-  noteTitle: string | null;
-};
+type ReminderItem = OpenReminder;
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
+function formatDate(date: Date): string {
+  return date.toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -54,54 +49,45 @@ function ReminderRow({ item, onDone, onClose }: ReminderRowProps) {
 
 export function RemindersBell() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<ReminderItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  // The device's reminders, live: a change anywhere in the app shows here at once, offline too.
+  const items = useOpenReminders();
 
-  const fetchReminders = useCallback(() => {
-    setLoading(true);
-    setError(false);
-    fetch("/api/reminders")
-      .then((r) => r.json())
-      .then((data) => setItems(data))
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
+  // A pull brings the server's changes (a reminder fired, another device): on mount, every
+  // 5 minutes, when the list opens, and when a notification arrives.
+  useEffect(() => {
+    void pullNow();
+    const interval = setInterval(() => void pullNow(), 5 * 60 * 1000);
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
-    fetchReminders();
-    const interval = setInterval(fetchReminders, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [fetchReminders]);
-
-  useEffect(() => {
-    if (!open) return;
-    fetchReminders();
-  }, [open, fetchReminders]);
+    if (open) void pullNow();
+  }, [open]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
 
     function onMessage(event: MessageEvent) {
-      if (event.data?.type === "REMINDER_RECEIVED") {
-        fetchReminders();
-      }
+      if (event.data?.type === "REMINDER_RECEIVED") void pullNow();
     }
 
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [fetchReminders]);
+  }, []);
 
   async function markDone(id: string) {
-    await mutate().updateReminder(id, { isDone: true });
-    setItems((prev) => prev.filter((r) => r.id !== id));
+    try {
+      await mutate().updateReminder(id, { isDone: true });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
+    }
   }
 
   const { due, upcoming } = useMemo(() => {
     const now = new Date();
     return {
-      due: items.filter((r) => new Date(r.scheduledAt) <= now),
-      upcoming: items.filter((r) => new Date(r.scheduledAt) > now),
+      due: items.filter((r) => r.scheduledAt <= now),
+      upcoming: items.filter((r) => r.scheduledAt > now),
     };
   }, [items]);
   const hasDue = due.length > 0;
@@ -138,15 +124,9 @@ export function RemindersBell() {
         >
           <p className="mb-3 text-sm font-semibold text-(--text)">Reminders</p>
 
-          {loading && <p className="text-sm text-(--text-subtle)">Loading…</p>}
+          {items.length === 0 && <p className="text-sm text-(--text-subtle)">No reminders</p>}
 
-          {!loading && error && <p className="text-sm text-(--error)">Failed to load reminders</p>}
-
-          {!loading && !error && items.length === 0 && (
-            <p className="text-sm text-(--text-subtle)">No reminders</p>
-          )}
-
-          {!loading && due.length > 0 && (
+          {due.length > 0 && (
             <section>
               <p className="mb-1 text-xs font-medium text-(--error)">Due</p>
               {due.map((r) => (
@@ -155,11 +135,9 @@ export function RemindersBell() {
             </section>
           )}
 
-          {!loading && due.length > 0 && upcoming.length > 0 && (
-            <div className="my-3 h-px bg-(--border)" />
-          )}
+          {due.length > 0 && upcoming.length > 0 && <div className="my-3 h-px bg-(--border)" />}
 
-          {!loading && upcoming.length > 0 && (
+          {upcoming.length > 0 && (
             <section>
               <p className="mb-1 text-xs font-medium text-(--text-muted)">Upcoming</p>
               {upcoming.map((r) => (

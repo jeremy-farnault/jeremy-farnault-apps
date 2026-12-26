@@ -18,11 +18,8 @@ type Props = {
 };
 
 export function NotePanel({ note, parentFolderId, onClose }: Props) {
-  const { noteId, title, setTitle, setBody, color, setColor } = useNoteAutosave(
-    note,
-    parentFolderId
-  );
-  const editor = useNoteEditor(note?.body ?? null, setBody, note?.id ?? "");
+  const { id, title, setTitle, setBody, color, setColor } = useNoteAutosave(note, parentFolderId);
+  const editor = useNoteEditor(note?.body ?? null, setBody, id);
 
   const content = (
     <div className="flex flex-col gap-4 flex-1 min-h-0">
@@ -40,7 +37,7 @@ export function NotePanel({ note, parentFolderId, onClose }: Props) {
         className="h-full overflow-y-auto sm:h-auto sm:min-h-[200px]"
       />
       <div className="shrink-0 flex flex-col gap-4">
-        <FormattingToolbar editor={editor} noteId={noteId ?? ""} />
+        <FormattingToolbar editor={editor} noteId={id} />
         <ColorPicker value={color} onChange={setColor} />
         {/* Its own row in the modal's bottom-right corner, clear of the colour swatches. */}
         <div className="flex items-center justify-end gap-2">
