@@ -31,6 +31,7 @@ export function MatchupView({
   exhausted,
   paused,
   votes,
+  verdict,
   onPick,
   onReport,
 }: {
@@ -38,6 +39,8 @@ export function MatchupView({
   exhausted: boolean;
   paused: boolean;
   votes: number;
+  /** The crowd's verdict on the pair just voted on; hidden while dragging the next one. */
+  verdict: { text: string; id: string } | null;
   onPick: (side: Pick) => void;
   onReport: (photoId: string, reason: ReportReason) => void;
 }) {
@@ -89,7 +92,15 @@ export function MatchupView({
   };
 
   return (
-    <div className="flex w-full flex-col items-center gap-3">
+    <div className="relative flex w-full flex-col items-center gap-3">
+      {verdict && !drag && (
+        <output
+          key={verdict.id}
+          className="voter-verdict pointer-events-none absolute top-3 z-10 rounded-full bg-black/70 px-4 py-2 text-sm font-semibold text-white shadow-(--shadow-lifted) backdrop-blur-sm"
+        >
+          {verdict.text}
+        </output>
+      )}
       <div
         className={`grid w-full touch-pan-y grid-cols-2 gap-2.5 ${paused ? "opacity-60" : ""}`}
         style={motion.pair}

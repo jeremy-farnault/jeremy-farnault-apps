@@ -75,3 +75,27 @@
     animation: none;
   }
 }
+
+/* The crowd's verdict after a vote: drops in, then fades out before it's removed. */
+@keyframes voter-verdict {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.voter-verdict {
+  animation: voter-verdict 1500ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voter-verdict {
+    animation: none;
+  }
+}

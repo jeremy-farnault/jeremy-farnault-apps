@@ -194,6 +194,8 @@ export interface Matchup {
   poolSlug: string;
   left: MatchupSide;
   right: MatchupSide;
+  /** How everyone has voted on this pair in this pool so far: votes for each side. */
+  verdict: { left: number; right: number };
 }
 
 /** Who's voting: a signed-in user, or an anonymous device (rate-limited). */
@@ -356,6 +358,8 @@ export function createVoterService({
       photos: LivePhoto[];
     }[];
     seen: [string, string][];
+    /** Every pair voted on in the pool: [winner, loser, votes]. */
+    tallies: [string, string, number][];
   }
 
   /**
@@ -394,7 +398,17 @@ export function createVoterService({
             select json_build_array(${skip.leftId}, ${skip.rightId})
             from ${skip} where ${skip.voterId} = ${voterId} and ${skip.poolId} = ${pool.id}
           ) judged
-        ), '[]') as seen
+        ), '[]') as seen,
+        -- Votes per pair in the pool, for the crowd's verdict after each vote. Grouped over
+        -- the pool's votes; revisit if a pool gets very many.
+        coalesce((
+          select json_agg(json_build_array(t.winner_id, t.loser_id, t.votes))
+          from (
+            select ${vote.winnerId} as winner_id, ${vote.loserId} as loser_id, count(*)::int as votes
+            from ${vote} where ${vote.poolId} = ${pool.id}
+            group by ${vote.winnerId}, ${vote.loserId}
+          ) t
+        ), '[]') as tallies
       from ${pool}
       ${poolSlug === undefined ? sql`` : sql`where ${pool.slug} = ${poolSlug}`}
     `);
@@ -404,6 +418,10 @@ export function createVoterService({
   /** Up to `count` matchups from a pool's candidates, never a seen or excluded pair. */
   function buildQueue(row: PoolQueueRow, count: number, exclude: [string, string][]) {
     const seen = new Set([...row.seen, ...exclude].map(([a, b]) => pairKey(a, b)));
+    const wins = new Map(
+      row.tallies.map(([winner, loser, votes]) => [`${winner}>${loser}`, votes])
+    );
+    const winsOver = (a: string, b: string) => wins.get(`${a}>${b}`) ?? 0;
     const shownPhoto = (photos: LivePhoto[]) => {
       const picked = weightedPick(photos, photoWeight, random);
       return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : null;
@@ -423,7 +441,15 @@ export function createVoterService({
         deceased: c.deceased,
         photo: shown,
       });
-      matchups.push({ poolSlug: row.slug, left: side(a, photoA), right: side(b, photoB) });
+      matchups.push({
+        poolSlug: row.slug,
+        left: side(a, photoA),
+        right: side(b, photoB),
+        verdict: {
+          left: winsOver(a.personId, b.personId),
+          right: winsOver(b.personId, a.personId),
+        },
+      });
     }
     return matchups;
   }

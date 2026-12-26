@@ -9,6 +9,7 @@ import {
 } from "@/app/actions";
 import { useFreshSessionCookie } from "@/lib/fresh-session";
 import { photoUrl } from "@/lib/photo-url";
+import { verdictMessage } from "@/lib/verdict";
 import type { Matchup, ReportReason } from "@/service";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -23,6 +24,8 @@ const MAX_RETRIES = 4;
 const FIRST_RETRY_MS = 500;
 /** How long voting pauses after the rate limit, before the held vote is sent again (ms). */
 const RATE_LIMIT_PAUSE_MS = 5000;
+/** How long the crowd's verdict stays after a vote (ms). */
+const VERDICT_MS = 1500;
 /** Judged pairs kept per pool to leave out of top-ups: enough to cover votes on their way. */
 const JUDGED_KEPT = 50;
 
@@ -63,6 +66,8 @@ export function VoteScreen({
   );
   const [votes, setVotes] = useState(initialVotes);
   const [paused, setPaused] = useState(false);
+  // The crowd's verdict on the pair just voted on, shown briefly over the next one.
+  const [verdict, setVerdict] = useState<{ text: string; id: string } | null>(null);
 
   const queuesRef = useRef(queues);
   queuesRef.current = queues;
@@ -154,7 +159,11 @@ export function VoteScreen({
     const clientId = crypto.randomUUID();
     judged.current[pool] = [...(judged.current[pool] ?? []), pairOf(current)].slice(-JUDGED_KEPT);
     setQueues((q) => ({ ...q, [pool]: (q[pool] ?? []).slice(1) }));
-    if (side !== "skip") setVotes((n) => n + 1);
+    if (side !== "skip") {
+      setVotes((n) => n + 1);
+      setVerdict({ text: verdictMessage(current, side), id: clientId });
+      setTimeout(() => setVerdict((v) => (v?.id === clientId ? null : v)), VERDICT_MS);
+    } else setVerdict(null);
     void send(current, side, clientId);
   };
 
@@ -205,6 +214,7 @@ export function VoteScreen({
         exhausted={isExhausted}
         paused={paused}
         votes={votes}
+        verdict={verdict}
         onPick={pick}
         onReport={report}
       />
