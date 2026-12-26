@@ -2,7 +2,9 @@
 
 import { Photo } from "@/components/photo";
 import { PhotoSheet, REPORT_REASONS } from "@/components/photo-sheet";
+import { PoolFinished } from "@/components/pool-finished";
 import { type Pick, swipeIntent, swipeRelease } from "@/lib/swipe";
+import { YOUR_TOP_MIN_VOTES } from "@/lib/your-top";
 import type { Matchup, MatchupSide, ReportReason } from "@/service";
 import { Button } from "@jf/ui";
 import { FlagIcon, InfoIcon } from "@phosphor-icons/react";
@@ -32,6 +34,8 @@ export function MatchupView({
   exhausted,
   paused,
   votes,
+  poolSlug,
+  poolVotes,
   verdict,
   onPick,
   onReport,
@@ -40,6 +44,9 @@ export function MatchupView({
   exhausted: boolean;
   paused: boolean;
   votes: number;
+  poolSlug: string;
+  /** The voter's votes in this pool: from YOUR_TOP_MIN_VOTES, it links to their top 10. */
+  poolVotes: number;
   /** The crowd's verdict on the pair just voted on; hidden while dragging the next one. */
   verdict: { text: string; id: string } | null;
   onPick: (side: Pick) => void;
@@ -88,7 +95,7 @@ export function MatchupView({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (!matchup) return exhausted ? <EmptyState /> : <LoadingState />;
+  if (!matchup) return exhausted ? <PoolFinished poolSlug={poolSlug} /> : <LoadingState />;
 
   const motion = pairMotion(drag, leaving);
   const endDrag = () => {
@@ -156,9 +163,18 @@ export function MatchupView({
         />
       </div>
       <div className="flex w-full items-center justify-between px-1">
-        <p className="text-xs text-(--text-subtle)">
-          {votes} vote{votes === 1 ? "" : "s"} cast
-        </p>
+        {poolVotes >= YOUR_TOP_MIN_VOTES ? (
+          <Link
+            href={`/top?pool=${poolSlug}`}
+            className="text-xs font-medium text-(--primary) hover:underline"
+          >
+            Your top 10 →
+          </Link>
+        ) : (
+          <p className="text-xs text-(--text-subtle)">
+            {votes} vote{votes === 1 ? "" : "s"} cast
+          </p>
+        )}
         <Button variant="ghost" size="sm" onClick={() => cast("skip")} disabled={paused}>
           Skip this pair
         </Button>
@@ -313,13 +329,5 @@ function Card({
         </div>
       )}
     </figure>
-  );
-}
-
-function EmptyState() {
-  return (
-    <p className="py-16 text-center text-(--text-subtle)">
-      Nothing left to vote on here. Check back soon.
-    </p>
   );
 }

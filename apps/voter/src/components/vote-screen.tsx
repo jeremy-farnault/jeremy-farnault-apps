@@ -48,7 +48,7 @@ export function VoteScreen({
   initialVotes,
   signedIn,
 }: {
-  pools: { slug: string; name: string; queue: Matchup[] }[];
+  pools: { slug: string; name: string; myVotes: number; queue: Matchup[] }[];
   initialPool: string;
   initialLivingOnly: boolean;
   initialVotes: number;
@@ -65,6 +65,10 @@ export function VoteScreen({
     () => new Set(pools.filter((p) => p.queue.length === 0).map((p) => p.slug))
   );
   const [votes, setVotes] = useState(initialVotes);
+  // The voter's votes per pool: from YOUR_TOP_MIN_VOTES, the screen offers their own top 10.
+  const [poolVotes, setPoolVotes] = useState<Record<string, number>>(() =>
+    Object.fromEntries(pools.map((p) => [p.slug, p.myVotes]))
+  );
   const [paused, setPaused] = useState(false);
   // The crowd's verdict on the pair just voted on, shown briefly over the next one.
   const [verdict, setVerdict] = useState<{ text: string; id: string } | null>(null);
@@ -161,6 +165,7 @@ export function VoteScreen({
     setQueues((q) => ({ ...q, [pool]: (q[pool] ?? []).slice(1) }));
     if (side !== "skip") {
       setVotes((n) => n + 1);
+      setPoolVotes((v) => ({ ...v, [pool]: (v[pool] ?? 0) + 1 }));
       setVerdict({ text: verdictMessage(current, side), id: clientId });
       setTimeout(() => setVerdict((v) => (v?.id === clientId ? null : v)), VERDICT_MS);
     } else setVerdict(null);
@@ -224,6 +229,8 @@ export function VoteScreen({
         exhausted={isExhausted}
         paused={paused}
         votes={votes}
+        poolSlug={pool}
+        poolVotes={poolVotes[pool] ?? 0}
         verdict={verdict}
         onPick={pick}
         onReport={report}

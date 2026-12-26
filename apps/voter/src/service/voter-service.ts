@@ -17,7 +17,8 @@ import {
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { isWikimediaPhoto, photoUrl } from "../lib/photo-url";
-import { INITIAL_RATING, rateVote } from "../rating/glicko2";
+import { YOUR_TOP_MIN_PEOPLE } from "../lib/your-top";
+import { INITIAL_RATING, type Rating, rateVote } from "../rating/glicko2";
 import type {
   Clock,
   PhotoStore,
@@ -202,6 +203,16 @@ export interface Matchup {
 }
 
 /** Who's voting: a signed-in user, or an anonymous device (rate-limited). */
+/** A ranking built from one voter's own votes in a pool. */
+export interface YourTop {
+  poolSlug: string;
+  poolName: string;
+  /** The voter's votes in the pool (skips don't count). */
+  votes: number;
+  /** Best first, at most 10; empty while fewer than YOUR_TOP_MIN_PEOPLE people have votes. */
+  people: { rank: number; personId: string; name: string; photoUrl: string | null }[];
+}
+
 export interface Voter {
   voterId: string;
   anonymous?: boolean;
@@ -363,6 +374,8 @@ export function createVoterService({
     seen: [string, string][];
     /** Every pair voted on in the pool: [winner, loser, votes]. */
     tallies: [string, string, number][];
+    /** This voter's votes in the pool. */
+    myVotes: number;
   }
 
   /**
@@ -411,7 +424,9 @@ export function createVoterService({
             from ${vote} where ${vote.poolId} = ${pool.id}
             group by ${vote.winnerId}, ${vote.loserId}
           ) t
-        ), '[]') as tallies
+        ), '[]') as tallies,
+        (select count(*)::int from ${vote}
+          where ${vote.voterId} = ${voterId} and ${vote.poolId} = ${pool.id}) as "myVotes"
       from ${pool}
       ${poolSlug === undefined ? sql`` : sql`where ${pool.slug} = ${poolSlug}`}
     `);
@@ -826,11 +841,16 @@ export function createVoterService({
     async matchupsForPools(
       voterId: string,
       { livingOnly = false, count = 3 }: { livingOnly?: boolean; count?: number } = {}
-    ): Promise<{ slug: string; name: string; queue: Matchup[] }[]> {
+    ): Promise<{ slug: string; name: string; myVotes: number; queue: Matchup[] }[]> {
       await ensurePools();
       const rows = await poolQueueRows(voterId, livingOnly);
       return rows
-        .map((row) => ({ slug: row.slug, name: row.name, queue: buildQueue(row, count, []) }))
+        .map((row) => ({
+          slug: row.slug,
+          name: row.name,
+          myVotes: row.myVotes,
+          queue: buildQueue(row, count, []),
+        }))
         .sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug) || a.name.localeCompare(b.name));
     },
 
@@ -1570,6 +1590,55 @@ export function createVoterService({
     },
 
     /** How many votes this voter has cast, in every pool. */
+    /**
+     * A voter's own top 10 in a pool: their votes replayed in order through the same rating
+     * as the leaderboard, from default ratings, ranked the same way (rating minus two
+     * deviations). Skips and other voters' votes don't count. Two round trips.
+     */
+    async yourTop(voterId: string, poolSlug: string): Promise<YourTop> {
+      const target = await poolBySlug(poolSlug);
+      const votes = await db
+        .select({ winnerId: vote.winnerId, loserId: vote.loserId })
+        .from(vote)
+        .where(and(eq(vote.voterId, voterId), eq(vote.poolId, target.id)))
+        .orderBy(vote.createdAt, vote.id);
+      const ratings = new Map<string, Rating>();
+      const ratingOf = (id: string) => ratings.get(id) ?? INITIAL_RATING;
+      for (const v of votes) {
+        const rated = rateVote(ratingOf(v.winnerId), ratingOf(v.loserId));
+        ratings.set(v.winnerId, rated.winner);
+        ratings.set(v.loserId, rated.loser);
+      }
+      const base = { poolSlug: target.slug, poolName: target.name, votes: votes.length };
+      if (ratings.size < YOUR_TOP_MIN_PEOPLE) return { ...base, people: [] };
+
+      const score = (r: Rating) => r.rating - 2 * r.deviation;
+      const top = [...ratings.entries()]
+        .sort(([, a], [, b]) => score(b) - score(a))
+        .slice(0, 10)
+        .map(([id]) => id);
+      // Each person's name and their earliest live photo the voter didn't report.
+      const result = await db.execute(sql`
+        select ${person.id} as "personId", ${person.name} as name, (
+          select ${photo.url} from ${photo}
+          where ${photo.personId} = ${person.id} and ${photo.status} = 'live'
+            and not ${reportedBy(voterId)}
+          order by ${photo.createdAt}, ${photo.id} limit 1
+        ) as "photoUrl"
+        from ${person}
+        where ${inArray(person.id, top)}
+      `);
+      const found = (
+        result as unknown as { rows: { personId: string; name: string; photoUrl: string | null }[] }
+      ).rows;
+      const byId = new Map(found.map((p) => [p.personId, p]));
+      const people = top.flatMap((id) => {
+        const p = byId.get(id);
+        return p ? [{ personId: id, name: p.name, photoUrl: p.photoUrl }] : [];
+      });
+      return { ...base, people: people.map((p, i) => ({ rank: i + 1, ...p })) };
+    },
+
     async voteCount(voterId: string) {
       const [row] = await db
         .select({ count: sql<number>`count(*)::int` })

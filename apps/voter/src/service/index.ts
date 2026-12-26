@@ -40,4 +40,5 @@ export type {
   TakedownRequest,
   Trend,
   VoterService,
+  YourTop,
 } from "./voter-service";
