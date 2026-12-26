@@ -6,6 +6,11 @@ export type PhotoWidth = 250 | 500;
 const COMMONS =
   /^(https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons)\/(?:thumb\/)?([0-9a-f]\/[0-9a-f]{2})\/([^/]+?)(?:\/\d+px-[^/]+)?$/;
 
+/** Whether a photo is served by Wikimedia Commons, rather than from Voter's own storage. */
+export function isWikimediaPhoto(url: string): boolean {
+  return COMMONS.test(url);
+}
+
 /**
  * The URL of a photo at about `width` pixels wide. A Wikimedia Commons photo (an original or
  * a thumbnail of any size) becomes that thumbnail; any other photo (uploads, already small)

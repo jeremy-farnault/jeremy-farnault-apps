@@ -18,7 +18,8 @@ import type { PoolRule } from "../service/pools";
 // so the app can leave the monorepo at launch with its data untouched.
 
 export const personStatusEnum = pgEnum("person_status", ["pending", "approved", "rejected"]);
-export const photoStatusEnum = pgEnum("photo_status", ["live", "removed"]);
+// pending: added but not shown yet, e.g. Voter couldn't copy it from Wikimedia.
+export const photoStatusEnum = pgEnum("photo_status", ["live", "removed", "pending"]);
 export const reportReasonEnum = pgEnum("report_reason", [
   "inappropriate",
   "wrong_person",
@@ -59,6 +60,10 @@ export const photo = pgTable(
     credit: text("credit").notNull(),
     // Where the photo was found, for takedowns.
     source: text("source"),
+    // The image Voter copied this photo from (Wikimedia); `url` is Voter's own copy.
+    originalUrl: text("original_url"),
+    // Why a pending photo isn't live yet.
+    pendingReason: text("pending_reason"),
     // The account that uploaded it; null for photos the admin seeded.
     uploadedBy: text("uploaded_by"),
     status: photoStatusEnum("status").notNull().default("live"),

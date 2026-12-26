@@ -61,3 +61,15 @@ export async function createPoolAction(input: {
     await voterService().createPool(input);
   });
 }
+
+export type CopyResult =
+  | { ok: true; copied: number; failed: number; firstReason: string | null }
+  | { ok: false; message: string };
+
+/** Copies the photos still served by Wikimedia to Voter's own storage. */
+export async function copyPhotosAction(): Promise<CopyResult> {
+  if (!(await isAdmin())) return { ok: false, message: "Admins only" };
+  const { copied, failed } = await voterService().copyPhotos();
+  revalidatePath("/admin");
+  return { ok: true, copied, failed: failed.length, firstReason: failed[0]?.reason ?? null };
+}

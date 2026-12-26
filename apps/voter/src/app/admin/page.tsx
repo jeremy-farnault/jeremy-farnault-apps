@@ -1,3 +1,4 @@
+import { CopyPhotos } from "@/components/copy-photos";
 import { CreatePoolForm } from "@/components/create-pool-form";
 import { PendingPersonCard } from "@/components/pending-person-card";
 import { ReportCard } from "@/components/report-card";
@@ -7,14 +8,18 @@ import { voterService } from "@/service";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
+// Copying photos fetches each one from Wikimedia; a run cut short keeps what it copied.
+export const maxDuration = 60;
 
 export default async function AdminPage() {
   if (!(await isAdmin())) notFound();
   const service = voterService();
-  const [pending, reports, weight] = await Promise.all([
+  const [pending, reports, weight, uncopied, pendingPhotos] = await Promise.all([
     service.pendingPeople(),
     service.openReports(),
     service.getAnonymousVoteWeight(),
+    service.uncopiedPhotoCount(),
+    service.pendingPhotos(),
   ]);
 
   return (
@@ -43,6 +48,11 @@ export default async function AdminPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl font-semibold">Photos</h2>
+        <CopyPhotos uncopied={uncopied} pending={pendingPhotos} />
       </section>
 
       <section className="flex flex-col gap-3">

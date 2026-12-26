@@ -16,8 +16,15 @@ import {
 } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
+import { isWikimediaPhoto, photoUrl } from "../lib/photo-url";
 import { INITIAL_RATING, rateVote } from "../rating/glicko2";
-import type { Clock, PhotoStore, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
+import type {
+  Clock,
+  PhotoStore,
+  RemoteImageAdapter,
+  SafetyCheckAdapter,
+  WikidataAdapter,
+} from "./adapters";
 import { VoterError } from "./errors";
 import { pairKey, photoWeight, pickPair, weightedPick } from "./matchmaking";
 import { POOLS, type PoolRule, isPoolSlug, matchesRule, poolOrder } from "./pools";
@@ -46,6 +53,8 @@ export interface VoterServiceDeps {
   wikidata: WikidataAdapter;
   safetyCheck: SafetyCheckAdapter;
   photoStore: PhotoStore;
+  /** Downloads Wikimedia photos, so Voter serves its own copies. */
+  remoteImages: RemoteImageAdapter;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
   /**
@@ -259,9 +268,22 @@ export function createVoterService({
   wikidata,
   safetyCheck,
   photoStore,
+  remoteImages,
   random = Math.random,
   leaderboardCacheSeconds = 0,
 }: VoterServiceDeps) {
+  /**
+   * Saves Voter's own copy of a Wikimedia photo, at the width cards show, and returns its
+   * address. Throws with a reason when the photo can't be fetched or stored.
+   */
+  async function copyPhoto(url: string): Promise<string> {
+    const { image, contentType } = await remoteImages.fetch(photoUrl(url, 500));
+    return photoStore.put(image, contentType, "wikimedia");
+  }
+
+  const reasonOf = (error: unknown) =>
+    error instanceof Error ? error.message : "The photo couldn't be copied";
+
   async function poolBySlug(slug: string) {
     const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
     if (!found) throw new VoterError("unknown_pool", `No pool "${slug}"`);
@@ -681,19 +703,56 @@ export function createVoterService({
         if (!saved) continue;
         ids.push({ wikidataId: p.wikidataId, personId: saved.id });
 
+        // A photo already added counts by the address it came from, copied or not.
         const known = await db
-          .select({ url: photo.url })
+          .select({ url: photo.url, originalUrl: photo.originalUrl })
           .from(photo)
           .where(eq(photo.personId, saved.id));
-        const knownUrls = new Set(known.map((k) => k.url));
+        const knownUrls = new Set(known.flatMap((k) => [k.url, k.originalUrl ?? ""]));
         const fresh = p.photos.filter((ph) => !knownUrls.has(ph.url));
         if (fresh.length > 0) {
+          // Wikimedia photos are copied first: one that can't be copied waits as pending.
+          const copied: {
+            url: string;
+            originalUrl: string | null;
+            status: "live" | "pending";
+            reason: string | null;
+          }[] = [];
+          for (const ph of fresh) {
+            if (!isWikimediaPhoto(ph.url)) {
+              copied.push({
+                url: ph.url,
+                originalUrl: null,
+                status: "live" as const,
+                reason: null,
+              });
+              continue;
+            }
+            try {
+              copied.push({
+                url: await copyPhoto(ph.url),
+                originalUrl: ph.url,
+                status: "live" as const,
+                reason: null,
+              });
+            } catch (error) {
+              copied.push({
+                url: ph.url,
+                originalUrl: null,
+                status: "pending" as const,
+                reason: reasonOf(error),
+              });
+            }
+          }
           // A millisecond apart, so the order they were listed in is the order they show in.
           const start = clock.now().getTime();
           await db.insert(photo).values(
             fresh.map((ph, i) => ({
               personId: saved.id,
-              url: ph.url,
+              url: copied[i]?.url ?? ph.url,
+              originalUrl: copied[i]?.originalUrl ?? null,
+              status: copied[i]?.status ?? "pending",
+              pendingReason: copied[i]?.reason ?? null,
               credit: ph.credit,
               source: ph.source ?? null,
               createdAt: new Date(start + i),
@@ -1099,6 +1158,65 @@ export function createVoterService({
     },
 
     /** Takes a person out of Voter: out of every pool, matchup and leaderboard. */
+    /**
+     * Copies every photo still served by Wikimedia to Voter's own storage, one at a time.
+     * A pending photo goes live once copied; a live photo whose copy fails stays live as it
+     * is. Safe to run again: photos already copied are skipped.
+     */
+    async copyPhotos(): Promise<{ copied: number; failed: { photoId: string; reason: string }[] }> {
+      const candidates = (
+        await db
+          .select({ id: photo.id, url: photo.url, status: photo.status })
+          .from(photo)
+          .where(inArray(photo.status, ["live", "pending"]))
+      ).filter((p) => isWikimediaPhoto(p.url));
+      let copied = 0;
+      const failed: { photoId: string; reason: string }[] = [];
+      for (const p of candidates) {
+        try {
+          const url = await copyPhoto(p.url);
+          await db
+            .update(photo)
+            .set({ url, originalUrl: p.url, status: "live", pendingReason: null })
+            .where(eq(photo.id, p.id));
+          copied += 1;
+        } catch (error) {
+          const reason = reasonOf(error);
+          failed.push({ photoId: p.id, reason });
+          if (p.status === "pending") {
+            await db.update(photo).set({ pendingReason: reason }).where(eq(photo.id, p.id));
+          }
+        }
+      }
+      // Leaderboards show cover photos: rebuild them with the new addresses.
+      if (copied > 0) boards.clear();
+      return { copied, failed };
+    },
+
+    /** Photos waiting to go live, with why, for the admin. */
+    async pendingPhotos() {
+      return db
+        .select({
+          photoId: photo.id,
+          personName: person.name,
+          url: photo.url,
+          reason: photo.pendingReason,
+        })
+        .from(photo)
+        .innerJoin(person, eq(person.id, photo.personId))
+        .where(eq(photo.status, "pending"))
+        .orderBy(asc(person.name));
+    },
+
+    /** How many photos are still served by Wikimedia instead of Voter's own storage. */
+    async uncopiedPhotoCount() {
+      const rows = await db
+        .select({ url: photo.url })
+        .from(photo)
+        .where(inArray(photo.status, ["live", "pending"]));
+      return rows.filter((r) => isWikimediaPhoto(r.url)).length;
+    },
+
     async removePerson(personId: string, reason = "Removed") {
       // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
       boards.clear();

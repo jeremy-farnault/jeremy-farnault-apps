@@ -6,6 +6,7 @@ import * as schema from "../db/schema";
 import type {
   Clock,
   PhotoStore,
+  RemoteImageAdapter,
   SafetyCheckAdapter,
   WikidataAdapter,
   WikidataPerson,
@@ -121,6 +122,24 @@ export function wikidataPerson(overrides: Partial<WikidataPerson> = {}): Wikidat
 export const passingSafetyCheck: SafetyCheckAdapter = { check: async () => ({ ok: true }) };
 
 /** A photo store that keeps nothing and hands out fake URLs, counting what it stored. */
+/** Remote images that always download, or fail on demand (`failing` holds addresses). */
+export function fakeRemoteImages(): RemoteImageAdapter & {
+  fetched: string[];
+  failing: Set<string>;
+} {
+  const fake = {
+    fetched: [] as string[],
+    failing: new Set<string>(),
+    fetch: async (url: string) => {
+      if ([...fake.failing].some((f) => url.includes(f)))
+        throw new Error("The photo's site answered 429");
+      fake.fetched.push(url);
+      return { image: new Uint8Array([1, 2, 3]), contentType: "image/jpeg" };
+    },
+  };
+  return fake;
+}
+
 export function fakePhotoStore(): PhotoStore & { stored: number } {
   const store = {
     stored: 0,
@@ -142,6 +161,7 @@ export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db"
     wikidata: overrides.wikidata ?? fakeWikidata(),
     safetyCheck: overrides.safetyCheck ?? passingSafetyCheck,
     photoStore: overrides.photoStore ?? fakePhotoStore(),
+    remoteImages: overrides.remoteImages ?? fakeRemoteImages(),
     ...(overrides.random && { random: overrides.random }),
     ...(overrides.leaderboardCacheSeconds !== undefined && {
       leaderboardCacheSeconds: overrides.leaderboardCacheSeconds,

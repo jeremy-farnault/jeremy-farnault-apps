@@ -71,6 +71,13 @@
       "when": 1798147175445,
       "tag": "0009_client_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798280126978,
+      "tag": "0010_photo_copies",
+      "breakpoints": true
     }
   ]
 }
