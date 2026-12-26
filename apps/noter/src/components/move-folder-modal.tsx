@@ -1,11 +1,10 @@
 "use client";
 
-import { moveFolder } from "@/lib/actions";
 import { getDescendantIds } from "@/lib/folder-utils";
-import { write } from "@/lib/local/live";
+import { mutate } from "@/lib/local/live";
 import type { Folder } from "@/lib/types";
 import { ActionModal } from "@jf/ui";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { FolderTree } from "./folder-tree";
 
@@ -17,24 +16,21 @@ type Props = {
 
 export function MoveFolderModal({ folder, allFolders, onClose }: Props) {
   const [error, setError] = useState("");
-  const [isPending, startTransition] = useTransition();
 
   const excludedIds = new Set(getDescendantIds(folder.id, allFolders));
   const allowed = allFolders.filter((f) => !excludedIds.has(f.id));
 
-  function pick(newParentFolderId: string | null) {
+  async function pick(newParentFolderId: string | null) {
     setError("");
-    startTransition(async () => {
-      try {
-        await write(moveFolder(folder.id, newParentFolderId));
-        toast.success("Folder moved");
-        onClose();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Something went wrong";
-        setError(message);
-        toast.error(message);
-      }
-    });
+    try {
+      await mutate().moveFolder(folder.id, newParentFolderId);
+      toast.success("Folder moved");
+      onClose();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      setError(message);
+      toast.error(message);
+    }
   }
 
   return (
@@ -50,7 +46,6 @@ export function MoveFolderModal({ folder, allFolders, onClose }: Props) {
             folders={allowed}
             currentParentFolderId={folder.parentFolderId}
             onPick={pick}
-            isPending={isPending}
           />
         </div>
       }

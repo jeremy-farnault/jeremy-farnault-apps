@@ -105,8 +105,8 @@ export function createFlusher(db: NoterLocalDb, deps: Partial<FlushDeps> = {}) {
       });
   }
 
-  /** The waiting ops in order, the first batch of them that is due. */
-  async function nextBatch(): Promise<OutboxItem[] | "backoff"> {
+  /** The waiting ops in order, the first batch of them that is due (all of them when forced). */
+  async function nextBatch(force: boolean): Promise<OutboxItem[] | "backoff"> {
     const pending = await db.outbox
       .where("[status+seq]")
       .between(["pending", Dexie.minKey], ["pending", Dexie.maxKey])
@@ -114,10 +114,10 @@ export function createFlusher(db: NoterLocalDb, deps: Partial<FlushDeps> = {}) {
       .toArray();
     const first = pending[0];
     if (!first) return [];
-    if (first.nextAttemptAt > now()) return "backoff";
+    if (!force && first.nextAttemptAt > now()) return "backoff";
     const due: OutboxItem[] = [];
     for (const item of pending) {
-      if (item.nextAttemptAt > now()) break;
+      if (!force && item.nextAttemptAt > now()) break;
       due.push(item);
     }
     return due;
@@ -156,7 +156,9 @@ export function createFlusher(db: NoterLocalDb, deps: Partial<FlushDeps> = {}) {
     return true;
   }
 
-  async function drain(): Promise<FlushOutcome> {
+  async function drain(forced: boolean): Promise<FlushOutcome> {
+    // Only the first batch skips the backoff: a failure in it sets a new one to respect.
+    let force = forced;
     if (authPaused) return "auth";
     // Whose changes these are: the account the device last synced. Unknown before a first pull.
     const userId = await db.getMeta("userId");
@@ -165,7 +167,8 @@ export function createFlusher(db: NoterLocalDb, deps: Partial<FlushDeps> = {}) {
     await db.outbox.where("status").equals("inflight").modify({ status: "pending" });
     for (;;) {
       await holdBehindFailures();
-      const batch = await nextBatch();
+      const batch = await nextBatch(force);
+      force = false;
       if (batch === "backoff") return "backoff";
       if (batch.length === 0) return "done";
       await db.outbox.bulkPut(batch.map((item) => ({ ...item, status: "inflight" as const })));
@@ -222,9 +225,12 @@ export function createFlusher(db: NoterLocalDb, deps: Partial<FlushDeps> = {}) {
   }
 
   return {
-    /** Sends what's due. One flush at a time: a call while one runs gets its result. */
-    flush(): Promise<FlushOutcome> {
-      running ??= exclusively(drain, "busy" as FlushOutcome).finally(() => {
+    /**
+     * Sends what's due; `force` sends the waiting ops now even mid-backoff (back online, back
+     * in the app). One flush at a time: a call while one runs gets its result.
+     */
+    flush(force = false): Promise<FlushOutcome> {
+      running ??= exclusively(() => drain(force), "busy" as FlushOutcome).finally(() => {
         running = null;
       });
       return running;

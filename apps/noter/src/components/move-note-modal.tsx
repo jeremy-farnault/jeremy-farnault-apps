@@ -1,10 +1,9 @@
 "use client";
 
-import { moveNote } from "@/lib/actions";
-import { write } from "@/lib/local/live";
+import { mutate } from "@/lib/local/live";
 import type { Folder, Note } from "@/lib/types";
 import { ActionModal } from "@jf/ui";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { FolderTree } from "./folder-tree";
 
@@ -16,21 +15,18 @@ type Props = {
 
 export function MoveNoteModal({ note, allFolders, onClose }: Props) {
   const [error, setError] = useState("");
-  const [isPending, startTransition] = useTransition();
 
-  function pick(newParentFolderId: string | null) {
+  async function pick(newParentFolderId: string | null) {
     setError("");
-    startTransition(async () => {
-      try {
-        await write(moveNote(note.id, newParentFolderId));
-        toast.success("Note moved");
-        onClose();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Something went wrong";
-        setError(message);
-        toast.error(message);
-      }
-    });
+    try {
+      await mutate().moveNote(note.id, newParentFolderId);
+      toast.success("Note moved");
+      onClose();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      setError(message);
+      toast.error(message);
+    }
   }
 
   return (
@@ -46,7 +42,6 @@ export function MoveNoteModal({ note, allFolders, onClose }: Props) {
             folders={allFolders}
             currentParentFolderId={note.parentFolderId}
             onPick={pick}
-            isPending={isPending}
           />
         </div>
       }

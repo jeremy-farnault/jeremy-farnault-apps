@@ -15,14 +15,12 @@ import {
   NotePencilIcon,
 } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
-import { useEffect, useOptimistic, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Breadcrumb } from "./breadcrumb";
 import { EmptyState } from "./empty-state";
 import { FolderCard } from "./folder-card";
 import { NewFolderButton } from "./new-folder-button";
 import { NoteCard } from "./note-card";
-import { OfflineLock } from "./offline-lock";
-import { OptimisticItemsContext, applyItemsAction } from "./optimistic-items";
 import { SearchResults } from "./search-results";
 import { ShellLink } from "./shell-link";
 import { Missing, SkeletonGrid } from "./view-states";
@@ -74,13 +72,10 @@ export function ItemsGrid({ folderId }: { folderId: string | null }) {
   // The server didn't answer: the results are the device's own.
   const [searchDegraded, setSearchDegraded] = useState(false);
   const searchRun = useRef(0);
-  const [items, applyOptimistic] = useOptimistic(
-    { folders: ready?.folders ?? NO_FOLDERS, notes: ready?.notes ?? NO_NOTES },
-    applyItemsAction
-  );
+  // Straight from the device's store: a change shows as soon as it's written.
   const { pinnedItems, normalItems } = splitItems(
-    items.folders,
-    items.notes,
+    ready?.folders ?? NO_FOLDERS,
+    ready?.notes ?? NO_NOTES,
     sort,
     ready?.folderEffectiveDates
   );
@@ -123,113 +118,109 @@ export function ItemsGrid({ folderId }: { folderId: string | null }) {
   if (!ready) return <SkeletonGrid />;
 
   return (
-    <OptimisticItemsContext value={applyOptimistic}>
-      <div className="w-full px-4 pt-6 pb-floating">
-        <Breadcrumb crumbs={ready.crumbs} />
+    <div className="w-full px-4 pt-6 pb-floating">
+      <Breadcrumb crumbs={ready.crumbs} />
 
-        <Toolbar
-          search={
-            <SearchInput placeholder="Search notes…" onDebouncedChange={handleDebouncedSearch} />
-          }
-          sort={{
-            value: sort,
-            onValueChange: (value) => setSort(value as SortOption),
-            options: SORT_OPTIONS,
+      <Toolbar
+        search={
+          <SearchInput placeholder="Search notes…" onDebouncedChange={handleDebouncedSearch} />
+        }
+        sort={{
+          value: sort,
+          onValueChange: (value) => setSort(value as SortOption),
+          options: SORT_OPTIONS,
+        }}
+        actions={
+          <ShellLink
+            href="/archive"
+            title="Archive"
+            aria-label="Archive"
+            className={toolbarButtonClass()}
+          >
+            <ArchiveIcon size={20} />
+          </ShellLink>
+        }
+      />
+
+      {isSearching ? (
+        <SearchResults
+          notes={searchResults ?? []}
+          allFolders={allFolders}
+          onNoteClick={(note) => setPanel({ mode: "existing", note })}
+          onFolderLinkClick={() => {
+            setIsSearching(false);
+            setSearchResults(null);
           }}
-          actions={
-            <ShellLink
-              href="/archive"
-              title="Archive"
-              aria-label="Archive"
-              className={toolbarButtonClass()}
-            >
-              <ArchiveIcon size={20} />
-            </ShellLink>
-          }
+          degraded={searchDegraded}
+          query={searchQuery}
         />
-
-        {isSearching ? (
-          <SearchResults
-            notes={searchResults ?? []}
-            allFolders={allFolders}
-            onNoteClick={(note) => setPanel({ mode: "existing", note })}
-            onFolderLinkClick={() => {
-              setIsSearching(false);
-              setSearchResults(null);
-            }}
-            degraded={searchDegraded}
-            query={searchQuery}
-          />
-        ) : isEmpty ? (
-          <EmptyState />
-        ) : (
-          <div className="flex flex-col gap-6">
-            {hasPinned && (
-              <>
-                <Grid>
-                  {pinnedItems.map((item) =>
-                    item.kind === "folder" ? (
-                      <FolderCard key={item.data.id} folder={item.data} allFolders={allFolders} />
-                    ) : (
-                      <NoteCard
-                        key={item.data.id}
-                        note={item.data}
-                        allFolders={allFolders}
-                        onNoteClick={(note) => setPanel({ mode: "existing", note })}
-                      />
-                    )
-                  )}
-                </Grid>
-                <Divider />
-              </>
+      ) : isEmpty ? (
+        <EmptyState />
+      ) : (
+        <div className="flex flex-col gap-6">
+          {hasPinned && (
+            <>
+              <Grid>
+                {pinnedItems.map((item) =>
+                  item.kind === "folder" ? (
+                    <FolderCard key={item.data.id} folder={item.data} allFolders={allFolders} />
+                  ) : (
+                    <NoteCard
+                      key={item.data.id}
+                      note={item.data}
+                      allFolders={allFolders}
+                      onNoteClick={(note) => setPanel({ mode: "existing", note })}
+                    />
+                  )
+                )}
+              </Grid>
+              <Divider />
+            </>
+          )}
+          <Grid startCols={2}>
+            {normalItems.map((item) =>
+              item.kind === "folder" ? (
+                <FolderCard key={item.data.id} folder={item.data} allFolders={allFolders} />
+              ) : (
+                <NoteCard
+                  key={item.data.id}
+                  note={item.data}
+                  allFolders={allFolders}
+                  onNoteClick={(note) => setPanel({ mode: "existing", note })}
+                />
+              )
             )}
-            <Grid startCols={2}>
-              {normalItems.map((item) =>
-                item.kind === "folder" ? (
-                  <FolderCard key={item.data.id} folder={item.data} allFolders={allFolders} />
-                ) : (
-                  <NoteCard
-                    key={item.data.id}
-                    note={item.data}
-                    allFolders={allFolders}
-                    onNoteClick={(note) => setPanel({ mode: "existing", note })}
-                  />
-                )
-              )}
-            </Grid>
-          </div>
-        )}
+          </Grid>
+        </div>
+      )}
 
-        {/* Floating CTAs */}
-        <OfflineLock>
-          <FloatingActions
-            secondary={{
-              icon: <FolderPlusIcon size={22} />,
-              label: "New folder",
-              onClick: () => setFolderModalOpen(true),
-            }}
-            primary={{
-              icon: <NotePencilIcon size={22} />,
-              label: "New note",
-              onClick: () => setPanel({ mode: "new" }),
-            }}
-          />
-        </OfflineLock>
+      {/* Floating CTAs */}
+      <FloatingActions
+        secondary={{
+          icon: <FolderPlusIcon size={22} />,
+          label: "New folder",
+          onClick: () => setFolderModalOpen(true),
+        }}
+        primary={{
+          icon: <NotePencilIcon size={22} />,
+          label: "New note",
+          onClick: () => setPanel({ mode: "new" }),
+        }}
+      />
 
-        {panel && (
-          <NotePanel
-            note={panel.mode === "existing" ? panel.note : null}
-            parentFolderId={currentFolderId}
-            onClose={() => setPanel(null)}
-          />
-        )}
-
-        <NewFolderButton
+      {panel && (
+        <NotePanel
+          note={panel.mode === "existing" ? panel.note : null}
           parentFolderId={currentFolderId}
-          isOpen={folderModalOpen}
-          onClose={() => setFolderModalOpen(false)}
+          onClose={() => setPanel(null)}
         />
-      </div>
-    </OptimisticItemsContext>
+      )}
+
+      <NewFolderButton
+        parentFolderId={currentFolderId}
+        isOpen={folderModalOpen}
+        onClose={() => setFolderModalOpen(false)}
+      />
+    </div>
   );
 }

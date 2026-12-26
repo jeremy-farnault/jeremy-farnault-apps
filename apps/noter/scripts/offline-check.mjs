@@ -374,29 +374,55 @@ try {
   );
   await uiShot("12-offline-search");
 
-  // Offline the app reads only (ticket 13): the banner shows, the editor refuses input.
+  // Offline everything stays editable (ticket 19): an edit is saved on the device, waits in
+  // the outbox, and goes once the connection is back. No push stub yet: context routes answer
+  // even offline, so the request must fail like a real one.
   await ui.goto(`${base}/note/${fixture.ids.shopping}`);
-  const banner = ui.getByText("Offline — reading only");
-  await banner.waitFor({ timeout: 10_000 });
-  check(true, "offline, the banner says the app is reading only");
+  await ui.getByText("Offline — changes are saved on this device").waitFor({ timeout: 10_000 });
+  check(true, "offline, the banner says changes are saved on the device");
   const editor = ui.locator(".ProseMirror");
   await editor.waitFor({ timeout: 10_000 });
+  const title = ui.getByPlaceholder("Title");
   check(
-    (await editor.getAttribute("contenteditable")) === "false" &&
-      (await ui.getByPlaceholder("Title").isDisabled()),
-    "offline, the editor and the title refuse input"
+    (await editor.getAttribute("contenteditable")) === "true" && !(await title.isDisabled()),
+    "offline, the editor and the title take input"
   );
-  check(
-    (await ui.locator("[data-offline-lock=locked]").count()) > 0,
-    "offline, the note's colour, toolbar and actions are locked"
-  );
+  await title.fill(`${FIXTURE_NOTE} (edited offline)`);
+  await ui.getByText("Offline — 1 change saved on this device").waitFor({ timeout: 10_000 });
+  check(true, "offline, the edit waits in the outbox and the banner counts it");
   await uiShot("11-offline-note");
-  await app.setOffline(false);
-  await banner.waitFor({ state: "detached", timeout: 15_000 });
+
+  // Reload offline: the edit is still on the device, still waiting.
+  await ui.reload();
+  await title.waitFor({ timeout: 10_000 });
   check(
-    (await editor.getAttribute("contenteditable")) === "true",
-    "back online after a pull, the editor takes input again"
+    (await title.inputValue()) === `${FIXTURE_NOTE} (edited offline)` &&
+      (await ui.getByText("Offline — 1 change saved on this device").count()) === 1,
+    "offline, a reload keeps the edit and its place in the queue"
   );
+
+  // Back online: the outbox sends it, with the account it belongs to.
+  const pushed = [];
+  await app.route("**/api/sync/push", async (route) => {
+    const body = route.request().postDataJSON();
+    pushed.push(body);
+    await route.fulfill({
+      json: body.ops.map((e) => ({ opId: e.opId, status: "ok", rows: {} })),
+    });
+  });
+  await app.setOffline(false);
+  await ui.getByText(/^Offline/).waitFor({ state: "detached", timeout: 15_000 });
+  for (let i = 0; i < 50 && pushed.length === 0; i++) await ui.waitForTimeout(200);
+  const op = pushed[0]?.ops?.[0]?.op;
+  check(
+    pushed.length === 1 &&
+      pushed[0].userId === fixture.body.userId &&
+      op?.type === "note.update" &&
+      op.title === `${FIXTURE_NOTE} (edited offline)`,
+    "back online, the waiting edit is pushed once, for its account"
+  );
+  // The stub stays: the real route would answer 401 and sign the page out. The next pull
+  // (the fixture's) brings the old title back for the checks below.
 
   // A server on a newer sync protocol (ticket 15): the page updates and reloads by itself.
   await ui.goto(`${base}/`);

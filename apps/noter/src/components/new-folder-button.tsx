@@ -1,9 +1,8 @@
 "use client";
 
-import { createFolder } from "@/lib/actions";
-import { write } from "@/lib/local/live";
+import { mutate } from "@/lib/local/live";
 import { ActionModal, TextInput } from "@jf/ui";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 type Props = {
@@ -14,21 +13,18 @@ type Props = {
 
 export function NewFolderButton({ parentFolderId, isOpen, onClose }: Props) {
   const [name, setName] = useState("");
-  const [isPending, startTransition] = useTransition();
 
-  function handleSubmit() {
+  async function handleSubmit() {
     if (!name.trim()) return;
-    startTransition(async () => {
-      try {
-        await write(createFolder(parentFolderId, name));
-        toast.success("Folder created");
-        setName("");
-        onClose();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Something went wrong";
-        toast.error(message);
-      }
-    });
+    try {
+      await mutate().createFolder({ parentFolderId: parentFolderId, name: name });
+      toast.success("Folder created");
+      setName("");
+      onClose();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      toast.error(message);
+    }
   }
 
   function handleClose() {
@@ -45,15 +41,12 @@ export function NewFolderButton({ parentFolderId, isOpen, onClose }: Props) {
       content={<TextInput value={name} onChange={setName} placeholder="Folder name" />}
       primaryButton={{
         label: "Create",
-        loading: isPending,
         onClick: handleSubmit,
       }}
       secondaryButton={{
         label: "Cancel",
         onClick: handleClose,
       }}
-      closeOnBackdropClick={!isPending}
-      closeOnEscapeKeyDown={!isPending}
     />
   );
 }

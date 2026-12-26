@@ -1,13 +1,12 @@
 "use client";
 
-import { type ActionResult, unwrap } from "@jf/auth/action";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useSyncExternalStore } from "react";
-import type { Op } from "../sync-protocol";
-import { OfflineError, markOffline, markOnline } from "./connection";
+import { markOffline, markOnline } from "./connection";
 import { localDb } from "./db";
 import { createFlusher } from "./flush";
-import { type OutboxCounts, enqueue, outboxCounts } from "./outbox";
+import { type Mutations, createMutations } from "./mutations";
+import { type OutboxCounts, outboxCounts } from "./outbox";
 import { type PullOutcome, createSync } from "./sync";
 
 // The page's one store and one sync, and what the screens need to know about them.
@@ -21,7 +20,8 @@ export async function pullNow(): Promise<PullOutcome> {
   sync ??= createSync(localDb());
   const outcome = await sync.pull();
   if (outcome === "synced") {
-    markOnline();
+    // Online once a pull got through and the browser agrees.
+    if (navigator.onLine !== false) markOnline();
     void askToKeepStore();
   } else if (outcome === "offline" || outcome === "failed") markOffline();
   else if (outcome === "upgrade-required") void upgradeAndReload();
@@ -86,39 +86,6 @@ export function useFirstPullSettled(): boolean {
   );
 }
 
-/**
- * Runs a server action and returns its value, like `unwrap`. A call that never reached the
- * server (no network) turns the app read-only and throws `OfflineError`.
- */
-export async function send<T>(result: Promise<ActionResult<T>>): Promise<T> {
-  let settled: ActionResult<T>;
-  try {
-    settled = await result;
-  } catch {
-    markOffline();
-    throw new OfflineError();
-  }
-  return unwrap(settled);
-}
-
-/**
- * Runs a server action and brings the store up to date with what it changed, so the screens
- * (which read the store) show it. Throws the action's error, like `unwrap`.
- */
-export async function write<T>(result: Promise<ActionResult<T>>): Promise<T> {
-  const value = await send(result);
-  await pullNow();
-  return value;
-}
-
-/**
- * A pull once the current effects are done: when a note closes, its editor's cleanup unmarks
- * it first, so the pull takes its last saved text.
- */
-export function refreshLocal(): void {
-  setTimeout(() => void pullNow(), 0);
-}
-
 // ─── The outbox (Local First phase 3) ────────────────────────────────────────
 
 let flusher: ReturnType<typeof createFlusher> | undefined;
@@ -134,17 +101,8 @@ function theFlusher() {
 }
 
 /** Sends the outbox's due changes (one flush at a time, one tab at a time). */
-export function flushNow() {
-  return theFlusher().flush();
-}
-
-/**
- * Queues a change for the server and, when the browser thinks it's online, tries to send it
- * at once. Offline it waits for the next trigger (back online, back in the app, 30 s).
- */
-export async function enqueueOp(op: Op): Promise<void> {
-  await enqueue(localDb(), op);
-  if (navigator.onLine) void flushNow();
+export function flushNow(force = false) {
+  return theFlusher().flush(force);
 }
 
 const NO_COUNTS: OutboxCounts = { pending: 0, failed: 0 };
@@ -175,4 +133,17 @@ export function useAuthRejected(): boolean {
     () => authRejected,
     () => false
   );
+}
+
+let mutations: Mutations | undefined;
+
+/**
+ * The app's changes: each writes the device's store and queues its op in one go, then tries to
+ * send when the browser thinks it's online. Offline they wait in the outbox.
+ */
+export function mutate(): Mutations {
+  mutations ??= createMutations(localDb(), () => {
+    if (navigator.onLine) void flushNow();
+  });
+  return mutations;
 }

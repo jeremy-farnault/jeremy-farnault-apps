@@ -1,7 +1,7 @@
 import { AuthGate } from "@/components/auth-gate";
 import { LocalSync } from "@/components/local-sync";
 import { NoterUserMenu, NoterViewer } from "@/components/noter-viewer";
-import { OfflineBanner } from "@/components/offline-lock";
+import { OfflineBanner } from "@/components/offline-banner";
 import { RemindersBell } from "@/components/reminders-bell";
 import { UnsavedChanges } from "@/components/unsaved-changes";
 import { StaticAppLayout } from "@jf/app-shell/static-layout";
