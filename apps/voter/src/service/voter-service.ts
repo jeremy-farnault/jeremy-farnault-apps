@@ -187,7 +187,10 @@ export interface MatchupSide {
   name: string;
   /** Has a death date: lets the browser apply 'Living only' to queued matchups. */
   deceased: boolean;
+  /** The photo shown on the card, picked by win rate. */
   photo: { id: string; url: string; credit: string };
+  /** All their live photos (minus any this voter reported), for the photo sheet. */
+  photos: { id: string; url: string; credit: string }[];
 }
 
 export interface Matchup {
@@ -440,6 +443,7 @@ export function createVoterService({
         name: c.name,
         deceased: c.deceased,
         photo: shown,
+        photos: c.photos.map(({ id, url, credit }) => ({ id, url, credit })),
       });
       matchups.push({
         poolSlug: row.slug,

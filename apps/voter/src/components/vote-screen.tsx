@@ -169,10 +169,20 @@ export function VoteScreen({
 
   const report = (photoId: string, reason: ReportReason) => {
     // The reporter never sees that photo again, in any pool.
+    // A pair showing it is dropped; elsewhere it leaves the person's photo sheet.
     const shows = (m: Matchup) => m.left.photo.id === photoId || m.right.photo.id === photoId;
+    const without = (side: Matchup["left"]) => ({
+      ...side,
+      photos: side.photos.filter((p) => p.id !== photoId),
+    });
     setQueues((q) =>
       Object.fromEntries(
-        Object.entries(q).map(([slug, list]) => [slug, list.filter((m) => !shows(m))])
+        Object.entries(q).map(([slug, list]) => [
+          slug,
+          list
+            .filter((m) => !shows(m))
+            .map((m) => ({ ...m, left: without(m.left), right: without(m.right) })),
+        ])
       )
     );
     toast.success("Thanks, we'll take a look");
