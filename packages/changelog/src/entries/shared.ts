@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "coral-colour",
+    date: "2026-12-26",
+    kind: "new",
+    title: "Coral in the colour pickers",
+    description:
+      "Every colour picker now offers coral, light and dark, in both themes: for notes, tags, categories, habits and the rest. Noter's highlight and text colours get it too.",
+    apps: ["doser", "exposer", "financer", "noter", "organiser", "placer", "routiner", "unifier"],
+  },
+  {
     id: "update-asks-first",
     date: "2026-12-24",
     kind: "improved",

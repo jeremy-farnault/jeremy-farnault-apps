@@ -20,7 +20,7 @@ const ON_STRONG_HUE = "var(--text-on-strong-hue)";
  * Dark variants (the `-600` tokens) sit immediately after their light counterpart.
  *
  * `foreground` is the recommended text/icon color to render *on* each background.
- * Note that the `-600` tokens are not uniformly dark in luminance: yellow and green
+ * Note that the `-600` tokens are not uniformly dark in luminance: yellow, green and coral
  * "dark" are mid-bright and still read best with dark text, so only blue/purple/magenta/red
  * dark carry a light foreground — and only in light mode. In dark mode every `-600` is a
  * lighter tint than its `-400` and takes dark text, which `ON_STRONG_HUE` follows.
@@ -35,6 +35,7 @@ const ON_STRONG_HUE = "var(--text-on-strong-hue)";
  *   Purple 5.4 / 4.7     Purple Dark 5.9 / 6.8
  *   Magenta 5.3 / 4.7    Magenta Dark 5.5 / 6.8
  *   Red 5.4 / 4.7        Red Dark 5.5 / 6.8
+ *   Coral 7.2 / 4.5      Coral Dark 4.7 / 5.7
  *
  * Teal Dark is the one light-mode pairing under 4.5:1; it predates dark mode. Grey has no
  * dark scale — greys stay fixed and dark mode goes through the role tokens — so it reads
@@ -60,6 +61,9 @@ export const COLOR_PALETTE: readonly PaletteItem[] = [
   { label: "Magenta Dark", value: "var(--magenta-600)", foreground: ON_STRONG_HUE },
   { label: "Red", value: "var(--red-400)", foreground: ON_LIGHT },
   { label: "Red Dark", value: "var(--red-600)", foreground: ON_STRONG_HUE },
+  // Voter's accent. Its dark level is mid-bright, like yellow's and green's: dark text.
+  { label: "Coral", value: "var(--coral-400)", foreground: ON_LIGHT },
+  { label: "Coral Dark", value: "var(--coral-600)", foreground: ON_LIGHT },
 ];
 
 /**
