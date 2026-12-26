@@ -1,10 +1,22 @@
+import { AuthGate } from "@/components/auth-gate";
+import { LocalSync } from "@/components/local-sync";
+import { NoterUserMenu, NoterViewer } from "@/components/noter-viewer";
+import { OfflineBanner } from "@/components/offline-lock";
 import { RemindersBell } from "@/components/reminders-bell";
-import { ProtectedAppLayout } from "@jf/app-shell/protected-layout";
+import { StaticAppLayout } from "@jf/app-shell/static-layout";
 
+// No server read anywhere under here: the pages prerender, and the service worker can serve
+// them. Sign-in is checked in the browser (AuthGate); the data comes from the device's store.
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ProtectedAppLayout appId="noter" startSlot={<RemindersBell />}>
-      {children}
-    </ProtectedAppLayout>
+    <NoterViewer>
+      <StaticAppLayout appId="noter" startSlot={<RemindersBell />} rightSlot={<NoterUserMenu />}>
+        <AuthGate>
+          <LocalSync />
+          <OfflineBanner />
+          {children}
+        </AuthGate>
+      </StaticAppLayout>
+    </NoterViewer>
   );
 }

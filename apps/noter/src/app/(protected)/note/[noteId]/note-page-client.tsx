@@ -11,9 +11,11 @@ import {
 } from "@/components/rich-text-editor";
 import { useSaveThenRefresh } from "@/hooks/use-save-then-refresh";
 import { createNote, updateNote } from "@/lib/actions";
+import { OfflineError, retryWhenOnline, useOffline } from "@/lib/local/connection";
+import { send } from "@/lib/local/live";
+import { markNoteOpen } from "@/lib/local/open-notes";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
-import type { Folder, Note } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import type { Folder, Note } from "@/lib/types";
 import { TextInput } from "@jf/ui";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -48,15 +50,44 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
     noteIdRef.current = noteId;
   }, [noteId]);
 
+  // Offline the note reads only. A save that couldn't leave keeps the text in the editor and
+  // runs again once the connection is back (the latest one per open editor).
+  const offline = useOffline();
+  const retryKey = useRef(`editor-${crypto.randomUUID()}`).current;
+  useEffect(() => {
+    editor?.setEditable(!offline);
+  }, [editor, offline]);
+
+  // While it's open, pulls leave this note alone: the editor holds its newest text.
+  useEffect(() => (noteId ? markNoteOpen(noteId) : undefined), [noteId]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: titleRef/bodyRef/noteIdRef are refs read at call time to avoid stale closures
   useEffect(() => {
     if (color === (note.backgroundColor ?? DEFAULT_COLOR)) return;
     const currentNoteId = noteIdRef.current;
     if (!currentNoteId) return;
     void run(() =>
-      unwrap(
+      send(
         updateNote(currentNoteId, titleRef.current || null, bodyRef.current || null, color)
-      ).catch(() => {})
+      ).catch((err) => {
+        // The next content save sends the colour too; this one runs again by itself.
+        if (err instanceof OfflineError) {
+          retryWhenOnline(
+            `${retryKey}-colour`,
+            () =>
+              void run(() =>
+                send(
+                  updateNote(
+                    currentNoteId,
+                    titleRef.current || null,
+                    bodyRef.current || null,
+                    colorRef.current
+                  )
+                ).catch(() => {})
+              )
+          );
+        }
+      })
     );
   }, [color]);
 
@@ -72,7 +103,7 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
       try {
         const currentNoteId = noteIdRef.current;
         if (currentNoteId === null) {
-          const id = await unwrap(
+          const id = await send(
             createNote(
               note.parentFolderId,
               titleRef.current || null,
@@ -84,7 +115,7 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
           noteIdRef.current = id;
           toast.success("Note created");
         } else {
-          await unwrap(
+          await send(
             updateNote(
               currentNoteId,
               titleRef.current || null,
@@ -94,6 +125,10 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
           );
         }
       } catch (err) {
+        if (err instanceof OfflineError) {
+          retryWhenOnline(retryKey, () => void run(save));
+          return;
+        }
         toast.error(err instanceof Error ? err.message : "Failed to save note");
       } finally {
         setIsSaving(false);
@@ -123,6 +158,7 @@ export function NotePageClient({ note, crumbs, allFolders }: Props) {
         <TextInput
           value={title}
           onChange={setTitle}
+          disabled={offline}
           placeholder="Title"
           className="shrink-0 text-base font-semibold"
         />

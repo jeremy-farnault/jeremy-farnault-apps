@@ -1,8 +1,8 @@
 "use client";
 
 import { moveNote } from "@/lib/actions";
-import type { Folder, Note } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import { write } from "@/lib/local/live";
+import type { Folder, Note } from "@/lib/types";
 import { ActionModal } from "@jf/ui";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -22,7 +22,7 @@ export function MoveNoteModal({ note, allFolders, onClose }: Props) {
     setError("");
     startTransition(async () => {
       try {
-        await unwrap(moveNote(note.id, newParentFolderId));
+        await write(moveNote(note.id, newParentFolderId));
         toast.success("Note moved");
         onClose();
       } catch (err) {

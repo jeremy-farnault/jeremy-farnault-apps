@@ -1,6 +1,6 @@
 "use client";
 
-import type { Folder, Note } from "@/lib/queries";
+import type { Folder, Note } from "@/lib/types";
 import { createContext, useContext } from "react";
 
 export type GridItems = { folders: Folder[]; notes: Note[] };

@@ -1,9 +1,12 @@
 "use client";
 
-import { searchNotesAction } from "@/lib/actions";
 import { type SortOption, splitItems } from "@/lib/grid-utils";
-import type { Folder, Note } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import { localDb } from "@/lib/local/db";
+import { useFolderView, useSort } from "@/lib/local/hooks";
+import { localAllNotes } from "@/lib/local/queries";
+import { localSearchNotes } from "@/lib/local/search";
+import { type NoteDto, noteFromDto } from "@/lib/sync-protocol";
+import type { Folder, Note } from "@/lib/types";
 import { Divider, FloatingActions, Grid, SearchInput, Toolbar, toolbarButtonClass } from "@jf/ui";
 import {
   ArchiveIcon,
@@ -12,16 +15,17 @@ import {
   NotePencilIcon,
 } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
-import { useEffect, useOptimistic, useState } from "react";
+import { useEffect, useOptimistic, useRef, useState } from "react";
+import { Breadcrumb } from "./breadcrumb";
 import { EmptyState } from "./empty-state";
 import { FolderCard } from "./folder-card";
 import { NewFolderButton } from "./new-folder-button";
 import { NoteCard } from "./note-card";
+import { OfflineLock } from "./offline-lock";
 import { OptimisticItemsContext, applyItemsAction } from "./optimistic-items";
 import { SearchResults } from "./search-results";
+import { ShellLink } from "./shell-link";
+import { Missing, SkeletonGrid } from "./view-states";
 
 // The editor (TipTap and its extensions) loads apart from the grid, which only needs the
 // previews: the grid paints without it, and it's fetched once the page is idle.
@@ -45,28 +49,16 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 
 type PanelState = { mode: "new" } | { mode: "existing"; note: Note };
 
-type Props = {
-  folders: Folder[];
-  notes: Note[];
-  sort: SortOption;
-  breadcrumb: ReactNode;
-  currentFolderId: string | null;
-  allFolders: Folder[];
-  folderEffectiveDates?: Record<string, number>;
-};
+const NO_FOLDERS: Folder[] = [];
+const NO_NOTES: Note[] = [];
 
-export function ItemsGrid({
-  folders,
-  notes,
-  sort,
-  breadcrumb,
-  currentFolderId,
-  allFolders,
-  folderEffectiveDates,
-}: Props) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+/** A folder's grid (`null`: the root), read from the device's store. */
+export function ItemsGrid({ folderId }: { folderId: string | null }) {
+  const view = useFolderView(folderId);
+  const [sort, setSort] = useSort();
+  const ready = view.status === "ready" ? view : null;
+  const allFolders = ready?.allFolders ?? NO_FOLDERS;
+  const currentFolderId = folderId;
 
   const [panel, setPanel] = useState<PanelState | null>(null);
 
@@ -79,61 +71,80 @@ export function ItemsGrid({
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Note[] | null>(null);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [items, applyOptimistic] = useOptimistic({ folders, notes }, applyItemsAction);
+  // The server didn't answer: the results are the device's own.
+  const [searchDegraded, setSearchDegraded] = useState(false);
+  const searchRun = useRef(0);
+  const [items, applyOptimistic] = useOptimistic(
+    { folders: ready?.folders ?? NO_FOLDERS, notes: ready?.notes ?? NO_NOTES },
+    applyItemsAction
+  );
   const { pinnedItems, normalItems } = splitItems(
     items.folders,
     items.notes,
     sort,
-    folderEffectiveDates
+    ready?.folderEffectiveDates
   );
   const hasPinned = pinnedItems.length > 0;
   const isEmpty = pinnedItems.length === 0 && normalItems.length === 0;
 
+  // The device's results show at once; the server's (ranked by Postgres) replace them when they
+  // arrive. No answer within 2.5 s, or offline: the device's stay, and say so. Never decided on
+  // `navigator.onLine`: the request is always tried.
   async function handleDebouncedSearch(query: string) {
+    const run = ++searchRun.current;
     if (!query.trim()) {
       setIsSearching(false);
       setSearchQuery("");
       setSearchResults(null);
-      setSearchLoading(false);
+      setSearchDegraded(false);
       return;
     }
     setIsSearching(true);
     setSearchQuery(query);
-    setSearchLoading(true);
+    const local = localSearchNotes(await localAllNotes(localDb()), query);
+    if (run !== searchRun.current) return;
+    setSearchResults(local);
     try {
-      const results = await unwrap(searchNotesAction(query));
-      setSearchResults(results);
-    } finally {
-      setSearchLoading(false);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(2500),
+      });
+      if (!res.ok) throw new Error(`search ${res.status}`);
+      const server = ((await res.json()) as NoteDto[]).map(noteFromDto);
+      if (run !== searchRun.current) return;
+      setSearchResults(server);
+      setSearchDegraded(false);
+    } catch {
+      if (run === searchRun.current) setSearchDegraded(true);
     }
   }
 
-  function handleSortChange(value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("sort", value);
-    router.replace(`${pathname}?${params.toString()}`);
-  }
+  if (view.status === "missing") return <Missing what="folder" />;
+  if (!ready) return <SkeletonGrid />;
 
   return (
     <OptimisticItemsContext value={applyOptimistic}>
       <div className="w-full px-4 pt-6 pb-floating">
-        {breadcrumb}
+        <Breadcrumb crumbs={ready.crumbs} />
 
         <Toolbar
           search={
             <SearchInput placeholder="Search notes…" onDebouncedChange={handleDebouncedSearch} />
           }
-          sort={{ value: sort, onValueChange: handleSortChange, options: SORT_OPTIONS }}
+          sort={{
+            value: sort,
+            onValueChange: (value) => setSort(value as SortOption),
+            options: SORT_OPTIONS,
+          }}
           actions={
-            <Link
+            <ShellLink
               href="/archive"
               title="Archive"
               aria-label="Archive"
               className={toolbarButtonClass()}
             >
               <ArchiveIcon size={20} />
-            </Link>
+            </ShellLink>
           }
         />
 
@@ -146,7 +157,7 @@ export function ItemsGrid({
               setIsSearching(false);
               setSearchResults(null);
             }}
-            isLoading={searchLoading}
+            degraded={searchDegraded}
             query={searchQuery}
           />
         ) : isEmpty ? (
@@ -190,18 +201,20 @@ export function ItemsGrid({
         )}
 
         {/* Floating CTAs */}
-        <FloatingActions
-          secondary={{
-            icon: <FolderPlusIcon size={22} />,
-            label: "New folder",
-            onClick: () => setFolderModalOpen(true),
-          }}
-          primary={{
-            icon: <NotePencilIcon size={22} />,
-            label: "New note",
-            onClick: () => setPanel({ mode: "new" }),
-          }}
-        />
+        <OfflineLock>
+          <FloatingActions
+            secondary={{
+              icon: <FolderPlusIcon size={22} />,
+              label: "New folder",
+              onClick: () => setFolderModalOpen(true),
+            }}
+            primary={{
+              icon: <NotePencilIcon size={22} />,
+              label: "New note",
+              onClick: () => setPanel({ mode: "new" }),
+            }}
+          />
+        </OfflineLock>
 
         {panel && (
           <NotePanel

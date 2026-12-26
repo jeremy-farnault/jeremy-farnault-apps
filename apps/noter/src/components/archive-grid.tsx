@@ -1,4 +1,6 @@
-import type { Folder, Note } from "@/lib/queries";
+"use client";
+
+import type { Folder, Note } from "@/lib/types";
 import type { ReactNode } from "react";
 import { ArchivedFolderCard } from "./archived-folder-card";
 import { ArchivedNoteCard } from "./archived-note-card";

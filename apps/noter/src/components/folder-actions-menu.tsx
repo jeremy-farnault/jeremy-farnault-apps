@@ -1,9 +1,9 @@
 "use client";
 
 import { archiveFolder, deleteFolder, updateFolderColor } from "@/lib/actions";
+import { write } from "@/lib/local/live";
 import { DEFAULT_COLOR } from "@/lib/note-utils";
-import type { Folder } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import type { Folder } from "@/lib/types";
 import {
   ActionModal,
   CardActionButton,
@@ -23,6 +23,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ColorPicker } from "./color-picker";
 import { MoveFolderModal } from "./move-folder-modal";
+import { OfflineLock } from "./offline-lock";
 import { useOptimisticItems } from "./optimistic-items";
 import { RenameFolderModal } from "./rename-folder-modal";
 
@@ -54,7 +55,7 @@ export function FolderActionsMenu({
     startTransition(async () => {
       applyOptimistic({ type: "remove-folder", folderId: folder.id });
       try {
-        await unwrap(archiveFolder(folder.id));
+        await write(archiveFolder(folder.id));
         toast.success("Folder archived");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -63,7 +64,7 @@ export function FolderActionsMenu({
   }
 
   async function handleDeleteConfirm() {
-    await unwrap(deleteFolder(folder.id));
+    await write(deleteFolder(folder.id));
     toast.success("Folder deleted");
   }
 
@@ -71,7 +72,7 @@ export function FolderActionsMenu({
     const newColor = color === DEFAULT_COLOR ? null : color;
     startTransition(async () => {
       try {
-        await unwrap(updateFolderColor(folder.id, newColor));
+        await write(updateFolderColor(folder.id, newColor));
         setModal(null);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -89,46 +90,48 @@ export function FolderActionsMenu({
   return (
     <>
       {shouldMount && (
-        <CardActions pinned={!!modal} className="flex flex-row items-center gap-1">
-          <CardActionButton
-            label="Rename"
-            tooltip="Rename"
-            className={iconBtnClass}
-            icon={<PencilIcon size={14} />}
-            onClick={() => setModal("rename")}
-          />
-          <CardActionButton
-            label="Move"
-            tooltip="Move"
-            className={iconBtnClass}
-            icon={<FolderOpenIcon size={14} />}
-            onClick={() => setModal("move")}
-          />
-          <CardActionButton
-            label="Change color"
-            tooltip="Color"
-            className={iconBtnClass}
-            icon={<PaletteIcon size={14} />}
-            onClick={() => setModal("color")}
-          />
-          <CardActionButton
-            label="Archive"
-            tooltip="Archive"
-            className={iconBtnClass}
-            disabled={isPending}
-            icon={<ArchiveIcon size={14} />}
-            onClick={() => setModal("archive")}
-          />
-          {!hideDelete && (
+        <OfflineLock>
+          <CardActions pinned={!!modal} className="flex flex-row items-center gap-1">
             <CardActionButton
-              label="Delete"
-              tooltip="Delete"
+              label="Rename"
+              tooltip="Rename"
               className={iconBtnClass}
-              icon={<TrashIcon size={14} />}
-              onClick={() => setModal("delete")}
+              icon={<PencilIcon size={14} />}
+              onClick={() => setModal("rename")}
             />
-          )}
-        </CardActions>
+            <CardActionButton
+              label="Move"
+              tooltip="Move"
+              className={iconBtnClass}
+              icon={<FolderOpenIcon size={14} />}
+              onClick={() => setModal("move")}
+            />
+            <CardActionButton
+              label="Change color"
+              tooltip="Color"
+              className={iconBtnClass}
+              icon={<PaletteIcon size={14} />}
+              onClick={() => setModal("color")}
+            />
+            <CardActionButton
+              label="Archive"
+              tooltip="Archive"
+              className={iconBtnClass}
+              disabled={isPending}
+              icon={<ArchiveIcon size={14} />}
+              onClick={() => setModal("archive")}
+            />
+            {!hideDelete && (
+              <CardActionButton
+                label="Delete"
+                tooltip="Delete"
+                className={iconBtnClass}
+                icon={<TrashIcon size={14} />}
+                onClick={() => setModal("delete")}
+              />
+            )}
+          </CardActions>
+        </OfflineLock>
       )}
 
       {modal === "rename" && <RenameFolderModal folder={folder} onClose={() => setModal(null)} />}

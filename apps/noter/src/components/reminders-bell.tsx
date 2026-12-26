@@ -1,11 +1,13 @@
 "use client";
 
+import { write } from "@/lib/local/live";
 import { updateReminder } from "@/lib/reminder-actions";
-import { unwrap } from "@jf/auth/action";
 import { cn, iconButtonClass } from "@jf/ui";
 import { BellIcon, CheckIcon } from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { OfflineLock } from "./offline-lock";
+import { ShellLink } from "./shell-link";
 
 type ReminderItem = {
   id: string;
@@ -35,19 +37,21 @@ type ReminderRowProps = {
 function ReminderRow({ item, onDone, onClose }: ReminderRowProps) {
   return (
     <div className="flex items-start gap-2 rounded-control p-2 hover:bg-(--surface-100)">
-      <a href={`/note/${item.noteId}`} onClick={onClose} className="min-w-0 flex-1">
+      <ShellLink href={`/note/${item.noteId}`} onClick={onClose} className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-(--text)">{item.title || "Reminder"}</p>
         {item.noteTitle && <p className="truncate text-xs text-(--text-muted)">{item.noteTitle}</p>}
         <p className="mt-0.5 text-xs text-(--text-subtle)">{formatDate(item.scheduledAt)}</p>
-      </a>
-      <button
-        type="button"
-        onClick={() => onDone(item.id)}
-        className="mt-0.5 shrink-0 rounded p-1 text-(--text-subtle) hover:bg-(--surface-200) hover:text-(--text-secondary)"
-        title="Mark done"
-      >
-        <CheckIcon size={14} />
-      </button>
+      </ShellLink>
+      <OfflineLock>
+        <button
+          type="button"
+          onClick={() => onDone(item.id)}
+          className="mt-0.5 shrink-0 rounded p-1 text-(--text-subtle) hover:bg-(--surface-200) hover:text-(--text-secondary)"
+          title="Mark done"
+        >
+          <CheckIcon size={14} />
+        </button>
+      </OfflineLock>
     </div>
   );
 }
@@ -93,7 +97,7 @@ export function RemindersBell() {
   }, [fetchReminders]);
 
   async function markDone(id: string) {
-    await unwrap(updateReminder(id, { isDone: true }));
+    await write(updateReminder(id, { isDone: true }));
     setItems((prev) => prev.filter((r) => r.id !== id));
   }
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { archiveNote, deleteNote, toggleNotePin } from "@/lib/actions";
-import type { Folder, Note } from "@/lib/queries";
-import { unwrap } from "@jf/auth/action";
+import { write } from "@/lib/local/live";
+import type { Folder, Note } from "@/lib/types";
 import { CardActionButton, CardActions, ConfirmDialog, cn, iconButtonClass } from "@jf/ui";
 import {
   ArchiveIcon,
@@ -15,6 +15,7 @@ import {
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { MoveNoteModal } from "./move-note-modal";
+import { OfflineLock } from "./offline-lock";
 import { useOptimisticItems } from "./optimistic-items";
 
 type Props = {
@@ -54,7 +55,7 @@ export function NoteActionsMenu({
       setOptimisticPinned(!pinned);
       applyOptimistic({ type: "toggle-pin", noteId: note.id });
       try {
-        await unwrap(toggleNotePin(note.id));
+        await write(toggleNotePin(note.id));
         toast.success(pinned ? "Note unpinned" : "Note pinned");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -67,7 +68,7 @@ export function NoteActionsMenu({
     startTransition(async () => {
       applyOptimistic({ type: "remove-note", noteId: note.id });
       try {
-        await unwrap(archiveNote(note.id));
+        await write(archiveNote(note.id));
         toast.success("Note archived");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -76,7 +77,7 @@ export function NoteActionsMenu({
   }
 
   async function handleDeleteConfirm() {
-    await unwrap(deleteNote(note.id));
+    await write(deleteNote(note.id));
     toast.success("Note deleted");
   }
 
@@ -90,46 +91,51 @@ export function NoteActionsMenu({
   return (
     <>
       {shouldMount && (
-        <CardActions pinned={alwaysVisible || !!modal} className="flex flex-row items-center gap-1">
-          <CardActionButton
-            label="Copy link"
-            tooltip="Copy link"
-            className={iconBtnClass}
-            icon={<LinkIcon size={14} />}
-            onClick={handleCopyLink}
-          />
-          <CardActionButton
-            label="Move"
-            tooltip="Move"
-            className={iconBtnClass}
-            icon={<FolderOpenIcon size={14} />}
-            onClick={() => setModal("move")}
-          />
-          <CardActionButton
-            label={pinned ? "Unpin" : "Pin"}
-            tooltip={pinned ? "Unpin" : "Pin"}
-            className={iconBtnClass}
-            disabled={isPending}
-            icon={pinned ? <PushPinSlashIcon size={14} /> : <PushPinIcon size={14} />}
-            onClick={handleTogglePin}
-          />
-          <CardActionButton
-            label="Archive"
-            tooltip="Archive"
-            className={iconBtnClass}
-            icon={<ArchiveIcon size={14} />}
-            onClick={() => setModal("archive")}
-          />
-          {!hideDelete && (
+        <OfflineLock>
+          <CardActions
+            pinned={alwaysVisible || !!modal}
+            className="flex flex-row items-center gap-1"
+          >
             <CardActionButton
-              label="Delete"
-              tooltip="Delete"
+              label="Copy link"
+              tooltip="Copy link"
               className={iconBtnClass}
-              icon={<TrashIcon size={14} />}
-              onClick={() => setModal("delete")}
+              icon={<LinkIcon size={14} />}
+              onClick={handleCopyLink}
             />
-          )}
-        </CardActions>
+            <CardActionButton
+              label="Move"
+              tooltip="Move"
+              className={iconBtnClass}
+              icon={<FolderOpenIcon size={14} />}
+              onClick={() => setModal("move")}
+            />
+            <CardActionButton
+              label={pinned ? "Unpin" : "Pin"}
+              tooltip={pinned ? "Unpin" : "Pin"}
+              className={iconBtnClass}
+              disabled={isPending}
+              icon={pinned ? <PushPinSlashIcon size={14} /> : <PushPinIcon size={14} />}
+              onClick={handleTogglePin}
+            />
+            <CardActionButton
+              label="Archive"
+              tooltip="Archive"
+              className={iconBtnClass}
+              icon={<ArchiveIcon size={14} />}
+              onClick={() => setModal("archive")}
+            />
+            {!hideDelete && (
+              <CardActionButton
+                label="Delete"
+                tooltip="Delete"
+                className={iconBtnClass}
+                icon={<TrashIcon size={14} />}
+                onClick={() => setModal("delete")}
+              />
+            )}
+          </CardActions>
+        </OfflineLock>
       )}
 
       {modal === "move" && (

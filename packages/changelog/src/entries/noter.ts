@@ -2,6 +2,24 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-read-offline",
+    date: "2026-12-25",
+    kind: "new",
+    title: "Read your notes offline",
+    description:
+      "Noter opens without a connection, a note's link included, and shows your notes from your device. Search works offline too, and shows results as you type. While offline it reads only, and says so: editing comes back with the connection, and a save that didn't make it is sent then.",
+    apps: ["noter"],
+  },
+  {
+    id: "noter-instant-folders",
+    date: "2026-12-25",
+    kind: "improved",
+    title: "Folders open instantly",
+    description:
+      "Noter keeps a copy of your notes on your device and shows them from there: folders, the archive and your notes open at once, without waiting for the server, and the sort you pick is remembered on the device.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-faster-open",
     date: "2026-12-24",
     kind: "improved",
