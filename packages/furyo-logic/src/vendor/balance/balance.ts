@@ -388,11 +388,16 @@ export const balance = {
      * bottles drop one at a time; each must be sorted before it lands, which
      * takes `firstMs` for the first and speeds up to `lastMs` for the last. The
      * next drops as soon as one is sorted. Score: the share sorted right.
+     * Since mini-games 4 ticket 03: 20 items (16), `odd` of them a shoe or a
+     * newspaper to let fall (none before item `oddFrom`, counted from 0), and
+     * falls down to 0.5 s (0.75 s).
      */
     trash: {
-      items: 16,
+      items: 20,
+      odd: 2,
+      oddFrom: 3,
       firstMs: 1_600,
-      lastMs: 750,
+      lastMs: 500,
     },
     cram: {
       length: 5,
