@@ -1,16 +1,17 @@
 "use client";
 
 import { Photo } from "@/components/photo";
+import { type Pick, swipeIntent, swipeRelease } from "@/lib/swipe";
 import type { Matchup, MatchupSide, ReportReason } from "@/service";
 import { Button } from "@jf/ui";
 import { FlagIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 
-/** How far a horizontal drag must travel to count as a swipe, in pixels. */
-const SWIPE_DISTANCE = 60;
+/** How long a cast vote's animation plays before the next pair shows (ms). */
+const LEAVE_MS = 240;
 
-export type Pick = "left" | "right" | "skip";
+export type { Pick } from "@/lib/swipe";
 
 /**
  * How tall a card is: the screen left under the header, the tabs, the pool chip and the row
@@ -41,15 +42,39 @@ export function MatchupView({
   onReport: (photoId: string, reason: ReportReason) => void;
 }) {
   const dragStart = useRef<{ x: number; y: number } | null>(null);
+  // Whether the pointer moved enough that letting go shouldn't count as a tap.
+  const dragged = useRef(false);
+  const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null);
+  // The pick whose animation is playing; the next pair shows when it ends.
+  const [leaving, setLeaving] = useState<Pick | null>(null);
+  const leavingRef = useRef(leaving);
+  leavingRef.current = leaving;
+
+  /** Plays the vote's animation (unless motion is reduced), then hands the pick over. */
+  const cast = (pick: Pick) => {
+    if (leavingRef.current || paused || !matchup) return;
+    if (pick !== "skip") navigator.vibrate?.(12);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDrag(null);
+      onPick(pick);
+      return;
+    }
+    setLeaving(pick);
+    setTimeout(() => {
+      setLeaving(null);
+      setDrag(null);
+      onPick(pick);
+    }, LEAVE_MS);
+  };
 
   // Keyboard voting on desktop.
-  const pickRef = useRef(onPick);
-  pickRef.current = onPick;
+  const castRef = useRef(cast);
+  castRef.current = cast;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "ArrowLeft") pickRef.current("left");
-      if (event.key === "ArrowRight") pickRef.current("right");
-      if (event.key === "ArrowUp") pickRef.current("skip");
+      if (event.key === "ArrowLeft") castRef.current("left");
+      if (event.key === "ArrowRight") castRef.current("right");
+      if (event.key === "ArrowUp") castRef.current("skip");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -57,40 +82,57 @@ export function MatchupView({
 
   if (!matchup) return exhausted ? <EmptyState /> : <LoadingState />;
 
+  const motion = pairMotion(drag, leaving);
+  const endDrag = () => {
+    dragStart.current = null;
+    setDrag(null);
+  };
+
   return (
     <div className="flex w-full flex-col items-center gap-3">
       <div
-        className={`grid w-full touch-pan-y grid-cols-2 gap-2.5 transition-opacity ${
-          paused ? "opacity-60" : ""
-        }`}
+        className={`grid w-full touch-pan-y grid-cols-2 gap-2.5 ${paused ? "opacity-60" : ""}`}
+        style={motion.pair}
         onPointerDown={(event) => {
           dragStart.current = { x: event.clientX, y: event.clientY };
+          dragged.current = false;
         }}
-        onPointerUp={(event) => {
-          if (dragStart.current === null) return;
+        onPointerMove={(event) => {
+          if (!dragStart.current || leaving) return;
           const dx = event.clientX - dragStart.current.x;
           const dy = event.clientY - dragStart.current.y;
-          dragStart.current = null;
-          if (Math.abs(dx) >= Math.abs(dy)) {
-            if (dx <= -SWIPE_DISTANCE) onPick("left");
-            else if (dx >= SWIPE_DISTANCE) onPick("right");
-          } else if (dy <= -SWIPE_DISTANCE) onPick("skip");
+          if (Math.hypot(dx, dy) > 8) dragged.current = true;
+          if (dragged.current) setDrag({ dx, dy });
         }}
-        onPointerCancel={() => {
+        onPointerUp={(event) => {
+          if (!dragStart.current) return;
+          const pick = swipeRelease(
+            event.clientX - dragStart.current.x,
+            event.clientY - dragStart.current.y
+          );
           dragStart.current = null;
+          if (pick) cast(pick);
+          else setDrag(null);
         }}
+        onPointerCancel={endDrag}
       >
         <Card
           key={`${keyOf(matchup)}-left`}
           side={matchup.left}
-          onPick={() => onPick("left")}
+          style={motion.left}
+          onPick={() => {
+            if (!dragged.current) cast("left");
+          }}
           onReport={(reason) => onReport(matchup.left.photo.id, reason)}
           disabled={paused}
         />
         <Card
           key={`${keyOf(matchup)}-right`}
           side={matchup.right}
-          onPick={() => onPick("right")}
+          style={motion.right}
+          onPick={() => {
+            if (!dragged.current) cast("right");
+          }}
           onReport={(reason) => onReport(matchup.right.photo.id, reason)}
           disabled={paused}
         />
@@ -99,12 +141,57 @@ export function MatchupView({
         <p className="text-xs text-(--text-subtle)">
           {votes} vote{votes === 1 ? "" : "s"} cast
         </p>
-        <Button variant="ghost" size="sm" onClick={() => onPick("skip")} disabled={paused}>
+        <Button variant="ghost" size="sm" onClick={() => cast("skip")} disabled={paused}>
           Skip this pair
         </Button>
       </div>
     </div>
   );
+}
+
+const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+
+/**
+ * How the pair and each card move. While dragging, the pair follows the finger with a slight
+ * tilt, the card being chosen grows and the other fades; letting go short of a vote springs
+ * back. Once cast, the winner pops and the other slides away (a skip lifts both away).
+ */
+function pairMotion(
+  drag: { dx: number; dy: number } | null,
+  leaving: Pick | null
+): { pair: CSSProperties; left: CSSProperties; right: CSSProperties } {
+  const settle = `transform ${LEAVE_MS}ms ${EASE}, opacity ${LEAVE_MS}ms ${EASE}`;
+  if (leaving === "skip") {
+    const away = { transform: "translateY(-40%) scale(0.96)", opacity: 0, transition: settle };
+    return { pair: {}, left: away, right: away };
+  }
+  if (leaving) {
+    const winner = { transform: "scale(1.06)", transition: settle, zIndex: 1 };
+    const out = leaving === "left" ? 1 : -1;
+    const loser = {
+      transform: `translateX(${out * 120}%) rotate(${out * 10}deg)`,
+      opacity: 0,
+      transition: settle,
+    };
+    return leaving === "left"
+      ? { pair: {}, left: winner, right: loser }
+      : { pair: {}, left: loser, right: winner };
+  }
+  if (!drag) {
+    const rest = { transition: settle };
+    return { pair: rest, left: rest, right: rest };
+  }
+  const { pick, progress } = swipeIntent(drag.dx, drag.dy);
+  const pair: CSSProperties = {
+    transform: `translate(${drag.dx * 0.35}px, ${Math.min(drag.dy, 0) * 0.35}px) rotate(${drag.dx * 0.02}deg)`,
+  };
+  const chosen = { transform: `scale(${1 + 0.04 * progress})` };
+  const other = { transform: `scale(${1 - 0.03 * progress})`, opacity: 1 - 0.35 * progress };
+  if (pick === "left") return { pair, left: chosen, right: other };
+  if (pick === "right") return { pair, left: other, right: chosen };
+  if (pick === "skip")
+    return { pair, left: { opacity: 1 - 0.3 * progress }, right: { opacity: 1 - 0.3 * progress } };
+  return { pair, left: {}, right: {} };
 }
 
 /** While the queue refills after very fast swiping. */
@@ -126,11 +213,13 @@ const REASONS: { reason: ReportReason; label: string }[] = [
 
 function Card({
   side,
+  style,
   onPick,
   onReport,
   disabled,
 }: {
   side: MatchupSide;
+  style: CSSProperties;
   onPick: () => void;
   onReport: (reason: ReportReason) => void;
   disabled: boolean;
@@ -138,7 +227,8 @@ function Card({
   const [reporting, setReporting] = useState(false);
   return (
     <figure
-      className={`relative ${CARD_HEIGHT} overflow-hidden rounded-card bg-(--photo-backdrop) card-raised`}
+      className={`relative ${CARD_HEIGHT} overflow-hidden rounded-card bg-(--photo-backdrop) card-raised will-change-transform`}
+      style={style}
     >
       <button
         type="button"
