@@ -9,7 +9,7 @@ import {
   noteFromDto,
   reminderFromDto,
 } from "../sync-protocol";
-import type { LocalNote, NoterLocalDb } from "./db";
+import type { LocalNote, NoteConflict, NoterLocalDb } from "./db";
 import { isNoteOpen } from "./open-notes";
 import { outboxCounts, quarantineOutbox, queuedEntityIds } from "./outbox";
 
@@ -104,9 +104,10 @@ async function prune(
  */
 async function apply(db: NoterLocalDb, body: PullResponse): Promise<void> {
   const ids: SyncIds | undefined = body.manifest.ids;
-  const tables = [db.folders, db.notes, db.reminders, db.meta, db.outbox];
+  const tables = [db.folders, db.notes, db.reminders, db.meta, db.outbox, db.noteVersions];
   await db.transaction("rw", tables, async () => {
     const queued = await queuedEntityIds(db);
+    await guardConflicts(db, body.notes, queued);
     const keep = (id: string) => queued.has(id);
     const keepNote = (id: string) => queued.has(id) || isNoteOpen(id);
     await db.folders.bulkPut(body.folders.filter((f) => !keep(f.id)).map(folderFromDto));
@@ -122,6 +123,60 @@ async function apply(db: NoterLocalDb, body: PullResponse): Promise<void> {
     await db.setMeta("userId", body.userId);
     await db.setMeta("protocolVersion", SYNC_PROTOCOL_VERSION);
   });
+}
+
+/** How many conflicts `meta.conflicts` remembers. */
+const CONFLICTS_KEPT = 50;
+
+/**
+ * The two-device guard (ticket 22): a note this device has unsent edits to, that the server
+ * changed after them (another device saved it later), keeps the device's version, as every
+ * queued row does. The server's version is set aside in `noteVersions` and the conflict noted
+ * in meta, so the other device's words are recoverable instead of silently overwritten.
+ */
+async function guardConflicts(
+  db: NoterLocalDb,
+  incoming: PullResponse["notes"],
+  queued: Set<string>
+): Promise<void> {
+  const conflicts: NoteConflict[] = [];
+  for (const dto of incoming) {
+    if (!queued.has(dto.id)) continue;
+    const local = await db.notes.get(dto.id);
+    if (!local) continue;
+    const server = noteFromDto(dto);
+    const pendingUpdate = await db.outbox
+      .where("entityId")
+      .equals(dto.id)
+      .filter((item) => item.op.type === "note.update")
+      .first();
+    if (!pendingUpdate) continue;
+    if (server.updatedAt <= local.updatedAt) continue;
+    const sameText =
+      server.title === local.title &&
+      server.body === local.body &&
+      server.backgroundColor === local.backgroundColor;
+    if (sameText) continue;
+    // Already set aside (the same server version comes back with every pull until we push).
+    const known = await db.noteVersions
+      .where("noteId")
+      .equals(dto.id)
+      .filter((v) => v.note.updatedAt.getTime() === server.updatedAt.getTime())
+      .count();
+    if (known) continue;
+    const at = Date.now();
+    const versionId = await db.noteVersions.add({
+      noteId: dto.id,
+      savedAt: at,
+      source: "server",
+      note: server,
+    });
+    conflicts.push({ noteId: dto.id, at, versionId: versionId ?? 0 });
+  }
+  if (conflicts.length) {
+    const earlier = (await db.getMeta("conflicts")) ?? [];
+    await db.setMeta("conflicts", [...earlier, ...conflicts].slice(-CONFLICTS_KEPT));
+  }
 }
 
 /**
