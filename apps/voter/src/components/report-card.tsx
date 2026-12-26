@@ -31,7 +31,7 @@ export function ReportCard({ report }: { report: OpenReport }) {
     });
 
   return (
-    <li className="flex gap-3 rounded-card bg-(--surface-200) p-4">
+    <li className="flex gap-3 rounded-card voter-card p-4">
       {report.photo && (
         <Photo
           width={250}

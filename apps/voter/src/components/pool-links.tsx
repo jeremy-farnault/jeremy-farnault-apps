@@ -11,7 +11,7 @@ export function PoolLinks({
   hrefFor: (slug: string) => string;
 }) {
   return (
-    <div className="flex gap-1 rounded-card bg-(--surface-200) p-1">
+    <div className="flex gap-1 rounded-card voter-well p-1">
       {pools.map((pool) => (
         <Link
           key={pool.slug}

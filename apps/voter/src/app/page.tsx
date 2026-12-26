@@ -24,7 +24,7 @@ export default async function HomePage() {
     : DEFAULT_POOL;
 
   return (
-    <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
+    <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-5 px-4 py-6">
       <NavTabs />
       <VoteScreen
         pools={pools}

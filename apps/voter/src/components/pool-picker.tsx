@@ -11,7 +11,7 @@ export function PoolPicker({
   onChoose: (slug: string) => void;
 }) {
   return (
-    <div role="tablist" className="flex gap-1 rounded-card bg-(--surface-200) p-1">
+    <div role="tablist" className="flex gap-1 rounded-card voter-well p-1">
       {pools.map((pool) => (
         <button
           key={pool.slug}

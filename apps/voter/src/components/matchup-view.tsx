@@ -104,10 +104,7 @@ function LoadingState() {
   return (
     <div className="grid w-full grid-cols-2 gap-3" aria-busy="true">
       {[0, 1].map((i) => (
-        <div
-          key={i}
-          className="aspect-[3/4] w-full animate-pulse rounded-card bg-(--surface-200)"
-        />
+        <div key={i} className="aspect-[3/4] w-full animate-pulse rounded-card voter-well" />
       ))}
     </div>
   );
@@ -138,7 +135,7 @@ function Card({
         onClick={onPick}
         disabled={disabled}
         aria-label={`Vote for ${side.name}`}
-        className="overflow-hidden rounded-card bg-(--surface-200) focus-visible:outline-2 focus-visible:outline-(--primary)"
+        className="overflow-hidden rounded-card bg-(--photo-backdrop) card-raised focus-visible:outline-2 focus-visible:outline-(--primary)"
       >
         <Photo
           width={500}
