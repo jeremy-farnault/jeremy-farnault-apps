@@ -276,16 +276,20 @@ export const balance = {
      * Train (mini-games ticket 02): pull-ups. A bar sweeps across the track and
      * back, one way in `sweepMs`; each tap is a rep, good when the bar is inside
      * that rep's zone (centred on `zones[rep]`, `zoneWidth` wide, on a 0–1
-     * track). One rep per zone: 8 reps, about 10–15 s.
+     * track). One rep per zone: 8 reps, about 10–15 s. Since mini-games 4
+     * ticket 01 each good rep quickens the sweep and narrows the zone, evenly,
+     * down to `lastSweepMs` and `lastZoneWidth` for the 8th after 7 good ones.
      */
     train: {
       sweepMs: 1100,
+      lastSweepMs: 650,
       zoneWidth: 0.22,
+      lastZoneWidth: 0.12,
       zones: [0.5, 0.72, 0.3, 0.62, 0.38, 0.78, 0.22, 0.5],
     },
     /**
      * Cram (mini-games ticket 03): memory. A sequence of `length` icons (of the
-     * six) flashes one at a time, `flashMs` each with `gapMs` between, then the
+     * ten since mini-games 4) flashes one at a time, `flashMs` each with `gapMs` between, then the
      * player taps them back in order. The score is how far they got. About
      * 10–15 s.
      */
@@ -295,27 +299,37 @@ export const balance = {
      * `peeks` times, each a `creakMs` warning then `lookMs` looking, spread at
      * random over `durationMs` (at least `gapMs` between them). Holding while
      * he looks costs `caughtCost` of the meter. A full meter ends it early.
+     * Since mini-games 4 ticket 02 each creak warns for a seeded
+     * `minCreakMs`–`maxCreakMs` (0.6 s before), and `fakes` creaks are fake:
+     * the door opens a little, then closes in `closeMs`, and he doesn't look.
+     * The game is 18 s (15) to fit them, and the meter fills in 8 s (7).
      */
     lookBusy: {
-      durationMs: 15_000,
-      fillMs: 7_000,
+      durationMs: 18_000,
+      fillMs: 8_000,
       peeks: 4,
-      creakMs: 600,
+      fakes: 2,
+      minCreakMs: 300,
+      maxCreakMs: 900,
       lookMs: 1_000,
-      gapMs: 1_200,
+      closeMs: 500,
+      gapMs: 900,
       caughtCost: 0.25,
     },
     /**
      * Glare, Squat's game (mini-games 2 ticket 02): `passers` people walk past
-     * the konbini, one every `everyMs`, each crossing in `walkMs`; `punks` of
-     * them are punks to stare down, the rest the cop and the obaachan, to leave
-     * alone. Score: punks stared down, minus wrong glares, over the punks.
+     * the konbini, one every `everyMs`, each crossing in a seeded
+     * `minWalkMs`–`maxWalkMs`; `punks` of them are punks to stare down, the
+     * rest bystanders of eight kinds, to leave alone. Score: punks stared down,
+     * minus wrong glares, over the punks. Mini-games 4 ticket 02: 18 people,
+     * 12 punks (12 and 8), six new kinds, each at their own pace (2.4 s).
      */
     glare: {
-      passers: 12,
-      punks: 8,
-      everyMs: 1_050,
-      walkMs: 2_400,
+      passers: 18,
+      punks: 12,
+      everyMs: 900,
+      minWalkMs: 1_200,
+      maxWalkMs: 2_800,
     },
     /**
      * Scrub, the Sento's game (mini-games 3 ticket 03): his back is a grid of
@@ -324,30 +338,35 @@ export const balance = {
      * the cells within `towelRadius` of the finger; a grimy cell comes clean
      * after `passes` passes of it (each time the towel comes onto it). The game
      * ends when it's all clean, or after `durationMs`. Score: the share cleaned.
+     * Since mini-games 4 ticket 01: 6 patches (4) and 4 passes (3), still 12 s.
      */
     scrub: {
       cols: 10,
       rows: 8,
-      patches: 4,
+      patches: 6,
       minRadius: 0.12,
       maxRadius: 0.2,
       towelRadius: 0.09,
-      passes: 3,
+      passes: 4,
       durationMs: 12_000,
     },
     /**
      * Gyoza pan, Cook's game (mini-games 3 ticket 02): `count` gyoza go into the
-     * pan `everyMs` apart; each turns golden after its own seeded time between
-     * `goldenMs` and ×`spread`, stays golden for `windowMs`, then burns. A tap
+     * pan one after another, a seeded gap between `minGapMs` and `maxGapMs`
+     * apart; each turns golden after its own seeded time between `goldenMs`
+     * and ×`spread`, stays golden for `windowMs`, then burns. Since mini-games 4
+     * ticket 01: 8 gyoza (6), irregular gaps (0.9 s), golden for 0.7 s (1.1 s),
+     * the golden moments spread wider (×2.4, ×1.8). A tap
      * while golden takes it off right; too early or burnt is a miss. Score: the
      * share taken off golden.
      */
     gyoza: {
-      count: 6,
-      everyMs: 900,
-      goldenMs: 3_500,
-      spread: 1.8,
-      windowMs: 1_100,
+      count: 8,
+      minGapMs: 500,
+      maxGapMs: 1_300,
+      goldenMs: 3_000,
+      spread: 2.4,
+      windowMs: 700,
     },
     /**
      * Swat the mosquito, Nap's game (mini-games 3 ticket 01): `rounds` times a
@@ -369,11 +388,16 @@ export const balance = {
      * bottles drop one at a time; each must be sorted before it lands, which
      * takes `firstMs` for the first and speeds up to `lastMs` for the last. The
      * next drops as soon as one is sorted. Score: the share sorted right.
+     * Since mini-games 4 ticket 03: 20 items (16), `odd` of them a shoe or a
+     * newspaper to let fall (none before item `oddFrom`, counted from 0), and
+     * falls down to 0.5 s (0.75 s).
      */
     trash: {
-      items: 16,
+      items: 20,
+      odd: 2,
+      oddFrom: 3,
       firstMs: 1_600,
-      lastMs: 750,
+      lastMs: 500,
     },
     cram: {
       length: 5,
