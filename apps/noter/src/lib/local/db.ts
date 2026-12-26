@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { SortOption } from "../grid-utils";
+import { noteSearchText } from "../search-text";
 import type { Op } from "../sync-protocol";
 import type { Folder, Note, Reminder } from "../types";
 
@@ -10,6 +11,11 @@ import type { Folder, Note, Reminder } from "../types";
 //
 // Upgrades: change the schema only in a new `version(n)`, never by editing an old one. Rows on
 // the device must survive every upgrade.
+//
+// NEVER CHANGE THE `outbox` TABLE'S SHAPE (its key, its indexes, or what an `OutboxItem` holds
+// that older code reads). It holds the user's unsent changes: a botched upgrade there destroys
+// edits that exist nowhere else. Need something new? Add a new table, or a new optional field
+// that old items simply lack. The same goes for `outboxQuarantine` and `noteVersions`.
 //
 // IndexedDB leaves a row out of any index whose value is null, and most `parentFolderId` and
 // `archivedAt` are null, so those aren't indexed: the queries filter. At a few hundred rows a
@@ -41,6 +47,24 @@ export type MetaValues = {
   protocolVersion: number;
   /** What the browser answered when asked to keep the store (`navigator.storage.persist`). */
   storagePersisted: boolean;
+  /** The last notes changed on two devices at once (newest last): see `noteVersions`. */
+  conflicts: NoteConflict[];
+};
+
+export type NoteConflict = { noteId: string; at: number; versionId: number };
+
+/**
+ * A note's version that lost a conflict: changed on the server (another device) while this
+ * device held unsent edits to it. The device's edits win; this copy keeps the other side.
+ */
+export type NoteVersion = {
+  id?: number;
+  noteId: string;
+  /** Epoch ms: when it was set aside. */
+  savedAt: number;
+  /** "server": the version another device saved, overwritten by this device's edits. */
+  source: "server";
+  note: Note;
 };
 
 export type MetaKey = keyof MetaValues;
@@ -81,6 +105,7 @@ export class NoterLocalDb extends Dexie {
   meta!: EntityTable<MetaRow, "key">;
   outbox!: EntityTable<OutboxItem, "seq">;
   outboxQuarantine!: EntityTable<QuarantinedItem, "seq">;
+  noteVersions!: EntityTable<NoteVersion, "id">;
 
   constructor(name = "noter") {
     super(name);
@@ -95,6 +120,20 @@ export class NoterLocalDb extends Dexie {
       outbox: "++seq, status, [status+seq], entityId",
       outboxQuarantine: "++seq, userId",
     });
+    // Ticket 22: the versions conflicts set aside, and every note's search text filled in
+    // (rows a sync wrote before it existed would otherwise wait for a full pull).
+    this.version(3)
+      .stores({ noteVersions: "++id, noteId, savedAt" })
+      .upgrade((tx) =>
+        tx
+          .table<LocalNote, string>("notes")
+          .toCollection()
+          .modify((note) => {
+            if (typeof note.searchText !== "string") {
+              note.searchText = noteSearchText(note.title, note.body);
+            }
+          })
+      );
   }
 
   async getMeta<K extends MetaKey>(key: K): Promise<MetaValues[K] | undefined> {
@@ -107,8 +146,9 @@ export class NoterLocalDb extends Dexie {
   }
 
   /**
-   * Every row and every meta value gone: signed out, or another user. The outbox stays: unsent
-   * changes are never dropped (another user's go to the quarantine first, see `quarantine`).
+   * Every row and every meta value gone: signed out, or another user. The outbox and the
+   * conflicts' versions stay: unsent changes and the losing side of a conflict are never
+   * dropped (another user's changes go to the quarantine first, see `quarantineOutbox`).
    */
   async wipe(): Promise<void> {
     await this.transaction("rw", [this.folders, this.notes, this.reminders, this.meta], () =>

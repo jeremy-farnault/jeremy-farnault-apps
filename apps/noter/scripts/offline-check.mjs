@@ -423,6 +423,69 @@ try {
     "offline, a reload keeps the edit and its place in the queue"
   );
 
+  // Close it all and come back online in a fresh browser (ticket 22): the device's store is
+  // carried over, the queue drains into a small fake server, and the server ends up with the
+  // edit. The first context stays offline meanwhile, and goes on below.
+  const saved = await app.storageState({ indexedDB: true });
+  const later = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    storageState: saved,
+  });
+  const serverNotes = structuredClone(fixture.body.notes);
+  const laterPushes = [];
+  await later.route("**/api/auth/get-session", (route) =>
+    route.fulfill({
+      json: {
+        session: { id: "s", userId: "me", expiresAt: "2099-01-01T00:00:00.000Z" },
+        user: { id: "me", email: "me@example.com", name: "Me", role: "basic" },
+      },
+    })
+  );
+  await later.route("**/api/sync/pull**", (route) =>
+    route.fulfill({ json: { ...fixture.body, now: new Date().toISOString(), notes: serverNotes } })
+  );
+  await later.route("**/api/sync/push", async (route) => {
+    const body = route.request().postDataJSON();
+    laterPushes.push(body);
+    const results = body.ops.map(({ opId, op }) => {
+      const row = serverNotes.find((n) => n.id === op.id);
+      if (op.type === "note.update" && row) {
+        Object.assign(row, {
+          title: op.title,
+          body: op.body,
+          backgroundColor: op.backgroundColor,
+          updatedAt: new Date().toISOString(),
+        });
+        return { opId, status: "ok", rows: { notes: [row] } };
+      }
+      return { opId, status: "ok", rows: {} };
+    });
+    await route.fulfill({ json: results });
+  });
+  const reopened = await later.newPage();
+  reopened.on("pageerror", (e) => pageErrors.push(`reopened: ${e.message}`));
+  await reopened.goto(`${base}/`);
+  for (let i = 0; i < 75 && laterPushes.length === 0; i++) await reopened.waitForTimeout(200);
+  await reopened.getByText(`${FIXTURE_NOTE} (edited offline)`).waitFor({ timeout: 10_000 });
+  const leftInQueue = await reopened.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const open = indexedDB.open("noter");
+        open.onsuccess = () => {
+          const count = open.result.transaction("outbox").objectStore("outbox").count();
+          count.onsuccess = () => resolve(count.result);
+        };
+      })
+  );
+  check(
+    laterPushes.length >= 1 &&
+      serverNotes.find((n) => n.id === fixture.ids.shopping)?.title ===
+        `${FIXTURE_NOTE} (edited offline)` &&
+      leftInQueue === 0,
+    "closed offline, reopened online: the queue drains and the server has the edit"
+  );
+  await later.close();
+
   // Back online: the outbox sends it, with the account it belongs to.
   const pushed = [];
   await app.route("**/api/sync/push", async (route) => {
