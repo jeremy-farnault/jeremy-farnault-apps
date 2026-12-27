@@ -432,6 +432,27 @@ export const balance = {
 
   /** A vital crossing below this reports `vitalLow` (the badge's red dot uses the same line). */
   lowVital: 25,
+  /**
+   * Weather (weather and seasons ticket 01): worked out from the local date,
+   * the same for everyone in a time zone. The day has four blocks, starting at
+   * these local hours (night, morning, afternoon, evening). Each block keeps
+   * the weather of the one before with `keepChance` (if the season allows it),
+   * else draws from its season's odds; a chain is looked back at most
+   * `lookBack` blocks, so it stays quick and pure. Seasons are Japan's, by
+   * month (1–12): snow only in winter, the rainy season in June.
+   */
+  weather: {
+    blockStarts: [0, 6, 12, 18],
+    keepChance: 0.6,
+    lookBack: 6,
+    seasons: {
+      winter: { months: [12, 1, 2], odds: { clear: 0.45, cloudy: 0.3, rain: 0.1, snow: 0.15 } },
+      spring: { months: [3, 4, 5], odds: { clear: 0.45, cloudy: 0.3, rain: 0.25, snow: 0 } },
+      rainy: { months: [6], odds: { clear: 0.2, cloudy: 0.3, rain: 0.5, snow: 0 } },
+      summer: { months: [7, 8], odds: { clear: 0.6, cloudy: 0.2, rain: 0.2, snow: 0 } },
+      autumn: { months: [9, 10, 11], odds: { clear: 0.45, cloudy: 0.3, rain: 0.25, snow: 0 } },
+    },
+  },
 
   /** Inclusive bounds per kind of stat. */
   bounds: {
