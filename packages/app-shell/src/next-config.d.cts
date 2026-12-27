@@ -7,7 +7,10 @@ export interface JfNextOptions {
   imagesFolder?: string;
   /** The shared service worker (true), the app's own (its path, e.g. "src/sw.ts"), or none. */
   serviceWorker?: boolean | string;
-  /** Prerendered pages to precache, under a revision new with every build (Noter: ["/"]). */
+  /**
+   * Prerendered pages to precache (Noter: ["/"]). The app's build must run
+   * `pin-page-revisions.mjs` after `next build`, which gives each its revision.
+   */
   precachePages?: string[];
 }
 

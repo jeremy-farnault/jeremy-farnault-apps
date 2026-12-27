@@ -3,8 +3,8 @@
 //   pnpm --filter @jf/noter offline:check [--no-build]
 //
 // Builds Noter (unless --no-build), serves it with `next start` on a free port, and checks the
-// service worker: it activates, the page reloads offline, and a new worker waits for the
-// toast's Reload instead of taking over. Then the app itself, with the API stubbed: the notes
+// service worker: it activates, the page reloads offline, a new worker waits for the toast's
+// Reload in a page in use, and one found as the app opens is taken without asking. Then the app itself, with the API stubbed: the notes
 // render from the device's store and the shell moves between folders without page loads. Screenshots go to apps/noter/screenshots/ (ignored).
 // Exits non-zero on a page error or a failed check. Needs no database and no sign-in: it uses
 // /changelog, which renders without a session. Allowed by the repo's CLAUDE.md for Noter's
@@ -16,6 +16,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { pageRevision } from "../../../packages/app-shell/src/pin-page-revisions.mjs";
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SHOTS = join(APP, "screenshots");
@@ -114,7 +115,6 @@ function shellRevision() {
   const match = readFileSync(SW_FILE, "utf8").match(/\{'revision':'([^']+)','url':'\/'\}/);
   return match?.[1] ?? null;
 }
-const revisionBefore = shellRevision();
 
 if (!process.argv.includes("--no-build")) {
   console.log("Building Noter…");
@@ -186,15 +186,19 @@ try {
   check(true, "service worker activated and controls the page");
   await shot("01-online");
 
-  // 2. The shell `/` is precached, under a revision new with every build (ticket 12).
+  // 2. The shell `/` is precached, under a hash of the page without its build ID: a build that
+  // doesn't change the page doesn't change the worker, so it shows no update toast.
   const revision = shellRevision();
-  check(revision !== null, "the worker precaches the shell /");
-  if (!process.argv.includes("--no-build")) {
-    check(revision !== revisionBefore, "the shell's revision changed with this build");
-  }
+  const next = join(APP, ".next");
+  const html = readFileSync(join(next, "server", "app", "index.html"), "utf8");
+  const buildId = readFileSync(join(next, "BUILD_ID"), "utf8").trim();
+  check(revision === pageRevision(html, buildId), "the worker precaches / under the page's hash");
+  check(!swOriginal.includes("_buildManifest"), "no build-ID files precached");
 
-  // 3. A new build's worker waits and offers to reload; Reload hands over and reloads once.
+  // 3. In a page in use, a new build's worker waits and offers to reload; Reload hands over and
+  // reloads once.
   const firstScript = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL);
+  await page.mouse.click(5, 400); // the page is in use: no quiet update
   appendFileSync(SW_FILE, `\n// offline-check ${Date.now()}\n`);
   await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
@@ -224,6 +228,31 @@ try {
   check(after.controlled && !after.waiting, "Reload hands over to the new worker and reloads");
   check(firstScript !== undefined, "the page was controlled before the update");
   await shot("04-updated");
+
+  // 3b. A new build found as the app opens, before anything is touched: taken without asking,
+  // the page reloads by itself and no toast shows.
+  appendFileSync(SW_FILE, `\n// offline-check quiet ${Date.now()}\n`);
+  await page.reload();
+  const selfReload = page.waitForEvent("load", { timeout: 15_000 }).then(
+    () => true,
+    () => false
+  );
+  // The check the browser makes as the page opens, made at once rather than waited for.
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg?.update();
+  });
+  const reloadedItself = await selfReload;
+  await page.waitForTimeout(1000);
+  const quiet = await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const toast = document.body.innerText.includes("A new version is ready");
+    return { waiting: Boolean(reg?.waiting), toast };
+  });
+  check(
+    reloadedItself && !quiet.waiting && !quiet.toast,
+    "a version found at open is taken quietly"
+  );
 
   // 4. The app from the device's store (ticket 10), the API stubbed: the notes render, folders
   // and the archive open in place, back and forward work, and the pull's cursor is kept.
