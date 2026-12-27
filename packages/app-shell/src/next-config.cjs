@@ -2,8 +2,12 @@
 const path = require("node:path");
 const withSerwistInit = require("@serwist/next").default;
 
-/** Unique per build: the commit (when Vercel gives it) and the build's start. */
-const BUILD_REVISION = `${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? "local"}-${Date.now().toString(36)}`;
+/**
+ * Build output left out of the precache: the two files under `/_next/static/<buildId>/`. The
+ * App Router doesn't load them, and their URL holds the build ID, new with every build: with
+ * them in, every build (even of the same commit) made a new worker and the update toast.
+ */
+const NOT_PRECACHED = [/_buildManifest\.js$/, /_ssgManifest\.js$/];
 
 /** Workspace packages every app may import as TypeScript source. */
 const WORKSPACE_PACKAGES = ["@jf/app-shell", "@jf/ui", "@jf/auth", "@jf/db", "@jf/changelog"];
@@ -14,8 +18,9 @@ const WORKSPACE_PACKAGES = ["@jf/app-shell", "@jf/ui", "@jf/auth", "@jf/db", "@j
  * (the shared one unless the app has its own).
  *
  * @param {import("next").NextConfig} config the app's own settings, merged in
- * `precachePages` adds prerendered pages to the worker's precache (Noter's offline shell: `/`),
- * under a revision that changes with every build, so a deploy always replaces them.
+ * `precachePages` adds prerendered pages to the worker's precache (Noter's offline shell: `/`).
+ * Their revision is a placeholder that `pin-page-revisions.mjs` replaces after `next build`
+ * with a hash of the page, so the worker changes only when the page or the code does.
  *
  * @param {import("next").NextConfig} config the app's own settings, merged in
  * @param {{ transpile?: string[]; imagesFolder?: string; serviceWorker?: boolean | string; precachePages?: string[] }} options
@@ -54,11 +59,12 @@ function withJfNext(
     swSrc: typeof serviceWorker === "string" ? serviceWorker : path.join(__dirname, "sw.ts"),
     swDest: "public/sw.js",
     disable: process.env.NODE_ENV === "development",
+    exclude: NOT_PRECACHED,
     ...(precachePages.length
       ? {
           additionalPrecacheEntries: precachePages.map((url) => ({
             url,
-            revision: BUILD_REVISION,
+            revision: `jf-page:${url}`,
           })),
         }
       : {}),
