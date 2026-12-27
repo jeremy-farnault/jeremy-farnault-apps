@@ -4,7 +4,11 @@ import Link from "next/link";
 import { Photo } from "./photo";
 
 /** A voter's own top 10, or an invitation to keep voting while it would be noise. */
-export function YourTopList({ top }: { top: YourTop }) {
+export function YourTopList({
+  top,
+}: {
+  top: { people: YourTop["people"] };
+}) {
   if (top.people.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-(--text-muted)">

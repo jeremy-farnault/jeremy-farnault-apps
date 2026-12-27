@@ -225,3 +225,17 @@ export const setting = pgTable("setting", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
 });
+
+/**
+ * A voter's top 10 as it was when they shared it: the pool and the people in order. Holds
+ * nothing about who shared it, so a link can't be traced back to a voter or device.
+ */
+export const sharedTop = pgTable("shared_top", {
+  // Random and short, for the link.
+  id: text("id").primaryKey(),
+  poolId: uuid("pool_id")
+    .notNull()
+    .references(() => pool.id, { onDelete: "cascade" }),
+  personIds: jsonb("person_ids").$type<string[]>().notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});

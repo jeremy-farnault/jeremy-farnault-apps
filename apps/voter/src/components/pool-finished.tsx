@@ -3,6 +3,7 @@
 import { yourTopAction } from "@/app/actions";
 import type { YourTop } from "@/service";
 import { useEffect, useState } from "react";
+import { ShareTopButton } from "./share-top-button";
 import { YourTopList } from "./your-top-list";
 
 /** Shown when a pool has no pairs left: the voter's own top 10, the session's ending. */
@@ -36,6 +37,7 @@ export function PoolFinished({ poolSlug }: { poolSlug: string }) {
         </div>
       )}
       {top && <YourTopList top={top} />}
+      {top && top.people.length > 0 && <ShareTopButton poolSlug={poolSlug} />}
     </div>
   );
 }

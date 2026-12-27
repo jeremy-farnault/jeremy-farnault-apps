@@ -39,6 +39,7 @@ const {
   pool,
   report,
   setting,
+  sharedTop,
   skip,
   uploadBan,
   vote,
@@ -474,6 +475,34 @@ export function createVoterService({
   }
 
   /** Photos this voter reported: they never see them again. */
+  /**
+   * People in the given order, numbered from 1, each with their earliest live photo (minus
+   * any the voter reported). Anyone no longer approved, or gone, is left out.
+   */
+  async function rankedPeople(ids: string[], voterId?: string) {
+    if (ids.length === 0) return [];
+    const result = await db.execute(sql`
+      select ${person.id} as "personId", ${person.name} as name, (
+        select ${photo.url} from ${photo}
+        where ${photo.personId} = ${person.id} and ${photo.status} = 'live'
+          ${voterId === undefined ? sql`` : sql`and not ${reportedBy(voterId)}`}
+        order by ${photo.createdAt}, ${photo.id} limit 1
+      ) as "photoUrl"
+      from ${person}
+      where ${inArray(person.id, ids)} and ${person.status} = 'approved'
+    `);
+    const found = (
+      result as unknown as { rows: { personId: string; name: string; photoUrl: string | null }[] }
+    ).rows;
+    const byId = new Map(found.map((p) => [p.personId, p]));
+    return ids
+      .flatMap((id) => {
+        const p = byId.get(id);
+        return p ? [{ personId: id, name: p.name, photoUrl: p.photoUrl }] : [];
+      })
+      .map((p, i) => ({ rank: i + 1, ...p }));
+  }
+
   function reportedBy(voterId: string) {
     return exists(
       db
@@ -1617,26 +1646,41 @@ export function createVoterService({
         .sort(([, a], [, b]) => score(b) - score(a))
         .slice(0, 10)
         .map(([id]) => id);
-      // Each person's name and their earliest live photo the voter didn't report.
-      const result = await db.execute(sql`
-        select ${person.id} as "personId", ${person.name} as name, (
-          select ${photo.url} from ${photo}
-          where ${photo.personId} = ${person.id} and ${photo.status} = 'live'
-            and not ${reportedBy(voterId)}
-          order by ${photo.createdAt}, ${photo.id} limit 1
-        ) as "photoUrl"
-        from ${person}
-        where ${inArray(person.id, top)}
-      `);
-      const found = (
-        result as unknown as { rows: { personId: string; name: string; photoUrl: string | null }[] }
-      ).rows;
-      const byId = new Map(found.map((p) => [p.personId, p]));
-      const people = top.flatMap((id) => {
-        const p = byId.get(id);
-        return p ? [{ personId: id, name: p.name, photoUrl: p.photoUrl }] : [];
+      return { ...base, people: await rankedPeople(top, voterId) };
+    },
+
+    /**
+     * Saves the voter's top 10 in a pool as it is now and returns its id for the link, or
+     * null when there's no list yet. The saved list holds nothing about the voter.
+     */
+    async shareTop(voterId: string, poolSlug: string): Promise<string | null> {
+      const top = await this.yourTop(voterId, poolSlug);
+      if (top.people.length === 0) return null;
+      const target = await poolBySlug(poolSlug);
+      const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+      await db.insert(sharedTop).values({
+        id,
+        poolId: target.id,
+        personIds: top.people.map((p) => p.personId),
       });
-      return { ...base, people: people.map((p, i) => ({ rank: i + 1, ...p })) };
+      return id;
+    },
+
+    /** A shared top 10 as it was saved (minus anyone removed since), or null if unknown. */
+    async sharedTop(id: string) {
+      const [found] = await db
+        .select({
+          poolSlug: pool.slug,
+          poolName: pool.name,
+          personIds: sharedTop.personIds,
+          createdAt: sharedTop.createdAt,
+        })
+        .from(sharedTop)
+        .innerJoin(pool, eq(pool.id, sharedTop.poolId))
+        .where(eq(sharedTop.id, id));
+      if (!found) return null;
+      const { personIds, ...rest } = found;
+      return { ...rest, people: await rankedPeople(personIds) };
     },
 
     async voteCount(voterId: string) {

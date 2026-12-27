@@ -1,4 +1,5 @@
 import { NavTabs } from "@/components/nav-tabs";
+import { ShareTopButton } from "@/components/share-top-button";
 import { YourTopList } from "@/components/your-top-list";
 import { currentVoter } from "@/lib/voter";
 import { voterService } from "@/service";
@@ -30,6 +31,7 @@ export default async function YourTopPage({
         </p>
       </div>
       <YourTopList top={top} />
+      {top.people.length > 0 && <ShareTopButton poolSlug={top.poolSlug} />}
       <Link href="/" className="text-sm font-medium text-(--primary) hover:underline">
         Keep voting
       </Link>
