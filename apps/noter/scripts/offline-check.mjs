@@ -41,6 +41,20 @@ function pullFixture() {
     shopping: "22222222-2222-4222-8222-222222222222",
     inside: "33333333-3333-4333-8333-333333333333",
     old: "44444444-4444-4444-8444-444444444444",
+    reminder: "55555555-5555-4555-8555-555555555555",
+  };
+  const reminder = {
+    id: ids.reminder,
+    userId: "me",
+    noteId: ids.shopping,
+    blockId: "block-1",
+    title: "Buy milk",
+    scheduledAt: "2099-01-01T09:00:00.000Z",
+    repeatRule: "NONE",
+    firedAt: null,
+    isDone: false,
+    createdAt: at,
+    updatedAt: at,
   };
   return {
     ids,
@@ -53,13 +67,13 @@ function pullFixture() {
         { ...note, id: ids.inside, title: "Inside the folder", parentFolderId: ids.folder },
         { ...note, id: ids.old, title: "An archived note", archivedAt: at },
       ],
-      reminders: [],
+      reminders: [reminder],
       manifest: {
         hash: "fixture",
         ids: {
           folders: [ids.folder],
           notes: [ids.shopping, ids.inside, ids.old],
-          reminders: [],
+          reminders: [ids.reminder],
         },
       },
     },
@@ -131,11 +145,20 @@ try {
 
   // 0. Signed out (no middleware since Local First ticket 08): the API answers for itself with
   // a 401 and a JSON body, and the pages send you to sign in without any of your data.
-  for (const path of ["/api/sync/pull", "/api/reminders", "/api/search?q=x"]) {
+  for (const path of ["/api/sync/pull", "/api/search?q=x"]) {
     const res = await fetch(`${base}${path}`, { redirect: "manual" });
     const body = await res.text();
     check(res.status === 401 && body.includes("Unauthorized"), `${path} signed out is a 401 JSON`);
   }
+  const push = await fetch(`${base}/api/sync/push`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ v: 1, ops: [] }),
+  });
+  check(
+    push.status === 401 && (await push.text()).includes("Unauthorized"),
+    "/api/sync/push signed out is a 401 JSON"
+  );
   const cron = await fetch(`${base}/api/cron/reminders`, { redirect: "manual" });
   check(cron.status === 401, "/api/cron/reminders without its token is a 401, not a redirect");
   // The pages are one static shell since ticket 10: no redirect, and nothing of anyone's in
@@ -211,7 +234,6 @@ try {
     (route) => route.abort()
   );
   await app.route("**/api/sync/pull**", (route) => route.fulfill({ json: fixture.body }));
-  await app.route("**/api/reminders", (route) => route.fulfill({ json: [] }));
   // The server's search answers with the note inside the folder, whatever the query: seeing it
   // proves the server's results replace the device's.
   await app.route("**/api/search?**", (route) => route.fulfill({ json: [fixture.body.notes[1]] }));
@@ -365,28 +387,189 @@ try {
   );
   await uiShot("12-offline-search");
 
-  // Offline the app reads only (ticket 13): the banner shows, the editor refuses input.
+  // Offline the bell lists reminders from the device (ticket 20): no request of its own.
+  await ui.getByRole("button", { name: "Reminders" }).click();
+  await ui.getByText("Buy milk").waitFor({ timeout: 10_000 });
+  check(
+    (await ui.getByText("Upcoming").count()) === 1,
+    "offline, the bell lists the device's reminders"
+  );
+  await ui.keyboard.press("Escape");
+
+  // Offline everything stays editable (ticket 19): an edit is saved on the device, waits in
+  // the outbox, and goes once the connection is back. No push stub yet: context routes answer
+  // even offline, so the request must fail like a real one.
   await ui.goto(`${base}/note/${fixture.ids.shopping}`);
-  const banner = ui.getByText("Offline — reading only");
-  await banner.waitFor({ timeout: 10_000 });
-  check(true, "offline, the banner says the app is reading only");
+  await ui.getByText("Offline — changes are saved on this device").waitFor({ timeout: 10_000 });
+  check(true, "offline, the banner says changes are saved on the device");
   const editor = ui.locator(".ProseMirror");
   await editor.waitFor({ timeout: 10_000 });
+  const title = ui.getByPlaceholder("Title");
   check(
-    (await editor.getAttribute("contenteditable")) === "false" &&
-      (await ui.getByPlaceholder("Title").isDisabled()),
-    "offline, the editor and the title refuse input"
+    (await editor.getAttribute("contenteditable")) === "true" && !(await title.isDisabled()),
+    "offline, the editor and the title take input"
   );
-  check(
-    (await ui.locator("[data-offline-lock=locked]").count()) > 0,
-    "offline, the note's colour, toolbar and actions are locked"
-  );
+  await title.fill(`${FIXTURE_NOTE} (edited offline)`);
+  await ui.getByText("Offline — 1 change saved on this device").waitFor({ timeout: 10_000 });
+  check(true, "offline, the edit waits in the outbox and the banner counts it");
   await uiShot("11-offline-note");
-  await app.setOffline(false);
-  await banner.waitFor({ state: "detached", timeout: 15_000 });
+
+  // Reload offline: the edit is still on the device, still waiting.
+  await ui.reload();
+  await title.waitFor({ timeout: 10_000 });
   check(
-    (await editor.getAttribute("contenteditable")) === "true",
-    "back online after a pull, the editor takes input again"
+    (await title.inputValue()) === `${FIXTURE_NOTE} (edited offline)` &&
+      (await ui.getByText("Offline — 1 change saved on this device").count()) === 1,
+    "offline, a reload keeps the edit and its place in the queue"
+  );
+
+  // Close it all and come back online in a fresh browser (ticket 22): the device's store is
+  // carried over, the queue drains into a small fake server, and the server ends up with the
+  // edit. The first context stays offline meanwhile, and goes on below.
+  const saved = await app.storageState({ indexedDB: true });
+  const later = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    storageState: saved,
+  });
+  const serverNotes = structuredClone(fixture.body.notes);
+  const laterPushes = [];
+  await later.route("**/api/auth/get-session", (route) =>
+    route.fulfill({
+      json: {
+        session: { id: "s", userId: "me", expiresAt: "2099-01-01T00:00:00.000Z" },
+        user: { id: "me", email: "me@example.com", name: "Me", role: "basic" },
+      },
+    })
+  );
+  await later.route("**/api/sync/pull**", (route) =>
+    route.fulfill({ json: { ...fixture.body, now: new Date().toISOString(), notes: serverNotes } })
+  );
+  await later.route("**/api/sync/push", async (route) => {
+    const body = route.request().postDataJSON();
+    laterPushes.push(body);
+    const results = body.ops.map(({ opId, op }) => {
+      const row = serverNotes.find((n) => n.id === op.id);
+      if (op.type === "note.update" && row) {
+        Object.assign(row, {
+          title: op.title,
+          body: op.body,
+          backgroundColor: op.backgroundColor,
+          updatedAt: new Date().toISOString(),
+        });
+        return { opId, status: "ok", rows: { notes: [row] } };
+      }
+      return { opId, status: "ok", rows: {} };
+    });
+    await route.fulfill({ json: results });
+  });
+  const reopened = await later.newPage();
+  reopened.on("pageerror", (e) => pageErrors.push(`reopened: ${e.message}`));
+  await reopened.goto(`${base}/`);
+  for (let i = 0; i < 75 && laterPushes.length === 0; i++) await reopened.waitForTimeout(200);
+  await reopened.getByText(`${FIXTURE_NOTE} (edited offline)`).waitFor({ timeout: 10_000 });
+  const leftInQueue = await reopened.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const open = indexedDB.open("noter");
+        open.onsuccess = () => {
+          const count = open.result.transaction("outbox").objectStore("outbox").count();
+          count.onsuccess = () => resolve(count.result);
+        };
+      })
+  );
+  check(
+    laterPushes.length >= 1 &&
+      serverNotes.find((n) => n.id === fixture.ids.shopping)?.title ===
+        `${FIXTURE_NOTE} (edited offline)` &&
+      leftInQueue === 0,
+    "closed offline, reopened online: the queue drains and the server has the edit"
+  );
+  await later.close();
+
+  // Back online: the outbox sends it, with the account it belongs to.
+  const pushed = [];
+  await app.route("**/api/sync/push", async (route) => {
+    const body = route.request().postDataJSON();
+    pushed.push(body);
+    await route.fulfill({
+      json: body.ops.map((e) => ({ opId: e.opId, status: "ok", rows: {} })),
+    });
+  });
+  await app.setOffline(false);
+  await ui.getByText(/^Offline/).waitFor({ state: "detached", timeout: 15_000 });
+  for (let i = 0; i < 50 && pushed.length === 0; i++) await ui.waitForTimeout(200);
+  const op = pushed[0]?.ops?.[0]?.op;
+  check(
+    pushed.length === 1 &&
+      pushed[0].userId === fixture.body.userId &&
+      op?.type === "note.update" &&
+      op.title === `${FIXTURE_NOTE} (edited offline)`,
+    "back online, the waiting edit is pushed once, for its account"
+  );
+  // The stub stays: the real route would answer 401 and sign the page out. The next pull
+  // (the fixture's) brings the old title back for the checks below.
+
+  // Reminder notifications (ticket 21): a push shows; one for a reminder deleted offline, with
+  // the change still waiting, closes at once. Pushes go straight to the worker over CDP.
+  await app.grantPermissions(["notifications"], { origin: base });
+  const cdp = await app.newCDPSession(ui);
+  const registrations = new Map();
+  cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations: list }) => {
+    for (const r of list) registrations.set(r.scopeURL, r.registrationId);
+  });
+  await cdp.send("ServiceWorker.enable");
+  for (let i = 0; i < 25 && !registrations.has(`${base}/`); i++) await ui.waitForTimeout(200);
+  const pushReminder = async () => {
+    await cdp.send("ServiceWorker.deliverPushMessage", {
+      origin: base,
+      registrationId: registrations.get(`${base}/`),
+      data: JSON.stringify({
+        reminderId: fixture.ids.reminder,
+        noteId: fixture.ids.shopping,
+        title: "Buy milk",
+        body: FIXTURE_NOTE,
+        url: `/note/${fixture.ids.shopping}`,
+      }),
+    });
+    await ui.waitForTimeout(1_000);
+    return ui.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      const shown = await reg.getNotifications();
+      for (const n of shown) n.close();
+      return shown.map((n) => n.title);
+    });
+  };
+  const shown = await pushReminder();
+  check(shown.length === 1 && shown[0] === "Buy milk", "a reminder's push shows its notification");
+  // The reminder deleted on the device, the change waiting (far in the future: never sent here).
+  await ui.evaluate(
+    ({ reminderId }) =>
+      new Promise((resolve, reject) => {
+        const open = indexedDB.open("noter");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("outbox", "readwrite");
+          tx.objectStore("outbox").add({
+            opId: crypto.randomUUID(),
+            entity: "reminder",
+            entityId: reminderId,
+            op: { type: "reminder.delete", id: reminderId },
+            status: "pending",
+            attempts: 0,
+            nextAttemptAt: Date.now() + 3_600_000,
+            createdAt: Date.now(),
+          });
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve(null);
+          };
+        };
+      }),
+    { reminderId: fixture.ids.reminder }
+  );
+  check(
+    (await pushReminder()).length === 0,
+    "a push for a reminder deleted on the device, not yet sent, shows nothing"
   );
 
   // A server on a newer sync protocol (ticket 15): the page updates and reloads by itself.

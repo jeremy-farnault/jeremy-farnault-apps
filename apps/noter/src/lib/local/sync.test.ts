@@ -243,3 +243,101 @@ describe("protocol upgrade", () => {
     await db.delete();
   });
 });
+
+describe("two devices, one note (ticket 22)", () => {
+  async function editedOffline() {
+    const server = fakeServer();
+    const sync = createSync(db, server.fetcher);
+    server.queue.push(response({ notes: [note("n1", { title: "Base" })] }));
+    await sync.pull();
+    await db.setMeta("userId", "me");
+    // This device's edit, waiting in the outbox (as mutations.updateNote leaves it).
+    await db.notes.update("n1", {
+      title: "Mine",
+      backgroundColor: "c",
+      updatedAt: new Date(iso(10)),
+    });
+    await db.outbox.add({
+      opId: "op-1",
+      entity: "note",
+      entityId: "n1",
+      op: { type: "note.update", id: "n1", title: "Mine", body: null, backgroundColor: "c" },
+      status: "pending",
+      attempts: 0,
+      nextAttemptAt: 0,
+      createdAt: Date.parse(iso(10)),
+    });
+    return { server, sync };
+  }
+
+  it("keeps the device's edit and sets the newer server version aside, once", async () => {
+    const { server, sync } = await editedOffline();
+    const theirs = note("n1", { title: "Theirs", updatedAt: iso(11) });
+    server.queue.push(response({ notes: [theirs] }), response({ notes: [theirs] }));
+    await sync.pull();
+    await sync.pull();
+    expect((await db.notes.get("n1"))?.title).toBe("Mine");
+    const versions = await db.noteVersions.toArray();
+    expect(versions.map((v) => [v.noteId, v.source, v.note.title])).toEqual([
+      ["n1", "server", "Theirs"],
+    ]);
+    expect(await db.getMeta("conflicts")).toEqual([
+      { noteId: "n1", at: expect.any(Number), versionId: versions[0]?.id },
+    ]);
+  });
+
+  it("an older server row, or the same text, is no conflict", async () => {
+    const { server, sync } = await editedOffline();
+    server.queue.push(
+      response({ notes: [note("n1", { title: "Older", updatedAt: iso(9) })] }),
+      response({
+        notes: [
+          note("n1", { title: "Mine", body: null, backgroundColor: "c", updatedAt: iso(12) }),
+        ],
+      })
+    );
+    await sync.pull();
+    await sync.pull();
+    expect(await db.noteVersions.count()).toBe(0);
+    expect(await db.getMeta("conflicts")).toBeUndefined();
+  });
+
+  it("the versions survive a wipe, like the outbox", async () => {
+    const { server, sync } = await editedOffline();
+    server.queue.push(response({ notes: [note("n1", { title: "Theirs", updatedAt: iso(11) })] }));
+    await sync.pull();
+    await db.wipe();
+    expect(await db.noteVersions.count()).toBe(1);
+  });
+});
+
+describe("the upgrade to version 3", () => {
+  it("fills in the search text of notes stored without it, and keeps the outbox", async () => {
+    const { default: Dexie } = await import("dexie");
+    const name = `v2-${n++}`;
+    const v2 = new Dexie(name);
+    v2.version(1).stores({
+      folders: "id, parentFolderId, updatedAt",
+      notes: "id, parentFolderId, updatedAt",
+      reminders: "id, noteId, scheduledAt, [noteId+blockId]",
+      meta: "key",
+    });
+    v2.version(2).stores({
+      outbox: "++seq, status, [status+seq], entityId",
+      outboxQuarantine: "++seq, userId",
+    });
+    await v2.table("notes").bulkPut([
+      { id: "old", title: "Crème brûlée", body: null, parentFolderId: null },
+      { id: "kept", title: "x", body: null, parentFolderId: null, searchText: "already" },
+    ]);
+    await v2.table("outbox").add({ opId: "o", entityId: "old", status: "pending" });
+    v2.close();
+
+    const upgraded = new NoterLocalDb(name);
+    expect((await upgraded.notes.get("old"))?.searchText).toBe("creme brulee");
+    expect((await upgraded.notes.get("kept"))?.searchText).toBe("already");
+    expect(await upgraded.outbox.count()).toBe(1);
+    expect(await upgraded.noteVersions.count()).toBe(0);
+    await upgraded.delete();
+  });
+});

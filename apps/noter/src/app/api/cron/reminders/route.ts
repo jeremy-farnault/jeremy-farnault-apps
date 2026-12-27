@@ -62,6 +62,8 @@ export async function GET(request: Request) {
     if (subscriptions.length > 0) pushed += 1;
 
     const payload = JSON.stringify({
+      // Lets a device that deleted or completed it offline stay quiet (Local First ticket 21).
+      reminderId: reminder.id,
       title: reminder.title,
       body: reminder.noteTitle ?? "",
       noteId: reminder.noteId,

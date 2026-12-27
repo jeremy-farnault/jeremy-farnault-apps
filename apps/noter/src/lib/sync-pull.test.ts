@@ -1,36 +1,12 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
-import * as schema from "@jf/db";
 import { folders, notes, reminders } from "@jf/db";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { id, testDb } from "../test/pglite";
 import { PULL_OVERLAP_MS, manifestHash, parsePullParams, pullChanges } from "./sync-pull";
-
-const MIGRATIONS = resolve(__dirname, "../../../../packages/db/drizzle");
-
-/**
- * The shared database's migrations, replayed in PGlite. Two old ones for other apps don't
- * replay from scratch (0016, 0051); Noter's tables do, which is all these tests need.
- */
-async function testDb() {
-  const client = new PGlite();
-  for (const file of readdirSync(MIGRATIONS)
-    .filter((f) => f.endsWith(".sql"))
-    .sort()) {
-    const sqlText = readFileSync(resolve(MIGRATIONS, file), "utf8");
-    await client.exec(sqlText.replace(/--> statement-breakpoint/g, "")).catch(() => {});
-  }
-  // No user rows: the foreign keys to "user" are switched off.
-  await client.exec("SET session_replication_role = replica");
-  return drizzle(client, { schema });
-}
 
 const T0 = new Date("2026-12-24T10:00:00.000Z");
 const later = (ms: number) => new Date(T0.getTime() + ms);
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 let db: Awaited<ReturnType<typeof testDb>>;
 
