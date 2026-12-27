@@ -545,6 +545,8 @@ export function createVoterService({
     covers: Map<string, { id: string; url: string; credit: string }>;
     /** Positions from the snapshot about a week old (or the oldest there is). */
     before: Record<string, number>;
+    /** There's a snapshot at least a week old, so trends mean something. */
+    trendsReady: boolean;
     options: { countries: string[]; occupations: string[] };
   }
   const boards = new Map<string, { at: number; board: Promise<Board> }>();
@@ -570,7 +572,7 @@ export function createVoterService({
       ranking(target.id),
       // The latest snapshot from at least a week ago; failing that, the oldest one.
       db
-        .select({ positions: leaderboardSnapshot.positions })
+        .select({ positions: leaderboardSnapshot.positions, takenAt: taken })
         .from(leaderboardSnapshot)
         .where(eq(leaderboardSnapshot.poolId, target.id))
         .orderBy(
@@ -603,6 +605,7 @@ export function createVoterService({
       ranked,
       covers: new Map(photos.map(({ personId, ...p }) => [personId, p])),
       before: snapshots[0]?.positions ?? {},
+      trendsReady: snapshots[0] !== undefined && snapshots[0].takenAt <= weekAgo,
       options: {
         countries: sorted(everyone.flatMap((p) => p.countries)),
         occupations: sorted(everyone.flatMap((p) => p.occupations)),
@@ -1424,6 +1427,14 @@ export function createVoterService({
      * A pool's ranking, everyone with a vote, with each person's move since about a week
      * ago. Built from the pool's cached board; filters apply to it. Reading writes nothing.
      */
+    /**
+     * Whether a pool's trend marks mean something yet: only once it has a snapshot at least
+     * a week old. From the cached board, so it costs nothing next to `leaderboard`.
+     */
+    async trendsReady(poolSlug: string) {
+      return (await board(poolSlug)).trendsReady;
+    },
+
     async leaderboard(
       poolSlug: string,
       filters: LeaderboardFilters = {}

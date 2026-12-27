@@ -1,6 +1,7 @@
 import { LeaderboardFilters } from "@/components/leaderboard-filters";
 import { LeaderboardList } from "@/components/leaderboard-list";
 import { NavTabs } from "@/components/nav-tabs";
+import { Podium } from "@/components/podium";
 import { PoolLinks } from "@/components/pool-links";
 import { voterService } from "@/service";
 import { DEFAULT_POOL } from "@/service/pools";
@@ -32,13 +33,14 @@ export default async function LeaderboardPage({
   const service = voterService();
   const pools = await service.listPools();
   const current = pools.some((p) => p.slug === pool) ? (pool ?? DEFAULT_POOL) : DEFAULT_POOL;
-  const [rows, options] = await Promise.all([
+  const [rows, options, trendsReady] = await Promise.all([
     service.leaderboard(current, {
       ...(country && { country }),
       ...(occupation && { occupation }),
       ...(era === "living" && { living: true }),
     }),
     service.filterOptions(current),
+    service.trendsReady(current),
   ]);
 
   // Switching pool keeps the other filters.
@@ -57,7 +59,16 @@ export default async function LeaderboardPage({
       <NavTabs />
       <PoolLinks pools={pools} current={current} hrefFor={hrefFor} />
       <LeaderboardFilters countries={options.countries} occupations={options.occupations} />
-      <LeaderboardList rows={rows} />
+      {rows.length === 0 ? (
+        <p className="py-16 text-center text-(--text-subtle)">
+          Nobody has a vote here yet. Go vote!
+        </p>
+      ) : (
+        <>
+          <Podium rows={rows} />
+          <LeaderboardList rows={rows.slice(3)} trendsReady={trendsReady} />
+        </>
+      )}
     </main>
   );
 }

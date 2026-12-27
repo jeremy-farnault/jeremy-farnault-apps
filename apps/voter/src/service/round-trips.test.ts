@@ -63,6 +63,7 @@ describe("Round trips", () => {
     // Building a board: 1, then 4 at once. Afterwards everyone reads it for free.
     expect(await roundTrips.measure(() => service.leaderboard("mixed"))).toBeLessThanOrEqual(5);
     expect(await roundTrips.measure(() => service.leaderboard("mixed"))).toBe(0);
+    expect(await roundTrips.measure(() => service.trendsReady("mixed"))).toBe(0);
     expect(await roundTrips.measure(() => service.filterOptions("mixed"))).toBe(0);
     expect(await roundTrips.measure(() => service.leaderboard("mixed", { living: true }))).toBe(0);
     // Its own 4 reads, plus building the one board of theirs not yet cached (Male).
