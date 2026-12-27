@@ -6,7 +6,8 @@ import { PhotoCarousel } from "@/components/photo-carousel";
 import { RankChart } from "@/components/rank-chart";
 import { ShareButton } from "@/components/share-button";
 import { signedInUserId } from "@/lib/auth-guards";
-import { type PoolStanding, voterService } from "@/service";
+import { bestRank } from "@/lib/person-headline";
+import { voterService } from "@/service";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,13 +20,6 @@ async function load(id: string) {
   return UUID.test(id) ? voterService().getPerson(id) : null;
 }
 
-/** "#4 Female", or the leaderboard's best spot for link previews. */
-function headline(standings: PoolStanding[]): string | null {
-  const ranked = standings.filter((s) => s.position !== null);
-  const best = ranked.sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
-  return best ? `#${best.position} in ${best.poolName}` : null;
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -33,17 +27,23 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const page = await load((await params).id);
   if (!page) return {};
-  const best = headline(page.standings);
+  const best = bestRank(page.standings);
   const description = best ? `${best} on Voter` : "Vote on Voter";
-  const cover = page.photos[0];
+  const image = {
+    url: `/api/og/people/${page.personId}`,
+    width: 1200,
+    height: 630,
+    alt: page.name,
+  };
   return {
     title: `${page.name} · Voter`,
     description,
     openGraph: {
       title: page.name,
       description,
-      ...(cover && { images: [{ url: cover.url, alt: page.name }] }),
+      images: [image],
     },
+    twitter: { card: "summary_large_image", images: [image.url] },
   };
 }
 

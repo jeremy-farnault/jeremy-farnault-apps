@@ -18,9 +18,14 @@ export async function generateMetadata({
   const shared = await load((await params).id);
   if (!shared) return { title: "Not found" };
   const first = shared.people.slice(0, 3).map((p) => p.name);
+  const title = `A top 10 on Voter · ${shared.poolName}`;
+  const description = `${first.join(", ")}… Who would make yours?`;
+  const image = { url: `/api/og/top/${(await params).id}`, width: 1200, height: 630 };
   return {
-    title: `A top 10 on Voter · ${shared.poolName}`,
-    description: `${first.join(", ")}… Who would make yours?`,
+    title,
+    description,
+    openGraph: { title, description, images: [image] },
+    twitter: { card: "summary_large_image", images: [image.url] },
   };
 }
 

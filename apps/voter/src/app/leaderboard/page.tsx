@@ -21,7 +21,18 @@ export async function generateMetadata({
     .filter(Boolean)
     .join(" ");
   const title = `Most beautiful people${scope ? `, ${scope}` : ""} · ${poolName}`;
-  return { title, openGraph: { title, description: "Ranked by everyone's votes on Voter" } };
+  const query = new URLSearchParams({
+    ...(pool && { pool }),
+    ...(country && { country }),
+    ...(occupation && { occupation }),
+    ...(era && { era }),
+  }).toString();
+  const image = { url: `/api/og/leaderboard${query ? `?${query}` : ""}`, width: 1200, height: 630 };
+  return {
+    title,
+    openGraph: { title, description: "Ranked by everyone's votes on Voter", images: [image] },
+    twitter: { card: "summary_large_image", images: [image.url] },
+  };
 }
 
 export default async function LeaderboardPage({
