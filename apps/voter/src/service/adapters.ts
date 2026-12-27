@@ -47,4 +47,10 @@ export interface PhotoStore {
   put(image: Uint8Array, contentType: string, uploaderId: string): Promise<string>;
 }
 
+/** Downloads images from other sites, such as Wikimedia, so Voter can keep its own copy. */
+export interface RemoteImageAdapter {
+  /** The image's bytes, or throws with a reason a person can read. */
+  fetch(url: string): Promise<{ image: Uint8Array; contentType: string }>;
+}
+
 export const systemClock: Clock = { now: () => new Date() };

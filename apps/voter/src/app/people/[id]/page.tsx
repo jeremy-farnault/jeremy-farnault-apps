@@ -1,9 +1,13 @@
 import { AddPhotoForm } from "@/components/add-photo-form";
+import { Matchups } from "@/components/matchups";
 import { NavTabs } from "@/components/nav-tabs";
-import { Photo } from "@/components/photo";
+import { OccupationsLine } from "@/components/occupations-line";
+import { PhotoCarousel } from "@/components/photo-carousel";
+import { RankChart } from "@/components/rank-chart";
 import { ShareButton } from "@/components/share-button";
 import { signedInUserId } from "@/lib/auth-guards";
-import { type PoolStanding, voterService } from "@/service";
+import { bestRank } from "@/lib/person-headline";
+import { voterService } from "@/service";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,13 +20,6 @@ async function load(id: string) {
   return UUID.test(id) ? voterService().getPerson(id) : null;
 }
 
-/** "#4 Female", or the leaderboard's best spot for link previews. */
-function headline(standings: PoolStanding[]): string | null {
-  const ranked = standings.filter((s) => s.position !== null);
-  const best = ranked.sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
-  return best ? `#${best.position} in ${best.poolName}` : null;
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -30,17 +27,23 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const page = await load((await params).id);
   if (!page) return {};
-  const best = headline(page.standings);
+  const best = bestRank(page.standings);
   const description = best ? `${best} on Voter` : "Vote on Voter";
-  const cover = page.photos[0];
+  const image = {
+    url: `/api/og/people/${page.personId}`,
+    width: 1200,
+    height: 630,
+    alt: page.name,
+  };
   return {
     title: `${page.name} · Voter`,
     description,
     openGraph: {
       title: page.name,
       description,
-      ...(cover && { images: [{ url: cover.url, alt: page.name }] }),
+      images: [image],
     },
+    twitter: { card: "summary_large_image", images: [image.url] },
   };
 }
 
@@ -54,58 +57,49 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <div className="flex justify-center">
         <NavTabs />
       </div>
+      <PhotoCarousel photos={page.photos} name={page.name} />
       <header className="flex items-start justify-between gap-3">
-        <div className="flex flex-col">
+        <div className="flex flex-col gap-0.5">
           <h1 className="text-2xl font-semibold">{page.name}</h1>
-          <p className="text-sm text-(--text-subtle)">
-            {[...page.occupations, ...page.countries].join(" · ")}
-            {page.living ? "" : " · Deceased"}
-          </p>
+          <OccupationsLine
+            occupations={page.occupations}
+            countries={page.countries}
+            living={page.living}
+          />
         </div>
         <ShareButton title={page.name} />
       </header>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-3">
         {page.standings.map((s) => (
-          <Link
+          <article
             key={s.poolSlug}
-            href={`/leaderboard?pool=${s.poolSlug}`}
-            className="flex items-center justify-between gap-3 rounded-card bg-(--surface-200) px-4 py-3"
+            className="flex flex-col gap-3 rounded-card voter-card px-4 py-3"
           >
-            <div className="flex flex-col">
-              <span className="font-semibold">
-                {s.position === null ? "Not ranked yet" : `#${s.position}`} in {s.poolName}
-              </span>
-              {s.position !== null && s.countryPositions.length > 0 && (
-                <span className="text-sm text-(--text-subtle)">
-                  {s.countryPositions.map((c) => `#${c.position} in ${c.country}`).join(" · ")}
+            <Link
+              href={`/leaderboard?pool=${s.poolSlug}`}
+              className="flex items-center justify-between gap-3 hover:underline"
+            >
+              <div className="flex flex-col">
+                <span className="font-semibold">
+                  {s.position === null ? "Not ranked yet" : `#${s.position}`} in {s.poolName}
                 </span>
-              )}
-            </div>
-            <div className="flex flex-col items-end text-sm text-(--text-subtle)">
-              <span>
-                {s.voteCount} vote{s.voteCount === 1 ? "" : "s"}
-              </span>
-              {s.winRate !== null && <span>{Math.round(s.winRate * 100)}% won</span>}
-            </div>
-          </Link>
-        ))}
-      </section>
-
-      <section className="grid grid-cols-2 gap-3">
-        {page.photos.map((p) => (
-          <figure key={p.id} className="flex flex-col gap-1">
-            <Photo
-              width={500}
-              src={p.url}
-              alt={page.name}
-              className="aspect-[3/4] w-full rounded-card object-cover"
-              loading="lazy"
-            />
-            <figcaption className="truncate px-1 text-xs text-(--text-subtle)">
-              {p.credit}
-            </figcaption>
-          </figure>
+                {s.position !== null && s.countryPositions.length > 0 && (
+                  <span className="text-sm text-(--text-subtle)">
+                    {s.countryPositions.map((c) => `#${c.position} in ${c.country}`).join(" · ")}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-col items-end text-sm text-(--text-subtle)">
+                <span>
+                  {s.voteCount} vote{s.voteCount === 1 ? "" : "s"}
+                </span>
+                {s.winRate !== null && <span>{Math.round(s.winRate * 100)}% won</span>}
+              </div>
+            </Link>
+            <RankChart history={s.history} />
+            <Matchups best={s.bestMatchups} worst={s.worstMatchups} />
+          </article>
         ))}
       </section>
 

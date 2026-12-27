@@ -1,3 +1,4 @@
+import { Intro } from "@/components/intro";
 import { NavTabs } from "@/components/nav-tabs";
 import { VoteScreen } from "@/components/vote-screen";
 import { currentVoter } from "@/lib/voter";
@@ -24,7 +25,7 @@ export default async function HomePage() {
     : DEFAULT_POOL;
 
   return (
-    <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
+    <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-5 px-4 py-6">
       <NavTabs />
       <VoteScreen
         pools={pools}
@@ -33,6 +34,7 @@ export default async function HomePage() {
         initialVotes={votes}
         signedIn={voter?.anonymous === false}
       />
+      <Intro hasVoted={votes > 0} />
     </main>
   );
 }

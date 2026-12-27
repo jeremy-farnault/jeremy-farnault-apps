@@ -22,5 +22,6 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|icons/|favicon.png|manifest.json|sw.js).*)"],
+  // Not on preview images: a cookie on the response would stop them being cached.
+  matcher: ["/((?!_next/|icons/|favicon.png|manifest.json|sw.js|api/og/).*)"],
 };

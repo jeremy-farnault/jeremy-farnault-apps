@@ -9,12 +9,12 @@ import {
 } from "@/app/actions";
 import { useFreshSessionCookie } from "@/lib/fresh-session";
 import { photoUrl } from "@/lib/photo-url";
+import { verdictMessage } from "@/lib/verdict";
 import type { Matchup, ReportReason } from "@/service";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { LivingOnlyToggle } from "./living-only-toggle";
 import { MatchupView, type Pick } from "./matchup-view";
-import { PoolPicker } from "./pool-picker";
+import { PoolChip } from "./pool-chip";
 
 /** Matchups each pool keeps ready, and the level below which it fetches more. */
 const QUEUE_SIZE = 3;
@@ -24,6 +24,8 @@ const MAX_RETRIES = 4;
 const FIRST_RETRY_MS = 500;
 /** How long voting pauses after the rate limit, before the held vote is sent again (ms). */
 const RATE_LIMIT_PAUSE_MS = 5000;
+/** How long the crowd's verdict stays after a vote (ms). */
+const VERDICT_MS = 1500;
 /** Judged pairs kept per pool to leave out of top-ups: enough to cover votes on their way. */
 const JUDGED_KEPT = 50;
 
@@ -46,7 +48,7 @@ export function VoteScreen({
   initialVotes,
   signedIn,
 }: {
-  pools: { slug: string; name: string; queue: Matchup[] }[];
+  pools: { slug: string; name: string; myVotes: number; queue: Matchup[] }[];
   initialPool: string;
   initialLivingOnly: boolean;
   initialVotes: number;
@@ -63,7 +65,13 @@ export function VoteScreen({
     () => new Set(pools.filter((p) => p.queue.length === 0).map((p) => p.slug))
   );
   const [votes, setVotes] = useState(initialVotes);
+  // The voter's votes per pool: from YOUR_TOP_MIN_VOTES, the screen offers their own top 10.
+  const [poolVotes, setPoolVotes] = useState<Record<string, number>>(() =>
+    Object.fromEntries(pools.map((p) => [p.slug, p.myVotes]))
+  );
   const [paused, setPaused] = useState(false);
+  // The crowd's verdict on the pair just voted on, shown briefly over the next one.
+  const [verdict, setVerdict] = useState<{ text: string; id: string } | null>(null);
 
   const queuesRef = useRef(queues);
   queuesRef.current = queues;
@@ -155,16 +163,31 @@ export function VoteScreen({
     const clientId = crypto.randomUUID();
     judged.current[pool] = [...(judged.current[pool] ?? []), pairOf(current)].slice(-JUDGED_KEPT);
     setQueues((q) => ({ ...q, [pool]: (q[pool] ?? []).slice(1) }));
-    if (side !== "skip") setVotes((n) => n + 1);
+    if (side !== "skip") {
+      setVotes((n) => n + 1);
+      setPoolVotes((v) => ({ ...v, [pool]: (v[pool] ?? 0) + 1 }));
+      setVerdict({ text: verdictMessage(current, side), id: clientId });
+      setTimeout(() => setVerdict((v) => (v?.id === clientId ? null : v)), VERDICT_MS);
+    } else setVerdict(null);
     void send(current, side, clientId);
   };
 
   const report = (photoId: string, reason: ReportReason) => {
     // The reporter never sees that photo again, in any pool.
+    // A pair showing it is dropped; elsewhere it leaves the person's photo sheet.
     const shows = (m: Matchup) => m.left.photo.id === photoId || m.right.photo.id === photoId;
+    const without = (side: Matchup["left"]) => ({
+      ...side,
+      photos: side.photos.filter((p) => p.id !== photoId),
+    });
     setQueues((q) =>
       Object.fromEntries(
-        Object.entries(q).map(([slug, list]) => [slug, list.filter((m) => !shows(m))])
+        Object.entries(q).map(([slug, list]) => [
+          slug,
+          list
+            .filter((m) => !shows(m))
+            .map((m) => ({ ...m, left: without(m.left), right: without(m.right) })),
+        ])
       )
     );
     toast.success("Thanks, we'll take a look");
@@ -194,16 +217,21 @@ export function VoteScreen({
 
   return (
     <>
-      <PoolPicker pools={pools} current={pool} onChoose={choosePool} />
-      <LivingOnlyToggle checked={livingOnly} onChange={toggleLiving} />
-      <p className="text-center text-sm text-(--text-subtle)">
-        Who's better looking? Swipe or tap to vote.
-      </p>
+      <PoolChip
+        pools={pools}
+        current={pool}
+        livingOnly={livingOnly}
+        onChoose={choosePool}
+        onLivingOnly={toggleLiving}
+      />
       <MatchupView
         matchup={queue[0]}
         exhausted={isExhausted}
         paused={paused}
         votes={votes}
+        poolSlug={pool}
+        poolVotes={poolVotes[pool] ?? 0}
+        verdict={verdict}
         onPick={pick}
         onReport={report}
       />

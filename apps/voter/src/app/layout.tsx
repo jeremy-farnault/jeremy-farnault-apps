@@ -8,10 +8,14 @@ import { syncThemeCookie } from "@jf/auth/settings-actions";
 import { AppShell, ThemeSync, ViewerRoleProvider } from "@jf/ui";
 import { FireIcon } from "@phosphor-icons/react/dist/ssr";
 
-export const metadata = appMetadata({
-  name: "Voter",
-  description: "Swipe to rank famous people, with everyone else",
-});
+export const metadata = {
+  ...appMetadata({
+    name: "Voter",
+    description: "Swipe to rank famous people, with everyone else",
+  }),
+  // Link previews need absolute image URLs, on Voter's own domain.
+  metadataBase: new URL("https://voter.jeremyfarnault.com"),
+};
 
 export const viewport = appViewport("#e8604c");
 

@@ -16,8 +16,16 @@ import {
 } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
-import { INITIAL_RATING, rateVote } from "../rating/glicko2";
-import type { Clock, PhotoStore, SafetyCheckAdapter, WikidataAdapter } from "./adapters";
+import { isWikimediaPhoto, photoUrl } from "../lib/photo-url";
+import { YOUR_TOP_MIN_PEOPLE } from "../lib/your-top";
+import { INITIAL_RATING, type Rating, rateVote } from "../rating/glicko2";
+import type {
+  Clock,
+  PhotoStore,
+  RemoteImageAdapter,
+  SafetyCheckAdapter,
+  WikidataAdapter,
+} from "./adapters";
 import { VoterError } from "./errors";
 import { pairKey, photoWeight, pickPair, weightedPick } from "./matchmaking";
 import { POOLS, type PoolRule, isPoolSlug, matchesRule, poolOrder } from "./pools";
@@ -31,6 +39,7 @@ const {
   pool,
   report,
   setting,
+  sharedTop,
   skip,
   uploadBan,
   vote,
@@ -46,6 +55,8 @@ export interface VoterServiceDeps {
   wikidata: WikidataAdapter;
   safetyCheck: SafetyCheckAdapter;
   photoStore: PhotoStore;
+  /** Downloads Wikimedia photos, so Voter serves its own copies. */
+  remoteImages: RemoteImageAdapter;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
   /**
@@ -126,6 +137,20 @@ export interface PoolStanding {
   voteCount: number;
   /** Share of their votes in this pool they won; null before any vote. */
   winRate: number | null;
+  /** Their position in each daily snapshot they were in, oldest first. */
+  history: { date: string; position: number }[];
+  /** Opponents they beat most, and lose to most, among those with 2+ votes between them. */
+  bestMatchups: Opponent[];
+  worstMatchups: Opponent[];
+}
+
+/** One opponent on a person page, with the votes between the two in the pool. */
+export interface Opponent {
+  personId: string;
+  name: string;
+  photoUrl: string | null;
+  won: number;
+  lost: number;
 }
 
 export interface PersonPage {
@@ -178,16 +203,34 @@ export interface MatchupSide {
   name: string;
   /** Has a death date: lets the browser apply 'Living only' to queued matchups. */
   deceased: boolean;
+  /** The photo shown on the card, picked by win rate. */
   photo: { id: string; url: string; credit: string };
+  /** All their live photos (minus any this voter reported), for the photo sheet. */
+  photos: { id: string; url: string; credit: string }[];
 }
 
 export interface Matchup {
   poolSlug: string;
   left: MatchupSide;
   right: MatchupSide;
+  /** How everyone has voted on this pair in this pool so far: votes for each side. */
+  verdict: { left: number; right: number };
 }
 
 /** Who's voting: a signed-in user, or an anonymous device (rate-limited). */
+/** A ranking built from one voter's own votes in a pool. */
+export interface YourTop {
+  poolSlug: string;
+  poolName: string;
+  /** The voter's votes in the pool (skips don't count). */
+  votes: number;
+  /** Best first, at most 10; empty while fewer than YOUR_TOP_MIN_PEOPLE people have votes. */
+  people: { rank: number; personId: string; name: string; photoUrl: string | null }[];
+}
+
+/** Votes needed between two people before their head-to-head shows on a person page. */
+export const MIN_MATCHUP_VOTES = 2;
+
 export interface Voter {
   voterId: string;
   anonymous?: boolean;
@@ -259,9 +302,22 @@ export function createVoterService({
   wikidata,
   safetyCheck,
   photoStore,
+  remoteImages,
   random = Math.random,
   leaderboardCacheSeconds = 0,
 }: VoterServiceDeps) {
+  /**
+   * Saves Voter's own copy of a Wikimedia photo, at the width cards show, and returns its
+   * address. Throws with a reason when the photo can't be fetched or stored.
+   */
+  async function copyPhoto(url: string): Promise<string> {
+    const { image, contentType } = await remoteImages.fetch(photoUrl(url, 500));
+    return photoStore.put(image, contentType, "wikimedia");
+  }
+
+  const reasonOf = (error: unknown) =>
+    error instanceof Error ? error.message : "The photo couldn't be copied";
+
   async function poolBySlug(slug: string) {
     const [found] = await db.select().from(pool).where(eq(pool.slug, slug));
     if (!found) throw new VoterError("unknown_pool", `No pool "${slug}"`);
@@ -334,6 +390,10 @@ export function createVoterService({
       photos: LivePhoto[];
     }[];
     seen: [string, string][];
+    /** Every pair voted on in the pool: [winner, loser, votes]. */
+    tallies: [string, string, number][];
+    /** This voter's votes in the pool. */
+    myVotes: number;
   }
 
   /**
@@ -372,7 +432,19 @@ export function createVoterService({
             select json_build_array(${skip.leftId}, ${skip.rightId})
             from ${skip} where ${skip.voterId} = ${voterId} and ${skip.poolId} = ${pool.id}
           ) judged
-        ), '[]') as seen
+        ), '[]') as seen,
+        -- Votes per pair in the pool, for the crowd's verdict after each vote. Grouped over
+        -- the pool's votes; revisit if a pool gets very many.
+        coalesce((
+          select json_agg(json_build_array(t.winner_id, t.loser_id, t.votes))
+          from (
+            select ${vote.winnerId} as winner_id, ${vote.loserId} as loser_id, count(*)::int as votes
+            from ${vote} where ${vote.poolId} = ${pool.id}
+            group by ${vote.winnerId}, ${vote.loserId}
+          ) t
+        ), '[]') as tallies,
+        (select count(*)::int from ${vote}
+          where ${vote.voterId} = ${voterId} and ${vote.poolId} = ${pool.id}) as "myVotes"
       from ${pool}
       ${poolSlug === undefined ? sql`` : sql`where ${pool.slug} = ${poolSlug}`}
     `);
@@ -382,6 +454,10 @@ export function createVoterService({
   /** Up to `count` matchups from a pool's candidates, never a seen or excluded pair. */
   function buildQueue(row: PoolQueueRow, count: number, exclude: [string, string][]) {
     const seen = new Set([...row.seen, ...exclude].map(([a, b]) => pairKey(a, b)));
+    const wins = new Map(
+      row.tallies.map(([winner, loser, votes]) => [`${winner}>${loser}`, votes])
+    );
+    const winsOver = (a: string, b: string) => wins.get(`${a}>${b}`) ?? 0;
     const shownPhoto = (photos: LivePhoto[]) => {
       const picked = weightedPick(photos, photoWeight, random);
       return picked ? { id: picked.id, url: picked.url, credit: picked.credit } : null;
@@ -400,13 +476,50 @@ export function createVoterService({
         name: c.name,
         deceased: c.deceased,
         photo: shown,
+        photos: c.photos.map(({ id, url, credit }) => ({ id, url, credit })),
       });
-      matchups.push({ poolSlug: row.slug, left: side(a, photoA), right: side(b, photoB) });
+      matchups.push({
+        poolSlug: row.slug,
+        left: side(a, photoA),
+        right: side(b, photoB),
+        verdict: {
+          left: winsOver(a.personId, b.personId),
+          right: winsOver(b.personId, a.personId),
+        },
+      });
     }
     return matchups;
   }
 
   /** Photos this voter reported: they never see them again. */
+  /**
+   * People in the given order, numbered from 1, each with their earliest live photo (minus
+   * any the voter reported). Anyone no longer approved, or gone, is left out.
+   */
+  async function rankedPeople(ids: string[], voterId?: string) {
+    if (ids.length === 0) return [];
+    const result = await db.execute(sql`
+      select ${person.id} as "personId", ${person.name} as name, (
+        select ${photo.url} from ${photo}
+        where ${photo.personId} = ${person.id} and ${photo.status} = 'live'
+          ${voterId === undefined ? sql`` : sql`and not ${reportedBy(voterId)}`}
+        order by ${photo.createdAt}, ${photo.id} limit 1
+      ) as "photoUrl"
+      from ${person}
+      where ${inArray(person.id, ids)} and ${person.status} = 'approved'
+    `);
+    const found = (
+      result as unknown as { rows: { personId: string; name: string; photoUrl: string | null }[] }
+    ).rows;
+    const byId = new Map(found.map((p) => [p.personId, p]));
+    return ids
+      .flatMap((id) => {
+        const p = byId.get(id);
+        return p ? [{ personId: id, name: p.name, photoUrl: p.photoUrl }] : [];
+      })
+      .map((p, i) => ({ rank: i + 1, ...p }));
+  }
+
   function reportedBy(voterId: string) {
     return exists(
       db
@@ -449,6 +562,8 @@ export function createVoterService({
     covers: Map<string, { id: string; url: string; credit: string }>;
     /** Positions from the snapshot about a week old (or the oldest there is). */
     before: Record<string, number>;
+    /** There's a snapshot at least a week old, so trends mean something. */
+    trendsReady: boolean;
     options: { countries: string[]; occupations: string[] };
   }
   const boards = new Map<string, { at: number; board: Promise<Board> }>();
@@ -474,7 +589,7 @@ export function createVoterService({
       ranking(target.id),
       // The latest snapshot from at least a week ago; failing that, the oldest one.
       db
-        .select({ positions: leaderboardSnapshot.positions })
+        .select({ positions: leaderboardSnapshot.positions, takenAt: taken })
         .from(leaderboardSnapshot)
         .where(eq(leaderboardSnapshot.poolId, target.id))
         .orderBy(
@@ -507,6 +622,7 @@ export function createVoterService({
       ranked,
       covers: new Map(photos.map(({ personId, ...p }) => [personId, p])),
       before: snapshots[0]?.positions ?? {},
+      trendsReady: snapshots[0] !== undefined && snapshots[0].takenAt <= weekAgo,
       options: {
         countries: sorted(everyone.flatMap((p) => p.countries)),
         occupations: sorted(everyone.flatMap((p) => p.occupations)),
@@ -681,19 +797,56 @@ export function createVoterService({
         if (!saved) continue;
         ids.push({ wikidataId: p.wikidataId, personId: saved.id });
 
+        // A photo already added counts by the address it came from, copied or not.
         const known = await db
-          .select({ url: photo.url })
+          .select({ url: photo.url, originalUrl: photo.originalUrl })
           .from(photo)
           .where(eq(photo.personId, saved.id));
-        const knownUrls = new Set(known.map((k) => k.url));
+        const knownUrls = new Set(known.flatMap((k) => [k.url, k.originalUrl ?? ""]));
         const fresh = p.photos.filter((ph) => !knownUrls.has(ph.url));
         if (fresh.length > 0) {
+          // Wikimedia photos are copied first: one that can't be copied waits as pending.
+          const copied: {
+            url: string;
+            originalUrl: string | null;
+            status: "live" | "pending";
+            reason: string | null;
+          }[] = [];
+          for (const ph of fresh) {
+            if (!isWikimediaPhoto(ph.url)) {
+              copied.push({
+                url: ph.url,
+                originalUrl: null,
+                status: "live" as const,
+                reason: null,
+              });
+              continue;
+            }
+            try {
+              copied.push({
+                url: await copyPhoto(ph.url),
+                originalUrl: ph.url,
+                status: "live" as const,
+                reason: null,
+              });
+            } catch (error) {
+              copied.push({
+                url: ph.url,
+                originalUrl: null,
+                status: "pending" as const,
+                reason: reasonOf(error),
+              });
+            }
+          }
           // A millisecond apart, so the order they were listed in is the order they show in.
           const start = clock.now().getTime();
           await db.insert(photo).values(
             fresh.map((ph, i) => ({
               personId: saved.id,
-              url: ph.url,
+              url: copied[i]?.url ?? ph.url,
+              originalUrl: copied[i]?.originalUrl ?? null,
+              status: copied[i]?.status ?? "pending",
+              pendingReason: copied[i]?.reason ?? null,
               credit: ph.credit,
               source: ph.source ?? null,
               createdAt: new Date(start + i),
@@ -737,11 +890,16 @@ export function createVoterService({
     async matchupsForPools(
       voterId: string,
       { livingOnly = false, count = 3 }: { livingOnly?: boolean; count?: number } = {}
-    ): Promise<{ slug: string; name: string; queue: Matchup[] }[]> {
+    ): Promise<{ slug: string; name: string; myVotes: number; queue: Matchup[] }[]> {
       await ensurePools();
       const rows = await poolQueueRows(voterId, livingOnly);
       return rows
-        .map((row) => ({ slug: row.slug, name: row.name, queue: buildQueue(row, count, []) }))
+        .map((row) => ({
+          slug: row.slug,
+          name: row.name,
+          myVotes: row.myVotes,
+          queue: buildQueue(row, count, []),
+        }))
         .sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug) || a.name.localeCompare(b.name));
     },
 
@@ -1099,6 +1257,65 @@ export function createVoterService({
     },
 
     /** Takes a person out of Voter: out of every pool, matchup and leaderboard. */
+    /**
+     * Copies every photo still served by Wikimedia to Voter's own storage, one at a time.
+     * A pending photo goes live once copied; a live photo whose copy fails stays live as it
+     * is. Safe to run again: photos already copied are skipped.
+     */
+    async copyPhotos(): Promise<{ copied: number; failed: { photoId: string; reason: string }[] }> {
+      const candidates = (
+        await db
+          .select({ id: photo.id, url: photo.url, status: photo.status })
+          .from(photo)
+          .where(inArray(photo.status, ["live", "pending"]))
+      ).filter((p) => isWikimediaPhoto(p.url));
+      let copied = 0;
+      const failed: { photoId: string; reason: string }[] = [];
+      for (const p of candidates) {
+        try {
+          const url = await copyPhoto(p.url);
+          await db
+            .update(photo)
+            .set({ url, originalUrl: p.url, status: "live", pendingReason: null })
+            .where(eq(photo.id, p.id));
+          copied += 1;
+        } catch (error) {
+          const reason = reasonOf(error);
+          failed.push({ photoId: p.id, reason });
+          if (p.status === "pending") {
+            await db.update(photo).set({ pendingReason: reason }).where(eq(photo.id, p.id));
+          }
+        }
+      }
+      // Leaderboards show cover photos: rebuild them with the new addresses.
+      if (copied > 0) boards.clear();
+      return { copied, failed };
+    },
+
+    /** Photos waiting to go live, with why, for the admin. */
+    async pendingPhotos() {
+      return db
+        .select({
+          photoId: photo.id,
+          personName: person.name,
+          url: photo.url,
+          reason: photo.pendingReason,
+        })
+        .from(photo)
+        .innerJoin(person, eq(person.id, photo.personId))
+        .where(eq(photo.status, "pending"))
+        .orderBy(asc(person.name));
+    },
+
+    /** How many photos are still served by Wikimedia instead of Voter's own storage. */
+    async uncopiedPhotoCount() {
+      const rows = await db
+        .select({ url: photo.url })
+        .from(photo)
+        .where(inArray(photo.status, ["live", "pending"]));
+      return rows.filter((r) => isWikimediaPhoto(r.url)).length;
+    },
+
     async removePerson(personId: string, reason = "Removed") {
       // Leaderboards showing them (or missing the new pool) are rebuilt on the next read.
       boards.clear();
@@ -1227,6 +1444,14 @@ export function createVoterService({
      * A pool's ranking, everyone with a vote, with each person's move since about a week
      * ago. Built from the pool's cached board; filters apply to it. Reading writes nothing.
      */
+    /**
+     * Whether a pool's trend marks mean something yet: only once it has a snapshot at least
+     * a week old. From the cached board, so it costs nothing next to `leaderboard`.
+     */
+    async trendsReady(poolSlug: string) {
+      return (await board(poolSlug)).trendsReady;
+    },
+
     async leaderboard(
       poolSlug: string,
       filters: LeaderboardFilters = {}
@@ -1303,11 +1528,49 @@ export function createVoterService({
         .where(eq(entry.personId, personId));
       memberships.sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug));
 
-      const wins = await db
-        .select({ poolId: vote.poolId, count: sql<number>`count(*)::int` })
-        .from(vote)
-        .where(eq(vote.winnerId, personId))
-        .groupBy(vote.poolId);
+      // Wins, head-to-heads and rank history per pool, in one round trip.
+      const statsResult = await db.execute(sql`
+        select
+          coalesce((
+            select json_agg(json_build_object('poolId', w.pool_id, 'count', w.n))
+            from (select ${vote.poolId} as pool_id, count(*)::int as n from ${vote}
+              where ${vote.winnerId} = ${personId} group by ${vote.poolId}) w
+          ), '[]') as wins,
+          coalesce((
+            select json_agg(json_build_object(
+              'poolId', h.pool_id, 'opponentId', h.opponent, 'won', h.won, 'lost', h.lost))
+            from (
+              select pool_id, opponent, sum(won)::int as won, sum(lost)::int as lost
+              from (
+                select ${vote.poolId} as pool_id, ${vote.loserId} as opponent, 1 as won, 0 as lost
+                from ${vote} where ${vote.winnerId} = ${personId}
+                union all
+                select ${vote.poolId}, ${vote.winnerId}, 0, 1
+                from ${vote} where ${vote.loserId} = ${personId}
+              ) t
+              group by pool_id, opponent
+              having count(*) >= ${MIN_MATCHUP_VOTES}
+            ) h
+          ), '[]') as matchups,
+          coalesce((
+            select json_agg(json_build_object(
+              'poolId', ${leaderboardSnapshot.poolId}, 'takenAt', ${leaderboardSnapshot.takenAt},
+              'position', (${leaderboardSnapshot.positions} ->> ${personId})::int)
+              order by ${leaderboardSnapshot.takenAt})
+            from ${leaderboardSnapshot}
+            where jsonb_exists(${leaderboardSnapshot.positions}, ${personId})
+          ), '[]') as history
+      `);
+      const [stats] = (
+        statsResult as unknown as {
+          rows: {
+            wins: { poolId: string; count: number }[];
+            matchups: { poolId: string; opponentId: string; won: number; lost: number }[];
+            history: { poolId: string; takenAt: string; position: number }[];
+          }[];
+        }
+      ).rows;
+      const wins = stats?.wins ?? [];
 
       const boardsOf = await Promise.all(memberships.map((m) => board(m.slug)));
       const standings: PoolStanding[] = [];
@@ -1320,6 +1583,19 @@ export function createVoterService({
           return at === -1 ? [] : [{ country, position: at + 1 }];
         });
         const won = wins.find((w) => w.poolId === poolId)?.count ?? 0;
+        const { covers } = boardsOf[i] as Board;
+        const names = new Map(ranked.map((r) => [r.personId, r.name]));
+        const opponents = (stats?.matchups ?? []).flatMap((h) => {
+          const name = names.get(h.opponentId);
+          if (h.poolId !== poolId || !name) return [];
+          const photoUrl = covers.get(h.opponentId)?.url ?? null;
+          return [{ personId: h.opponentId, name, photoUrl, won: h.won, lost: h.lost }];
+        });
+        const most = (key: "won" | "lost") =>
+          opponents
+            .filter((o) => o[key] > 0)
+            .sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name))
+            .slice(0, 3);
         standings.push({
           poolSlug: m.slug,
           poolName: m.name,
@@ -1327,6 +1603,14 @@ export function createVoterService({
           countryPositions,
           voteCount: m.voteCount,
           winRate: m.voteCount === 0 ? null : won / m.voteCount,
+          history: (stats?.history ?? [])
+            .filter((h) => h.poolId === poolId)
+            .map((h) => ({
+              date: new Date(h.takenAt).toISOString().slice(0, 10),
+              position: h.position,
+            })),
+          bestMatchups: most("won"),
+          worstMatchups: most("lost"),
         });
       }
 
@@ -1422,6 +1706,70 @@ export function createVoterService({
     },
 
     /** How many votes this voter has cast, in every pool. */
+    /**
+     * A voter's own top 10 in a pool: their votes replayed in order through the same rating
+     * as the leaderboard, from default ratings, ranked the same way (rating minus two
+     * deviations). Skips and other voters' votes don't count. Two round trips.
+     */
+    async yourTop(voterId: string, poolSlug: string): Promise<YourTop> {
+      const target = await poolBySlug(poolSlug);
+      const votes = await db
+        .select({ winnerId: vote.winnerId, loserId: vote.loserId })
+        .from(vote)
+        .where(and(eq(vote.voterId, voterId), eq(vote.poolId, target.id)))
+        .orderBy(vote.createdAt, vote.id);
+      const ratings = new Map<string, Rating>();
+      const ratingOf = (id: string) => ratings.get(id) ?? INITIAL_RATING;
+      for (const v of votes) {
+        const rated = rateVote(ratingOf(v.winnerId), ratingOf(v.loserId));
+        ratings.set(v.winnerId, rated.winner);
+        ratings.set(v.loserId, rated.loser);
+      }
+      const base = { poolSlug: target.slug, poolName: target.name, votes: votes.length };
+      if (ratings.size < YOUR_TOP_MIN_PEOPLE) return { ...base, people: [] };
+
+      const score = (r: Rating) => r.rating - 2 * r.deviation;
+      const top = [...ratings.entries()]
+        .sort(([, a], [, b]) => score(b) - score(a))
+        .slice(0, 10)
+        .map(([id]) => id);
+      return { ...base, people: await rankedPeople(top, voterId) };
+    },
+
+    /**
+     * Saves the voter's top 10 in a pool as it is now and returns its id for the link, or
+     * null when there's no list yet. The saved list holds nothing about the voter.
+     */
+    async shareTop(voterId: string, poolSlug: string): Promise<string | null> {
+      const top = await this.yourTop(voterId, poolSlug);
+      if (top.people.length === 0) return null;
+      const target = await poolBySlug(poolSlug);
+      const id = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+      await db.insert(sharedTop).values({
+        id,
+        poolId: target.id,
+        personIds: top.people.map((p) => p.personId),
+      });
+      return id;
+    },
+
+    /** A shared top 10 as it was saved (minus anyone removed since), or null if unknown. */
+    async sharedTop(id: string) {
+      const [found] = await db
+        .select({
+          poolSlug: pool.slug,
+          poolName: pool.name,
+          personIds: sharedTop.personIds,
+          createdAt: sharedTop.createdAt,
+        })
+        .from(sharedTop)
+        .innerJoin(pool, eq(pool.id, sharedTop.poolId))
+        .where(eq(sharedTop.id, id));
+      if (!found) return null;
+      const { personIds, ...rest } = found;
+      return { ...rest, people: await rankedPeople(personIds) };
+    },
+
     async voteCount(voterId: string) {
       const [row] = await db
         .select({ count: sql<number>`count(*)::int` })

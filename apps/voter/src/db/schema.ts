@@ -18,7 +18,8 @@ import type { PoolRule } from "../service/pools";
 // so the app can leave the monorepo at launch with its data untouched.
 
 export const personStatusEnum = pgEnum("person_status", ["pending", "approved", "rejected"]);
-export const photoStatusEnum = pgEnum("photo_status", ["live", "removed"]);
+// pending: added but not shown yet, e.g. Voter couldn't copy it from Wikimedia.
+export const photoStatusEnum = pgEnum("photo_status", ["live", "removed", "pending"]);
 export const reportReasonEnum = pgEnum("report_reason", [
   "inappropriate",
   "wrong_person",
@@ -59,6 +60,10 @@ export const photo = pgTable(
     credit: text("credit").notNull(),
     // Where the photo was found, for takedowns.
     source: text("source"),
+    // The image Voter copied this photo from (Wikimedia); `url` is Voter's own copy.
+    originalUrl: text("original_url"),
+    // Why a pending photo isn't live yet.
+    pendingReason: text("pending_reason"),
     // The account that uploaded it; null for photos the admin seeded.
     uploadedBy: text("uploaded_by"),
     status: photoStatusEnum("status").notNull().default("live"),
@@ -219,4 +224,18 @@ export const uploadBan = pgTable("upload_ban", {
 export const setting = pgTable("setting", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
+});
+
+/**
+ * A voter's top 10 as it was when they shared it: the pool and the people in order. Holds
+ * nothing about who shared it, so a link can't be traced back to a voter or device.
+ */
+export const sharedTop = pgTable("shared_top", {
+  // Random and short, for the link.
+  id: text("id").primaryKey(),
+  poolId: uuid("pool_id")
+    .notNull()
+    .references(() => pool.id, { onDelete: "cascade" }),
+  personIds: jsonb("person_ids").$type<string[]>().notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });

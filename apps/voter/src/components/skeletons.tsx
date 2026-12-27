@@ -1,12 +1,13 @@
+import { CARD_HEIGHT } from "./matchup-view";
 import { NavTabs } from "./nav-tabs";
 
-const block = "animate-pulse bg-(--surface-200)";
+const block = "animate-pulse voter-well";
 
 /** The page frame, shown the moment a tab or link is tapped, while the page loads. */
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <main
-      className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6"
+      className="flex w-full max-w-xl flex-1 flex-col items-center gap-5 px-4 py-6"
       aria-busy="true"
     >
       <NavTabs />
@@ -18,11 +19,10 @@ function Frame({ children }: { children: React.ReactNode }) {
 export function VoteSkeleton() {
   return (
     <Frame>
-      <div className={`h-9 w-56 rounded-card ${block}`} />
-      <div className={`h-6 w-40 rounded-control ${block}`} />
-      <div className="grid w-full grid-cols-2 gap-3">
-        <div className={`aspect-[3/4] w-full rounded-card ${block}`} />
-        <div className={`aspect-[3/4] w-full rounded-card ${block}`} />
+      <div className={`h-8 w-40 rounded-full ${block}`} />
+      <div className="grid w-full grid-cols-2 gap-2.5">
+        <div className={`${CARD_HEIGHT} w-full rounded-card ${block}`} />
+        <div className={`${CARD_HEIGHT} w-full rounded-card ${block}`} />
       </div>
     </Frame>
   );

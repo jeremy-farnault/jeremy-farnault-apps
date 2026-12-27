@@ -1,6 +1,7 @@
 import { LeaderboardFilters } from "@/components/leaderboard-filters";
 import { LeaderboardList } from "@/components/leaderboard-list";
 import { NavTabs } from "@/components/nav-tabs";
+import { Podium } from "@/components/podium";
 import { PoolLinks } from "@/components/pool-links";
 import { voterService } from "@/service";
 import { DEFAULT_POOL } from "@/service/pools";
@@ -20,7 +21,18 @@ export async function generateMetadata({
     .filter(Boolean)
     .join(" ");
   const title = `Most beautiful people${scope ? `, ${scope}` : ""} · ${poolName}`;
-  return { title, openGraph: { title, description: "Ranked by everyone's votes on Voter" } };
+  const query = new URLSearchParams({
+    ...(pool && { pool }),
+    ...(country && { country }),
+    ...(occupation && { occupation }),
+    ...(era && { era }),
+  }).toString();
+  const image = { url: `/api/og/leaderboard${query ? `?${query}` : ""}`, width: 1200, height: 630 };
+  return {
+    title,
+    openGraph: { title, description: "Ranked by everyone's votes on Voter", images: [image] },
+    twitter: { card: "summary_large_image", images: [image.url] },
+  };
 }
 
 export default async function LeaderboardPage({
@@ -32,13 +44,14 @@ export default async function LeaderboardPage({
   const service = voterService();
   const pools = await service.listPools();
   const current = pools.some((p) => p.slug === pool) ? (pool ?? DEFAULT_POOL) : DEFAULT_POOL;
-  const [rows, options] = await Promise.all([
+  const [rows, options, trendsReady] = await Promise.all([
     service.leaderboard(current, {
       ...(country && { country }),
       ...(occupation && { occupation }),
       ...(era === "living" && { living: true }),
     }),
     service.filterOptions(current),
+    service.trendsReady(current),
   ]);
 
   // Switching pool keeps the other filters.
@@ -53,11 +66,20 @@ export default async function LeaderboardPage({
   };
 
   return (
-    <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-4 px-4 py-6">
+    <main className="flex w-full max-w-xl flex-1 flex-col items-center gap-5 px-4 py-6">
       <NavTabs />
       <PoolLinks pools={pools} current={current} hrefFor={hrefFor} />
       <LeaderboardFilters countries={options.countries} occupations={options.occupations} />
-      <LeaderboardList rows={rows} />
+      {rows.length === 0 ? (
+        <p className="py-16 text-center text-(--text-subtle)">
+          Nobody has a vote here yet. Go vote!
+        </p>
+      ) : (
+        <>
+          <Podium rows={rows} />
+          <LeaderboardList rows={rows.slice(3)} trendsReady={trendsReady} />
+        </>
+      )}
     </main>
   );
 }

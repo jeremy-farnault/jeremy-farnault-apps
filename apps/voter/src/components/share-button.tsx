@@ -4,10 +4,29 @@ import { Button } from "@jf/ui";
 import { ShareNetworkIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
-/** Shares the current page: the native share sheet where there is one, else a copied link. */
-export function ShareButton({ title }: { title: string }) {
+/**
+ * Shares a link: the native share sheet where there is one, else a copied link. The current
+ * page by default; `getPath` makes the link first (saving a top 10, say).
+ */
+export function ShareButton({
+  title,
+  getPath,
+  label = "Share",
+}: {
+  title: string;
+  getPath?: () => Promise<string | null>;
+  label?: string;
+}) {
   const share = async () => {
-    const url = window.location.href;
+    let url = window.location.href;
+    if (getPath) {
+      const path = await getPath().catch(() => null);
+      if (!path) {
+        toast.error("Couldn't make a link, try again");
+        return;
+      }
+      url = new URL(path, window.location.origin).href;
+    }
     if (navigator.share) {
       try {
         await navigator.share({ title, url });
@@ -23,7 +42,7 @@ export function ShareButton({ title }: { title: string }) {
   return (
     <Button variant="outline" size="sm" onClick={share} className="gap-1.5">
       <ShareNetworkIcon size={14} weight="bold" />
-      Share
+      {label}
     </Button>
   );
 }

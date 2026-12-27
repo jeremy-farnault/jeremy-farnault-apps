@@ -1,5 +1,6 @@
 import { voterDb } from "../db/client";
 import { s3PhotoStore } from "../lib/photo-store";
+import { httpRemoteImages } from "../lib/remote-images";
 import { rekognitionSafetyCheck } from "../lib/safety-check";
 import { wikidataApi } from "../lib/wikidata";
 import { systemClock } from "./adapters";
@@ -15,6 +16,7 @@ export function voterService(): VoterService {
     wikidata: wikidataApi,
     safetyCheck: rekognitionSafetyCheck,
     photoStore: s3PhotoStore,
+    remoteImages: httpRemoteImages,
     // Leaderboards are the same for everyone: built about once a minute, not per view.
     leaderboardCacheSeconds: 60,
   });
@@ -28,6 +30,7 @@ export type {
   MatchupSide,
   NewPhoto,
   OpenReport,
+  Opponent,
   PendingPerson,
   PersonEdits,
   PersonPage,
@@ -38,4 +41,5 @@ export type {
   TakedownRequest,
   Trend,
   VoterService,
+  YourTop,
 } from "./voter-service";

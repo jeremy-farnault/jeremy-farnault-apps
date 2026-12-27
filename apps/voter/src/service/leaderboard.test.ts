@@ -68,6 +68,21 @@ describe("Leaderboards", () => {
     expect(board.find((r) => r.personId === proven)?.provisional).toBe(false);
   });
 
+  it("reports trends ready only once a snapshot is at least a week old", async () => {
+    const clock = fakeClock();
+    const { service, db } = await testService({ clock });
+    const [a = "", b = ""] = await seed(service, [seedPerson(1), seedPerson(2)]);
+    await castTestVote(service, db, "mixed", a, b);
+    expect(await service.trendsReady("mixed")).toBe(false);
+
+    await service.takeSnapshots();
+    clock.advance(3 * DAY);
+    expect(await service.trendsReady("mixed")).toBe(false);
+
+    clock.advance(5 * DAY);
+    expect(await service.trendsReady("mixed")).toBe(true);
+  });
+
   it("shows how each position moved since a week ago", async () => {
     const clock = fakeClock();
     const { service, db } = await testService({ clock });

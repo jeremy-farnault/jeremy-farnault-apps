@@ -100,3 +100,28 @@ export async function reportPhotoAction(photoId: string, reason: ReportReason) {
   if (!voter || !VOTER_REASONS.includes(reason) || !UUID.test(photoId)) return;
   await voterService().reportPhoto(voter.voterId, photoId, reason);
 }
+
+/** The voter's own top 10 in a pool, for the vote screen once the pool runs out. */
+export async function yourTopAction(poolSlug: string) {
+  const voter = await currentVoter();
+  if (!voter) return null;
+  try {
+    return await voterService().yourTop(voter.voterId, poolSlug);
+  } catch (error) {
+    if (error instanceof VoterError) return null;
+    throw error;
+  }
+}
+
+/** Saves the voter's top 10 in a pool for sharing; returns the link's path, or null. */
+export async function shareTopAction(poolSlug: string): Promise<string | null> {
+  const voter = await currentVoter();
+  if (!voter) return null;
+  try {
+    const id = await voterService().shareTop(voter.voterId, poolSlug);
+    return id ? `/top/${id}` : null;
+  } catch (error) {
+    if (error instanceof VoterError) return null;
+    throw error;
+  }
+}

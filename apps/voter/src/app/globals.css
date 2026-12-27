@@ -1,6 +1,116 @@
-:root,
-.dark {
+/*
+ * Voter's photo-led theme. The photos carry the colour: surfaces stay quiet (warm paper in
+ * light mode, near-black in dark), cards are opaque and softly raised instead of grey on grey,
+ * and coral is kept for the primary action and highlights. Unlayered, so these win over the
+ * shared tokens in @jf/ui (which sit in @layer base). The shared app shell is untouched.
+ */
+:root {
   --primary: var(--coral-600);
   --primary-vivid: var(--vivid-coral-600);
   --secondary: var(--coral-800);
+
+  --ground: #f7f4f2;
+  --surface: #f7f4f2;
+  --surface-raised: #ffffff;
+  --surface-sunken: #ece7e3;
+  --lift-100: #ffffff;
+  --lift-150: #ffffff;
+  --border: #e4ddd8;
+  --shadow-raised: 0 1px 2px #2a1d1a12, 0 6px 18px #2a1d1a0f;
+  --shadow-lifted: 0 2px 4px #2a1d1a14, 0 12px 28px #2a1d1a1a;
+
+  /* Behind a photo while it loads, and the scrim under names on photos: dark in both themes. */
+  --photo-backdrop: #1b1b1f;
+  --photo-scrim: linear-gradient(to top, #000000b3, #00000059 45%, #00000000);
+}
+
+.dark {
+  /* The true coral in dark mode too: it's the one accent, so it shouldn't be muted. */
+  --primary: var(--vivid-coral-600);
+  --primary-vivid: var(--vivid-coral-600);
+  --secondary: var(--coral-800);
+
+  --ground: #0c0c0e;
+  --surface: #0c0c0e;
+  --surface-raised: #1d1d22;
+  --surface-sunken: #131316;
+  --lift-100: #18181c;
+  --lift-150: #1d1d22;
+  --border: #2a2a30;
+  --shadow-raised: 0 1px 2px #00000080, 0 6px 18px #00000059;
+  --shadow-lifted: 0 2px 4px #00000080, 0 12px 28px #00000073;
+
+  --photo-backdrop: #000000;
+}
+
+/*
+ * Plain classes, not @utility: this file isn't run through Tailwind, so @utility would reach
+ * the browser untouched and do nothing. In the components layer, so Tailwind's utilities
+ * (hover states, card-hover-lift) still win over them.
+ */
+@layer components {
+  /* A card on the page: opaque and softly raised. */
+  .voter-card {
+    background-color: var(--lift-100);
+    box-shadow: var(--shadow-raised);
+  }
+
+  /* A well set into the page: segmented-control tracks, placeholders, skeletons. */
+  .voter-well {
+    background-color: var(--surface-sunken);
+  }
+}
+
+/* Bottom sheets slide up; with reduced motion they just appear. */
+@keyframes voter-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.voter-sheet[open] {
+  animation: voter-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .voter-sheet[open] {
+    animation: none;
+  }
+}
+
+/* The crowd's verdict after a vote: drops in, then fades out before it's removed. */
+@keyframes voter-verdict {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.voter-verdict {
+  animation: voter-verdict 1500ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voter-verdict {
+    animation: none;
+  }
+}
+
+/* The first-visit intro fades in over the vote screen. */
+@keyframes voter-intro-in {
+  from {
+    opacity: 0;
+  }
+}
+.voter-intro {
+  animation: voter-intro-in 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voter-intro {
+    animation: none;
+  }
 }
