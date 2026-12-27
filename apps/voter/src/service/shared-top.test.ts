@@ -9,10 +9,11 @@ const names = (top: { people: { name: string }[] } | null) => top?.people.map((p
 describe("Shared top 10", () => {
   it("saves the list as it is, and reads it back unchanged after more votes", async () => {
     const { service, db } = await testService();
-    const [a = "", b = "", c = ""] = await seed(service, [
+    const [a = "", b = "", c = "", d = ""] = await seed(service, [
       seedPerson(1),
       seedPerson(2),
       seedPerson(3),
+      seedPerson(4),
     ]);
     const me = "device:me";
     await castTestVote(service, db, "mixed", a, b, me);
@@ -20,7 +21,9 @@ describe("Shared top 10", () => {
     const before = names(await service.yourTop(me, "mixed"));
 
     const id = (await service.shareTop(me, "mixed")) ?? "";
-    for (let i = 0; i < 4; i++) await castTestVote(service, db, "mixed", c, a, me);
+    // Someone new to the list wins after sharing, so the live list must change, whatever
+    // order same-millisecond votes replay in.
+    for (const loser of [a, b, c]) await castTestVote(service, db, "mixed", d, loser, me);
 
     const shared = await service.sharedTop(id);
     expect(shared).toMatchObject({ poolSlug: "mixed", poolName: "Mixed" });
