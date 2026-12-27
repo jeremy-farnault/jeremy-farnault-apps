@@ -1,3 +1,4 @@
+import { Intro } from "@/components/intro";
 import { NavTabs } from "@/components/nav-tabs";
 import { VoteScreen } from "@/components/vote-screen";
 import { currentVoter } from "@/lib/voter";
@@ -33,6 +34,7 @@ export default async function HomePage() {
         initialVotes={votes}
         signedIn={voter?.anonymous === false}
       />
+      <Intro hasVoted={votes > 0} />
     </main>
   );
 }

@@ -99,3 +99,18 @@
     animation: none;
   }
 }
+
+/* The first-visit intro fades in over the vote screen. */
+@keyframes voter-intro-in {
+  from {
+    opacity: 0;
+  }
+}
+.voter-intro {
+  animation: voter-intro-in 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voter-intro {
+    animation: none;
+  }
+}
