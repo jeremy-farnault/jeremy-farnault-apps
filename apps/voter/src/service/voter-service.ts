@@ -137,6 +137,20 @@ export interface PoolStanding {
   voteCount: number;
   /** Share of their votes in this pool they won; null before any vote. */
   winRate: number | null;
+  /** Their position in each daily snapshot they were in, oldest first. */
+  history: { date: string; position: number }[];
+  /** Opponents they beat most, and lose to most, among those with 2+ votes between them. */
+  bestMatchups: Opponent[];
+  worstMatchups: Opponent[];
+}
+
+/** One opponent on a person page, with the votes between the two in the pool. */
+export interface Opponent {
+  personId: string;
+  name: string;
+  photoUrl: string | null;
+  won: number;
+  lost: number;
 }
 
 export interface PersonPage {
@@ -213,6 +227,9 @@ export interface YourTop {
   /** Best first, at most 10; empty while fewer than YOUR_TOP_MIN_PEOPLE people have votes. */
   people: { rank: number; personId: string; name: string; photoUrl: string | null }[];
 }
+
+/** Votes needed between two people before their head-to-head shows on a person page. */
+export const MIN_MATCHUP_VOTES = 2;
 
 export interface Voter {
   voterId: string;
@@ -1511,11 +1528,49 @@ export function createVoterService({
         .where(eq(entry.personId, personId));
       memberships.sort((a, b) => poolOrder(a.slug) - poolOrder(b.slug));
 
-      const wins = await db
-        .select({ poolId: vote.poolId, count: sql<number>`count(*)::int` })
-        .from(vote)
-        .where(eq(vote.winnerId, personId))
-        .groupBy(vote.poolId);
+      // Wins, head-to-heads and rank history per pool, in one round trip.
+      const statsResult = await db.execute(sql`
+        select
+          coalesce((
+            select json_agg(json_build_object('poolId', w.pool_id, 'count', w.n))
+            from (select ${vote.poolId} as pool_id, count(*)::int as n from ${vote}
+              where ${vote.winnerId} = ${personId} group by ${vote.poolId}) w
+          ), '[]') as wins,
+          coalesce((
+            select json_agg(json_build_object(
+              'poolId', h.pool_id, 'opponentId', h.opponent, 'won', h.won, 'lost', h.lost))
+            from (
+              select pool_id, opponent, sum(won)::int as won, sum(lost)::int as lost
+              from (
+                select ${vote.poolId} as pool_id, ${vote.loserId} as opponent, 1 as won, 0 as lost
+                from ${vote} where ${vote.winnerId} = ${personId}
+                union all
+                select ${vote.poolId}, ${vote.winnerId}, 0, 1
+                from ${vote} where ${vote.loserId} = ${personId}
+              ) t
+              group by pool_id, opponent
+              having count(*) >= ${MIN_MATCHUP_VOTES}
+            ) h
+          ), '[]') as matchups,
+          coalesce((
+            select json_agg(json_build_object(
+              'poolId', ${leaderboardSnapshot.poolId}, 'takenAt', ${leaderboardSnapshot.takenAt},
+              'position', (${leaderboardSnapshot.positions} ->> ${personId})::int)
+              order by ${leaderboardSnapshot.takenAt})
+            from ${leaderboardSnapshot}
+            where jsonb_exists(${leaderboardSnapshot.positions}, ${personId})
+          ), '[]') as history
+      `);
+      const [stats] = (
+        statsResult as unknown as {
+          rows: {
+            wins: { poolId: string; count: number }[];
+            matchups: { poolId: string; opponentId: string; won: number; lost: number }[];
+            history: { poolId: string; takenAt: string; position: number }[];
+          }[];
+        }
+      ).rows;
+      const wins = stats?.wins ?? [];
 
       const boardsOf = await Promise.all(memberships.map((m) => board(m.slug)));
       const standings: PoolStanding[] = [];
@@ -1528,6 +1583,19 @@ export function createVoterService({
           return at === -1 ? [] : [{ country, position: at + 1 }];
         });
         const won = wins.find((w) => w.poolId === poolId)?.count ?? 0;
+        const { covers } = boardsOf[i] as Board;
+        const names = new Map(ranked.map((r) => [r.personId, r.name]));
+        const opponents = (stats?.matchups ?? []).flatMap((h) => {
+          const name = names.get(h.opponentId);
+          if (h.poolId !== poolId || !name) return [];
+          const photoUrl = covers.get(h.opponentId)?.url ?? null;
+          return [{ personId: h.opponentId, name, photoUrl, won: h.won, lost: h.lost }];
+        });
+        const most = (key: "won" | "lost") =>
+          opponents
+            .filter((o) => o[key] > 0)
+            .sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name))
+            .slice(0, 3);
         standings.push({
           poolSlug: m.slug,
           poolName: m.name,
@@ -1535,6 +1603,14 @@ export function createVoterService({
           countryPositions,
           voteCount: m.voteCount,
           winRate: m.voteCount === 0 ? null : won / m.voteCount,
+          history: (stats?.history ?? [])
+            .filter((h) => h.poolId === poolId)
+            .map((h) => ({
+              date: new Date(h.takenAt).toISOString().slice(0, 10),
+              position: h.position,
+            })),
+          bestMatchups: most("won"),
+          worstMatchups: most("lost"),
         });
       }
 

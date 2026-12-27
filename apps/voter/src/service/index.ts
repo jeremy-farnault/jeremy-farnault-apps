@@ -30,6 +30,7 @@ export type {
   MatchupSide,
   NewPhoto,
   OpenReport,
+  Opponent,
   PendingPerson,
   PersonEdits,
   PersonPage,
