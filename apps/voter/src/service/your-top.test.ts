@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { castTestVote, seed, seedPerson } from "../test/people";
-import { testService } from "../test/pglite";
+import { seed, seedPerson, votesInOrder } from "../test/people";
+import { fakeClock, testService } from "../test/pglite";
 
 const names = (top: { people: { name: string }[] }) => top.people.map((p) => p.name);
 
 describe("Your top 10", () => {
   it("ranks the voter's own votes, ignoring skips and other voters", async () => {
-    const { service, db } = await testService();
+    const clock = fakeClock();
+    const { service, db } = await testService({ clock });
+    const vote = votesInOrder(service, db, clock);
     const [a = "", b = "", c = "", d = ""] = await seed(service, [
       seedPerson(1),
       seedPerson(2),
@@ -23,12 +25,12 @@ describe("Your top 10", () => {
       [a, d],
       [b, d],
     ] as const) {
-      await castTestVote(service, db, "mixed", w, l, me);
+      await vote("mixed", w, l, me);
     }
     // Everyone else thinks the opposite, loudly.
     for (let i = 0; i < 5; i++) {
-      await castTestVote(service, db, "mixed", d, c, `device:other-${i}`);
-      await castTestVote(service, db, "mixed", b, a, `device:other-${i}`);
+      await vote("mixed", d, c, `device:other-${i}`);
+      await vote("mixed", b, a, `device:other-${i}`);
     }
     await service.skipMatchup({
       voterId: me,
@@ -46,17 +48,19 @@ describe("Your top 10", () => {
   });
 
   it("stays empty below 3 people with votes, and keeps to 10", async () => {
-    const { service, db } = await testService();
+    const clock = fakeClock();
+    const { service, db } = await testService({ clock });
+    const vote = votesInOrder(service, db, clock);
     const ids = await seed(
       service,
       Array.from({ length: 12 }, (_, i) => seedPerson(i + 1))
     );
     const me = "device:me";
-    await castTestVote(service, db, "mixed", ids[0] ?? "", ids[1] ?? "", me);
+    await vote("mixed", ids[0] ?? "", ids[1] ?? "", me);
     expect(await service.yourTop(me, "mixed")).toMatchObject({ votes: 1, people: [] });
 
     for (let i = 1; i < 11; i++) {
-      await castTestVote(service, db, "mixed", ids[i] ?? "", ids[i + 1] ?? "", me);
+      await vote("mixed", ids[i] ?? "", ids[i + 1] ?? "", me);
     }
     const top = await service.yourTop(me, "mixed");
     expect(top.votes).toBe(11);
@@ -66,9 +70,11 @@ describe("Your top 10", () => {
   });
 
   it("gives each pool the voter's vote count with its queue", async () => {
-    const { service, db } = await testService();
+    const clock = fakeClock();
+    const { service, db } = await testService({ clock });
+    const vote = votesInOrder(service, db, clock);
     const [a = "", b = ""] = await seed(service, [seedPerson(2), seedPerson(4)]);
-    await castTestVote(service, db, "mixed", a, b, "device:me");
+    await vote("mixed", a, b, "device:me");
 
     const pools = await service.matchupsForPools("device:me");
 

@@ -58,3 +58,19 @@ export async function castTestVote(
     loser: { personId: loserId, photoId: await photoOf(loserId) },
   });
 }
+
+/**
+ * `castTestVote` bound to a test's service, moving its clock a second after each vote. Your
+ * top 10 replays a voter's votes in time order, and on the frozen test clock every vote has
+ * the same time, so they would replay in random order (the tie falls to the random id).
+ */
+export function votesInOrder(
+  service: Parameters<typeof castTestVote>[0],
+  db: VoterDb,
+  clock: { advance(ms: number): void }
+) {
+  return async (poolSlug: string, winnerId: string, loserId: string, voterId?: string) => {
+    await castTestVote(service, db, poolSlug, winnerId, loserId, voterId);
+    clock.advance(1000);
+  };
+}
