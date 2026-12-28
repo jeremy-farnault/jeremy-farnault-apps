@@ -1,6 +1,7 @@
 import { balance } from '../balance/balance'
 import { nextOccurrence, type Recurrence } from './calendar'
 import { roll } from './random'
+import { stanceWeather, type Weather } from './weather'
 import { isTimeZone, isValidWindow, nextNight, nightAt, type SleepWindow } from './sleep'
 import {
   CALENDAR,
@@ -39,7 +40,17 @@ export type GameEvent =
   | { type: 'bought'; cart: Cart; total: number; at: number }
   | { type: 'stanceStarted'; stance: StanceId; duration: DurationId; at: number }
   /** `completed` is false when stopped early. Gains and costs are what it gave in all. */
-  | { type: 'stanceEnded'; stance: StanceId; completed: boolean; gained: number; paid: number; at: number }
+  | {
+      type: 'stanceEnded'
+      stance: StanceId
+      completed: boolean
+      gained: number
+      paid: number
+      /** The weather it started in, and what that did to its gain (1: nothing). */
+      weather: Weather
+      weatherFactor: number
+      at: number
+    }
   /** At the start of the sleep window (a running stance is stopped first). */
   | { type: 'fellAsleep'; wakesAt: number; at: number }
   /** `early` when woken before the window's end (by the player, or by a new window he's outside). */
@@ -587,7 +598,8 @@ function run(state: FuryoState, until: number, events: GameEvent[]): FuryoState 
 
   if (stance) {
     const { gain, cost } = balance.stances[stance.id]
-    const { gain: gainTotal, cost: costTotal } = stanceTotals(stance.id, stance.duration)
+    const { cost: costTotal } = stanceTotals(stance.id, stance.duration)
+    const gainTotal = weatheredGain(state, stance)
     const p0 = fraction(stance, from)
     const p1 = fraction(stance, until)
     stats[gain] = clampStat(gain, stats[gain] + gainTotal * gainShare(stance) * (backLoaded(p1) - backLoaded(p0)))
@@ -633,6 +645,11 @@ function backLoaded(p: number): number {
   return (Math.exp(p) - 1) / (Math.E - 1)
 }
 
+/** A stance's whole gain with the weather it started in (weather ticket 02), before the mini-game's share. */
+function weatheredGain(state: FuryoState, stance: ActiveStance): number {
+  return stanceTotals(stance.id, stance.duration).gain * stanceWeather(stance, state.sleep.timeZone).factor
+}
+
 function touchedStats(stance: StanceId): StatId[] {
   const { gain, cost } = balance.stances[stance]
   return [gain, cost]
@@ -641,14 +658,17 @@ function touchedStats(stance: StanceId): StatId[] {
 function endStance(state: FuryoState, completed: boolean, at: number, events: GameEvent[]): FuryoState {
   const stance = state.stance
   if (!stance) return state
-  const { gain: gainTotal, cost: costTotal } = stanceTotals(stance.id, stance.duration)
+  const { cost: costTotal } = stanceTotals(stance.id, stance.duration)
+  const { weather, factor } = stanceWeather(stance, state.sleep.timeZone)
   const p = fraction(stance, at)
   events.push({
     type: 'stanceEnded',
     stance: stance.id,
     completed,
-    gained: gainTotal * gainShare(stance) * backLoaded(p),
+    gained: weatheredGain(state, stance) * gainShare(stance) * backLoaded(p),
     paid: costTotal * p,
+    weather,
+    weatherFactor: factor,
     at,
   })
   return { ...state, stance: null }
@@ -708,7 +728,7 @@ function execute(state: FuryoState, command: Command, now: number): Outcome {
       // The score scales the whole stance: what it gave so far is topped up at once.
       const played = { ...stance, score }
       const { gain } = balance.stances[stance.id]
-      const soFar = stanceTotals(stance.id, stance.duration).gain * backLoaded(fraction(stance, now))
+      const soFar = weatheredGain(state, stance) * backLoaded(fraction(stance, now))
       const before = state.stats[gain]
       const after = clampStat(gain, before + soFar * (gainShare(played) - gainShare(stance)))
       return {

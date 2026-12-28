@@ -8,6 +8,7 @@
 import { balance } from '../balance/balance'
 import { localDay, moment, MS_PER_DAY, wallClock } from './localTime'
 import { roll } from './random'
+import type { StanceId } from './state'
 
 export const WEATHERS = ['clear', 'cloudy', 'rain', 'snow'] as const
 export type Weather = (typeof WEATHERS)[number]
@@ -65,4 +66,16 @@ export function weatherAt(t: number, timeZone: string): { weather: Weather; ends
   const place = blockAt(wallClock(t, timeZone)) % starts.length
   const next = place + 1 < starts.length ? day + starts[place + 1]! * HOUR : day + MS_PER_DAY + starts[0]! * HOUR
   return { weather: block, endsAt: moment(next, timeZone) }
+}
+
+/** What `weather` does to a stance's gain: ×0.8, ×1.2… or 1 when nothing. */
+export function weatherFactor(stance: StanceId, weather: Weather): number {
+  const effects: Partial<Record<StanceId, number>> = balance.weather.effects[weather]
+  return effects[stance] ?? 1
+}
+
+/** The weather a stance started in, and what it does to its gain: it holds for the whole stance. */
+export function stanceWeather(stance: { id: StanceId; startedAt: number }, timeZone: string): { weather: Weather; factor: number } {
+  const { weather } = weatherAt(stance.startedAt, timeZone)
+  return { weather, factor: weatherFactor(stance.id, weather) }
 }

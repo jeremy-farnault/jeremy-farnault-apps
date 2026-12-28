@@ -443,6 +443,16 @@ export const balance = {
    */
   weather: {
     blockStarts: [0, 6, 12, 18],
+    /**
+     * What the weather does to a stance's gain (ticket 02): the weather when it
+     * starts holds for the whole stance, played or not; the cost never changes.
+     */
+    effects: {
+      clear: { train: 1.1 },
+      cloudy: {},
+      rain: { train: 0.8, squat: 0.8, sento: 1.2 },
+      snow: { train: 0.8, sento: 1.2 },
+    },
     keepChance: 0.6,
     lookBack: 6,
     seasons: {
