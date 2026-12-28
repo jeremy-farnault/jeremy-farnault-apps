@@ -1,0 +1,7 @@
+# Every commit credits Jérémy (CLAUDE.md, "Commit credit"): the line is added when it's
+# missing, except on his own commits.
+LINE="Co-Authored-By: Jérémy Farnault <farnaultjeremy@gmail.com>"
+case "$(git var GIT_AUTHOR_IDENT)" in
+  "Jeremy Farnault "* | "Jérémy Farnault "*) exit 0 ;;
+esac
+grep -qiF "$LINE" "$1" || git interpret-trailers --in-place --trailer "$LINE" "$1"

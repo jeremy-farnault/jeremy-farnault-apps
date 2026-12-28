@@ -6,6 +6,10 @@
 
 One exception (2026-12-23): Noter's Local First phase 2 tickets may run `pnpm --filter @jf/noter offline:check`, which builds Noter for production, serves it locally and drives it in headless Chromium with the API stubbed. Never the dev server, and never for other apps.
 
+## Commit credit
+
+**Every commit credits Jérémy:** end the message with `Co-Authored-By: Jérémy Farnault <farnaultjeremy@gmail.com>`, after Claude's own trailers (decided 2026-12-28; the past commits were rewritten to carry it the same day). The `commit-msg` hook (`.husky/commit-msg`) adds the line when it's missing, except on Jérémy's own commits.
+
 ## Changelog
 
 Every app has a public changelog at `/changelog`, fed by `@jf/changelog` (one file per app in `packages/changelog/src/entries/`, shared-code changes in `shared.ts`).
