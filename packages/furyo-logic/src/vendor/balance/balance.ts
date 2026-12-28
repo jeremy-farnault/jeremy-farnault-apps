@@ -453,6 +453,8 @@ export const balance = {
       rain: { train: 0.8, squat: 0.8, sento: 1.2 },
       snow: { train: 0.8, sento: 1.2 },
     },
+    /** How often passers-by come, against a clear day (ticket 04): half as often in rain and snow. */
+    passersBy: { clear: 1, cloudy: 1, rain: 0.5, snow: 0.5 },
     keepChance: 0.6,
     lookBack: 6,
     seasons: {
