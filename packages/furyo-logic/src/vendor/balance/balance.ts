@@ -13,12 +13,14 @@
 /**
  * The stances' amounts for 30 min (balance pass ticket 01, Jérémy's numbers):
  * every growth stance gains the same and every stat a stance costs loses the
- * same, so no stance is the obvious best. A 2 h growth stance is +5 played
- * perfectly (+2.5 unplayed) and costs 2 of a growth stat; a 2 h vital stance
- * is +40 and costs 10 of a vital. Growth is slow on purpose: about one growth
- * stance a day puts one stat at 100 only around day 20.
+ * same, so no stance is the obvious best. Since the chore *Retune Cook and
+ * long stances* (2026-12-28) a 2 h run is ×3 (see `totals`): a 2 h growth
+ * stance is +4.5 played perfectly (+2.25 unplayed) and costs 3 of a growth
+ * stat; a 2 h vital stance is +60 and costs 15 of a vital. Growth is slow on
+ * purpose: about one growth stance a day puts one stat near 100 around day 20
+ * (the growth gain went from 2.5 to 1.5 to keep that, as food got easier).
  */
-const GROWTH_GAIN = 2.5
+const GROWTH_GAIN = 1.5
 const GROWTH_COST = 1
 const VITAL_GAIN = 20
 const VITAL_COST = 5
@@ -98,7 +100,8 @@ export const balance = {
    */
   stances: {
     nap: { spot: 'futon', gain: 'stamina', cost: 'belly', totals: totals(VITAL_GAIN, VITAL_COST) },
-    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(VITAL_GAIN, GROWTH_COST) },
+    // Food was a pain after the balance pass (Jérémy, 2026-12-27): Cook gives 10 / 25 / 60, not on the common scale.
+    cook: { spot: 'stove', gain: 'belly', cost: 'power', totals: totals(25, GROWTH_COST, { '15m': 10, '2h': 60 }) },
     cram: { spot: 'desk', gain: 'smarts', cost: 'guts', totals: totals(GROWTH_GAIN, GROWTH_COST) },
     slack: { spot: 'sofa', gain: 'guts', cost: 'yen', totals: totals(GROWTH_GAIN, 50) },
     squat: { spot: 'kerb', gain: 'rep', cost: 'smarts', totals: totals(GROWTH_GAIN, GROWTH_COST) },
@@ -476,12 +479,17 @@ export const balance = {
 
 export type Balance = typeof balance
 
-/** A stance's gain and cost per duration, from its 30-min totals. */
-function totals(gain: number, cost: number) {
-  const scale = { '15m': 0.6, '30m': 1, '2h': 2 } as const
+/**
+ * A stance's gain and cost per duration, from its 30-min totals. The scale
+ * (chore *Retune Cook and long stances*, Jérémy 2026-12-28) makes a 2 h run
+ * worth about as much as eight 15-min ones (3× against 3.2×), so a long run
+ * covers time away without losing out. `gains` overrides a duration's gain.
+ */
+function totals(gain: number, cost: number, gains: Partial<Record<'15m' | '2h', number>> = {}) {
+  const scale = { '15m': 0.4, '30m': 1, '2h': 3 } as const
   return {
-    '15m': { gain: gain * scale['15m'], cost: cost * scale['15m'] },
+    '15m': { gain: gains['15m'] ?? gain * scale['15m'], cost: cost * scale['15m'] },
     '30m': { gain: gain * scale['30m'], cost: cost * scale['30m'] },
-    '2h': { gain: gain * scale['2h'], cost: cost * scale['2h'] },
+    '2h': { gain: gains['2h'] ?? gain * scale['2h'], cost: cost * scale['2h'] },
   }
 }
