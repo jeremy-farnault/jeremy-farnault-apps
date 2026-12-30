@@ -5,7 +5,7 @@ import type { FolderDto, NoteDto, PullResponse, ReminderDto } from "../sync-prot
 import { NoterLocalDb } from "./db";
 import { markNoteOpen } from "./open-notes";
 import { localArchived, localCrumbs, localFolderContents } from "./queries";
-import { type PullFetcher, createSync } from "./sync";
+import { type PullFetcher, createSync, cursorAfter } from "./sync";
 
 const iso = (day: number) => new Date(Date.UTC(2026, 11, day, 12)).toISOString();
 
@@ -155,6 +155,33 @@ describe("pull", () => {
     expect(archived.notes.map((x) => x.id)).toEqual(["gone"]);
     expect(archived.folders.map((x) => x.id)).toEqual(["old"]);
     expect((await localFolderContents(db, null)).notes.map((x) => x.id)).toEqual(["live"]);
+  });
+
+  it("brings again, once it's closed, a note it skipped for being open", async () => {
+    const server = fakeServer();
+    const edited = note("open", { title: "Edited elsewhere", updatedAt: iso(20) });
+    server.queue.push(
+      response({ notes: [note("open", { title: "Mine" })] }),
+      response({ notes: [edited], now: iso(24) }),
+      response({ notes: [edited], now: iso(25) })
+    );
+    const sync = createSync(db, server.fetcher);
+    await sync.pull();
+    const close = markNoteOpen("open");
+    await sync.pull();
+    expect((await db.notes.get("open"))?.title).toBe("Mine");
+    expect(await db.getMeta("syncCursor")).toBe(iso(20));
+    close();
+
+    await sync.pull();
+    expect(server.queries[2]?.get("since")).toBe(iso(20));
+    expect((await db.notes.get("open"))?.title).toBe("Edited elsewhere");
+    expect(await db.getMeta("syncCursor")).toBe(iso(25));
+  });
+
+  it("keeps the server's cursor when nothing was skipped for being open", () => {
+    expect(cursorAfter(iso(24), [])).toBe(iso(24));
+    expect(cursorAfter(iso(24), [{ updatedAt: iso(26) }])).toBe(iso(24));
   });
 
   it("never overwrites or drops a note open in an editor", async () => {
@@ -338,6 +365,40 @@ describe("the upgrade to version 3", () => {
     expect((await upgraded.notes.get("kept"))?.searchText).toBe("already");
     expect(await upgraded.outbox.count()).toBe(1);
     expect(await upgraded.noteVersions.count()).toBe(0);
+    await upgraded.delete();
+  });
+});
+
+describe("the upgrade to version 4", () => {
+  it("drops the cursor once, so the next pull is a full one, and keeps the rest", async () => {
+    const { default: Dexie } = await import("dexie");
+    const name = `v3-${n++}`;
+    const v3 = new Dexie(name);
+    v3.version(1).stores({
+      folders: "id, parentFolderId, updatedAt",
+      notes: "id, parentFolderId, updatedAt",
+      reminders: "id, noteId, scheduledAt, [noteId+blockId]",
+      meta: "key",
+    });
+    v3.version(2).stores({
+      outbox: "++seq, status, [status+seq], entityId",
+      outboxQuarantine: "++seq, userId",
+    });
+    v3.version(3).stores({ noteVersions: "++id, noteId, savedAt" });
+    await v3.table("meta").bulkPut([
+      { key: "syncCursor", value: iso(24) },
+      { key: "userId", value: "me" },
+    ]);
+    await v3.table("outbox").add({ opId: "o", entityId: "n1", status: "pending" });
+    v3.close();
+
+    const server = fakeServer();
+    server.queue.push(response({}));
+    const upgraded = new NoterLocalDb(name);
+    await createSync(upgraded, server.fetcher).pull();
+    expect(server.queries[0]?.get("since")).toBeNull();
+    expect(await upgraded.getMeta("userId")).toBe("me");
+    expect(await upgraded.outbox.count()).toBe(1);
     await upgraded.delete();
   });
 });

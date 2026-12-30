@@ -331,7 +331,8 @@ describe("the store's upgrade to version 2", () => {
 
     const upgraded = new NoterLocalDb(legacyName);
     expect((await upgraded.notes.get("n1"))?.title).toBe("Kept");
-    expect(await upgraded.getMeta("syncCursor")).toBe("2026-12-24T00:00:00.000Z");
+    // Version 4 drops the cursor once, so the device's next pull is a full one.
+    expect(await upgraded.getMeta("syncCursor")).toBeUndefined();
     expect(await upgraded.outbox.count()).toBe(0);
     upgraded.close();
     await Dexie.delete(legacyName);

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "../types";
 
 export const noterEntries: ChangelogEntry[] = [
   {
+    id: "noter-open-note-sync",
+    date: "2026-12-30",
+    kind: "fixed",
+    title: "Edits from another device always arrive",
+    description:
+      "A note left open on one device now picks up what you wrote on another, instead of keeping the older version even after a refresh.",
+    apps: ["noter"],
+  },
+  {
     id: "noter-edit-offline",
     date: "2026-12-26",
     kind: "new",

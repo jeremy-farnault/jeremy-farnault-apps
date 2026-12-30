@@ -134,6 +134,13 @@ export class NoterLocalDb extends Dexie {
             }
           })
       );
+    // A pull used to move its cursor past a note it skipped for being open, so an edit made
+    // elsewhere to a note open on this device never arrived. Dropping the cursor once makes the
+    // next pull a full one, which brings those edits (rows with unsent changes still keep the
+    // device's version).
+    this.version(4)
+      .stores({})
+      .upgrade((tx) => tx.table("meta").delete("syncCursor"));
   }
 
   async getMeta<K extends MetaKey>(key: K): Promise<MetaValues[K] | undefined> {

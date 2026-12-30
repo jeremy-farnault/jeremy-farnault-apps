@@ -113,16 +113,32 @@ async function apply(db: NoterLocalDb, body: PullResponse): Promise<void> {
     await db.folders.bulkPut(body.folders.filter((f) => !keep(f.id)).map(folderFromDto));
     await db.notes.bulkPut(body.notes.filter((n) => !keepNote(n.id)).map(toLocalNote));
     await db.reminders.bulkPut(body.reminders.filter((r) => !keep(r.id)).map(reminderFromDto));
+    // A note skipped because it's open must come again in a later pull, so the cursor stops
+    // short of it: the server sends what changed since the cursor (minus a few seconds), and a
+    // cursor past the skipped version would lose it for good.
+    const skippedOpen = body.notes.filter((n) => !queued.has(n.id) && isNoteOpen(n.id));
     if (ids) {
       await prune(db.folders, ids.folders, keep);
       await prune(db.notes, ids.notes, keepNote);
       await prune(db.reminders, ids.reminders, keep);
     }
-    await db.setMeta("syncCursor", body.now);
+    await db.setMeta("syncCursor", cursorAfter(body.now, skippedOpen));
     await db.setMeta("manifestHash", body.manifest.hash);
     await db.setMeta("userId", body.userId);
     await db.setMeta("protocolVersion", SYNC_PROTOCOL_VERSION);
   });
+}
+
+/**
+ * The cursor a pull leaves: the server's `now`, or the oldest `updatedAt` of a row it skipped
+ * for being open, if earlier, so the next pull brings that row again.
+ */
+export function cursorAfter(now: string, skipped: { updatedAt: string }[]): string {
+  let cursor = now;
+  for (const row of skipped) {
+    if (new Date(row.updatedAt).getTime() < new Date(cursor).getTime()) cursor = row.updatedAt;
+  }
+  return cursor;
 }
 
 /** How many conflicts `meta.conflicts` remembers. */
