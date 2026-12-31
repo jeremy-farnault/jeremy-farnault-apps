@@ -168,7 +168,7 @@ export function PhotoPickerGrid({
                 className="truncate px-1 text-xs text-(--text-subtle) hover:underline"
                 title={`${c.author}, ${c.licence.name}`}
               >
-                {c.author}, {c.licence.name}
+                {c.source === "flickr" ? "Flickr" : "Commons"} · {c.author}, {c.licence.name}
               </a>
             </li>
           );

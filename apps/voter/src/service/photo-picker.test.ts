@@ -95,6 +95,33 @@ describe("Photo picker", () => {
     expect(failures).toEqual(["Flickr"]);
   });
 
+  it("ranks both sites' candidates together", async () => {
+    const { service } = await testService({
+      photoSources: [
+        fakePhotoSource("Wikimedia Commons", [candidate("old", { takenAt: "2004-01-01" })]),
+        fakePhotoSource("Flickr", [
+          candidate("new", {
+            source: "flickr",
+            imageUrl: "https://live.staticflickr.com/1/new_h.jpg",
+            url: "https://www.flickr.com/photos/x/new",
+            pageUrl: "https://www.flickr.com/photos/x/new",
+          }),
+        ]),
+      ],
+    });
+    const [anna = ""] = await seed(service, [seedPerson(2)]);
+
+    const { candidates } = await service.photoCandidates(anna);
+
+    expect(candidates.map((c) => `${c.source}:${c.sourceId}`)).toEqual([
+      "flickr:new",
+      "commons:old",
+    ]);
+    await expect(
+      service.keepCandidate(anna, candidates[0] as PhotoCandidate)
+    ).resolves.toBeTruthy();
+  });
+
   it("lists people needing photos, fewest first", async () => {
     const { service } = await testService();
     const [anna = "", bea = ""] = await seed(service, [
