@@ -2,6 +2,7 @@
 
 import { isAdmin } from "@/lib/auth-guards";
 import { type PersonEdits, voterService } from "@/service";
+import type { CropBox, PhotoCandidate } from "@/service/adapters";
 import { VoterError } from "@/service/errors";
 import type { PoolRule } from "@/service/pools";
 import { revalidatePath } from "next/cache";
@@ -72,4 +73,58 @@ export async function copyPhotosAction(): Promise<CopyResult> {
   const { copied, failed } = await voterService().copyPhotos();
   revalidatePath("/admin");
   return { ok: true, copied, failed: failed.length, firstReason: failed[0]?.reason ?? null };
+}
+
+/** Keeps a photo candidate as a live photo of the person (see the photo picker). */
+export async function keepCandidateAction(
+  personId: string,
+  candidate: PhotoCandidate,
+  crop?: CropBox
+): Promise<AdminResult> {
+  const result = await asAdmin(async () => {
+    await voterService().keepCandidate(personId, candidate, crop);
+  });
+  if (result.ok) revalidatePath(`/admin/photos/${personId}`);
+  return result;
+}
+
+/** Turns a photo candidate down for the person, so the picker never offers it again. */
+export async function turnDownCandidateAction(
+  personId: string,
+  source: string,
+  sourceId: string
+): Promise<AdminResult> {
+  return asAdmin(() => voterService().turnDownCandidate(personId, source, sourceId));
+}
+
+/** Removes one of the person's photos from the photo picker. */
+export async function removePickedPhotoAction(
+  personId: string,
+  photoId: string
+): Promise<AdminResult> {
+  const result = await asAdmin(() => voterService().removePhoto(photoId));
+  if (result.ok) revalidatePath(`/admin/photos/${personId}`);
+  return result;
+}
+
+export type AddPeopleResult =
+  | {
+      ok: true;
+      added: { personId: string; name: string }[];
+      skipped: { wikidataId: string; name: string | null; reason: string }[];
+    }
+  | { ok: false; message: string };
+
+/** Adds ticked people from the famous list: approved, waiting in the photo picker. */
+export async function addFamousPeopleAction(wikidataIds: string[]): Promise<AddPeopleResult> {
+  if (!(await isAdmin())) return { ok: false, message: "Admins only" };
+  try {
+    const result = await voterService().addFamousPeople(wikidataIds);
+    revalidatePath("/admin");
+    revalidatePath("/admin/people");
+    return { ok: true, ...result };
+  } catch (error) {
+    if (error instanceof VoterError) return { ok: false, message: error.message };
+    throw error;
+  }
 }

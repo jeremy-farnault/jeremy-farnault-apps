@@ -5,6 +5,12 @@ import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "../db/schema";
 import type {
   Clock,
+  CropBox,
+  FamousPerson,
+  FamousQuery,
+  ImageAdapter,
+  PhotoCandidate,
+  PhotoCandidateSource,
   PhotoStore,
   RemoteImageAdapter,
   SafetyCheckAdapter,
@@ -94,8 +100,17 @@ export function fakeClock(start = new Date("2026-12-22T12:00:00Z")): Clock & {
 }
 
 /** Wikidata that knows only the given people. */
-export function fakeWikidata(people: WikidataPerson[] = []): WikidataAdapter {
+export function fakeWikidata(
+  people: WikidataPerson[] = [],
+  famous: FamousPerson[] = []
+): WikidataAdapter & { famousQueries: FamousQuery[] } {
+  const famousQueries: FamousQuery[] = [];
   return {
+    famousQueries,
+    famousPeople: async (query) => {
+      famousQueries.push(query);
+      return famous.slice(0, query.limit);
+    },
     search: async (query) =>
       people
         .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
@@ -162,10 +177,39 @@ export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db"
     safetyCheck: overrides.safetyCheck ?? passingSafetyCheck,
     photoStore: overrides.photoStore ?? fakePhotoStore(),
     remoteImages: overrides.remoteImages ?? fakeRemoteImages(),
+    photoSources: overrides.photoSources ?? [],
+    images: overrides.images ?? fakeImages(),
     ...(overrides.random && { random: overrides.random }),
     ...(overrides.leaderboardCacheSeconds !== undefined && {
       leaderboardCacheSeconds: overrides.leaderboardCacheSeconds,
     }),
   });
   return { service, db, client, clock, roundTrips };
+}
+
+/** A photo site with fixed candidates; `failing` makes it throw like a site that's down. */
+export function fakePhotoSource(
+  name: string,
+  candidates: PhotoCandidate[] = [],
+  options: { failing?: boolean } = {}
+): PhotoCandidateSource {
+  return {
+    name,
+    async candidates() {
+      if (options.failing) throw new Error(`${name} is down`);
+      return candidates;
+    },
+  };
+}
+
+/** Cuts nothing: records each crop it was asked for and returns a marked image. */
+export function fakeImages(): ImageAdapter & { crops: (CropBox | undefined)[] } {
+  const crops: (CropBox | undefined)[] = [];
+  return {
+    crops,
+    async toCard(image, crop) {
+      crops.push(crop);
+      return { image: new Uint8Array([...image, 9]), contentType: "image/jpeg" };
+    },
+  };
 }

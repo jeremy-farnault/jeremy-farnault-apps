@@ -85,6 +85,13 @@
       "when": 1798366012774,
       "tag": "0011_shared_tops",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798731742733,
+      "tag": "0012_turned_down_candidates",
+      "breakpoints": true
     }
   ]
 }
