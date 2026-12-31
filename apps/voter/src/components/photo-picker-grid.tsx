@@ -9,8 +9,16 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CropEditor } from "./crop-editor";
 
-/** A candidate's image, through Voter so the face detector may read its pixels. */
-export const viaVoter = (url: string) => `/api/admin/photo?url=${encodeURIComponent(url)}`;
+/**
+ * Where the browser loads a candidate's preview from. Wikimedia allows other sites to read
+ * its images' pixels, so its previews load directly: each admin's own browser, never a burst
+ * from Voter's server, which Wikimedia throttles. Other sites go through Voter.
+ */
+export function previewSrc(url: string): string {
+  return new URL(url).hostname === "upload.wikimedia.org"
+    ? url
+    : `/api/admin/photo?url=${encodeURIComponent(url)}`;
+}
 
 interface Framing {
   /** Faces found; null when detection failed. */
@@ -117,7 +125,9 @@ export function PhotoPickerGrid({
                 className="relative aspect-[3/4] overflow-hidden rounded-card bg-(--photo-backdrop) card-raised disabled:cursor-default"
               >
                 <img
-                  src={viaVoter(c.previewUrl)}
+                  src={previewSrc(c.previewUrl)}
+                  // Lets the face detector read the pixels of a photo from another site.
+                  crossOrigin="anonymous"
                   alt={c.title}
                   loading="lazy"
                   onLoad={(e) => frame(c, e.currentTarget)}
@@ -176,7 +186,7 @@ export function PhotoPickerGrid({
       </ul>
       {editing && editingFraming && (
         <CropEditor
-          src={viaVoter(editing.previewUrl)}
+          src={previewSrc(editing.previewUrl)}
           title={editing.title}
           imageWidth={editingFraming.width}
           imageHeight={editingFraming.height}

@@ -88,7 +88,13 @@ export function CropEditor({
           className="relative mx-auto max-h-[60vh] touch-none select-none overflow-hidden"
           style={{ aspectRatio: `${imageWidth} / ${imageHeight}` }}
         >
-          <img src={src} alt={title} draggable={false} className="h-full w-full object-cover" />
+          <img
+            src={src}
+            alt={title}
+            crossOrigin="anonymous"
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
           <div
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
