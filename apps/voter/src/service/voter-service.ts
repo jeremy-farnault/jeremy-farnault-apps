@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
+import { normaliseCrop } from "../lib/crop";
 import { allowedLicence, rankCandidates } from "../lib/photo-rank";
 import { isWikimediaPhoto, photoUrl } from "../lib/photo-url";
 import { YOUR_TOP_MIN_PEOPLE } from "../lib/your-top";
@@ -1892,7 +1893,8 @@ export function createVoterService({
       if (dup) throw new VoterError("duplicate", "Voter already has that photo");
 
       const fetched = await remoteImages.fetch(candidate.imageUrl);
-      const card = await images.toCard(fetched.image, crop);
+      // The crop comes from the browser: kept inside the photo, or dropped if it's nonsense.
+      const card = await images.toCard(fetched.image, (crop && normaliseCrop(crop)) ?? undefined);
       const verdict = await safetyCheck.check(card.image);
       if (!verdict.ok) throw new VoterError("unsafe_photo", verdict.reason);
       const url = await photoStore.put(card.image, card.contentType, candidate.source);

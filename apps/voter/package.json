@@ -21,6 +21,7 @@
     "@jf/auth": "workspace:*",
     "@jf/storage": "workspace:*",
     "@jf/ui": "workspace:*",
+    "@mediapipe/tasks-vision": "1.5.0",
     "@neondatabase/serverless": "^0.10.4",
     "@phosphor-icons/react": "^2.1.7",
     "@serwist/next": "^9.0.0",

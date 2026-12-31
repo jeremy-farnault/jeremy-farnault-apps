@@ -113,6 +113,24 @@ describe("Photo picker", () => {
   });
 });
 
+describe("Cropping a kept photo", () => {
+  it("cuts the card from the crop chosen in the picker, kept inside the photo", async () => {
+    const images = fakeImages();
+    const { service } = await testService({ images });
+    const [anna = ""] = await seed(service, [seedPerson(2)]);
+
+    await service.keepCandidate(anna, candidate("a"), { x: 0.2, y: 0.1, width: 0.5, height: 0.5 });
+    await service.keepCandidate(anna, candidate("b"), { x: 0.8, y: 0, width: 0.4, height: 0.4 });
+    await service.keepCandidate(anna, candidate("c"), { x: Number.NaN, y: 0, width: 1, height: 1 });
+
+    expect(images.crops).toEqual([
+      { x: 0.2, y: 0.1, width: 0.5, height: 0.5 },
+      { x: 0.6, y: 0, width: 0.4, height: 0.4 },
+      undefined,
+    ]);
+  });
+});
+
 describe("Turning photos down", () => {
   it("keeps a turned-down candidate out for that person only", async () => {
     const source = fakePhotoSource("Wikimedia Commons", [candidate("a"), candidate("b")]);

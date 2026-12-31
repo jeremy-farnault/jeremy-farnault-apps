@@ -2,7 +2,7 @@
 
 import { isAdmin } from "@/lib/auth-guards";
 import { type PersonEdits, voterService } from "@/service";
-import type { PhotoCandidate } from "@/service/adapters";
+import type { CropBox, PhotoCandidate } from "@/service/adapters";
 import { VoterError } from "@/service/errors";
 import type { PoolRule } from "@/service/pools";
 import { revalidatePath } from "next/cache";
@@ -78,10 +78,11 @@ export async function copyPhotosAction(): Promise<CopyResult> {
 /** Keeps a photo candidate as a live photo of the person (see the photo picker). */
 export async function keepCandidateAction(
   personId: string,
-  candidate: PhotoCandidate
+  candidate: PhotoCandidate,
+  crop?: CropBox
 ): Promise<AdminResult> {
   const result = await asAdmin(async () => {
-    await voterService().keepCandidate(personId, candidate);
+    await voterService().keepCandidate(personId, candidate, crop);
   });
   if (result.ok) revalidatePath(`/admin/photos/${personId}`);
   return result;
