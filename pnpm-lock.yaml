@@ -79,7 +79,7 @@ importers:
         version: 4.0.1
       serwist:
         specifier: ^9.0.0
-        version: 9.5.7(browserslist@4.28.2)(typescript@5.9.3)
+        version: 9.5.7(browserslist@4.28.1)(typescript@5.9.3)
     devDependencies:
       '@jf/config':
         specifier: workspace:*
@@ -810,7 +810,7 @@ importers:
         version: 19.2.4(react@19.2.4)
       serwist:
         specifier: ^9.0.0
-        version: 9.5.7(browserslist@4.28.1)(typescript@5.9.3)
+        version: 9.5.7(browserslist@4.28.2)(typescript@5.9.3)
       sonner:
         specifier: ^2.0.7
         version: 2.0.7(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -1376,6 +1376,9 @@ importers:
       serwist:
         specifier: ^9.0.0
         version: 9.5.7(browserslist@4.28.2)(typescript@5.9.3)
+      sharp:
+        specifier: ^0.34.5
+        version: 0.34.5
       sonner:
         specifier: ^2.0.7
         version: 2.0.7(react-dom@19.2.4(react@19.2.4))(react@19.2.4)

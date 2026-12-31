@@ -1,4 +1,6 @@
 import { voterDb } from "../db/client";
+import { commonsSource } from "../lib/commons";
+import { sharpImages } from "../lib/images";
 import { s3PhotoStore } from "../lib/photo-store";
 import { httpRemoteImages } from "../lib/remote-images";
 import { rekognitionSafetyCheck } from "../lib/safety-check";
@@ -17,6 +19,8 @@ export function voterService(): VoterService {
     safetyCheck: rekognitionSafetyCheck,
     photoStore: s3PhotoStore,
     remoteImages: httpRemoteImages,
+    photoSources: [commonsSource],
+    images: sharpImages,
     // Leaderboards are the same for everyone: built about once a minute, not per view.
     leaderboardCacheSeconds: 60,
   });

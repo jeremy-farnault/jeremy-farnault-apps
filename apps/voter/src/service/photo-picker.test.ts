@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { seed, seedPerson } from "../test/people";
+import { fakeImages, fakePhotoSource, fakeRemoteImages, testService } from "../test/pglite";
+import type { PhotoCandidate } from "./adapters";
+
+const candidate = (id: string, overrides: Partial<PhotoCandidate> = {}): PhotoCandidate => ({
+  source: "commons",
+  sourceId: id,
+  url: `https://upload.wikimedia.org/wikipedia/commons/a/ab/${id}.jpg`,
+  imageUrl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${id}.jpg/1280px-${id}.jpg`,
+  previewUrl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${id}.jpg/500px-${id}.jpg`,
+  width: 2000,
+  height: 3000,
+  takenAt: "2025-01-01",
+  title: `Photo ${id}`,
+  author: `Author ${id}`,
+  licence: { name: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0" },
+  pageUrl: `https://commons.wikimedia.org/wiki/File:${id}.jpg`,
+  ...overrides,
+});
+
+describe("Photo picker", () => {
+  it("offers freely licensed candidates only, minus photos Voter already has", async () => {
+    const kept = candidate("kept");
+    const source = fakePhotoSource("Wikimedia Commons", [
+      candidate("good"),
+      candidate("nc", { licence: { name: "CC BY-NC 2.0", url: null } }),
+      candidate("nd", { licence: { name: "CC BY-ND 4.0", url: null } }),
+      candidate("cc0", { licence: { name: "CC0", url: null } }),
+      kept,
+    ]);
+    const { service } = await testService({ photoSources: [source] });
+    const [anna = ""] = await seed(service, [seedPerson(2)]);
+    await service.keepCandidate(anna, kept);
+
+    const { candidates, failures } = await service.photoCandidates(anna);
+
+    expect(candidates.map((c) => c.sourceId).sort()).toEqual(["cc0", "good"]);
+    expect(failures).toEqual([]);
+  });
+
+  it("keeps a candidate: cut to card size, checked, stored, live and credited", async () => {
+    const images = fakeImages();
+    const remoteImages = fakeRemoteImages();
+    const { service } = await testService({ images, remoteImages });
+    const [anna = ""] = await seed(service, [seedPerson(2), seedPerson(4)]);
+    const photo = candidate("best");
+
+    await service.keepCandidate(anna, photo);
+
+    expect(remoteImages.fetched).toEqual([photo.imageUrl]);
+    expect(images.crops).toEqual([undefined]);
+    const page = await service.getPerson(anna);
+    expect(page?.photos.map((p) => p.credit)).toContain("Author best, CC BY-SA 4.0");
+    // It's in matchups straight away.
+    const shown = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const m = await service.nextMatchup("mixed", `device-${i}`);
+      for (const side of [m?.left, m?.right])
+        if (side?.personId === anna) shown.add(side.photo.credit);
+    }
+    expect(shown.has("Author best, CC BY-SA 4.0")).toBe(true);
+    await expect(service.keepCandidate(anna, photo)).rejects.toMatchObject({ code: "duplicate" });
+  });
+
+  it("refuses unsafe photos, other licences and other image sites", async () => {
+    const { service } = await testService({
+      safetyCheck: { check: async () => ({ ok: false, reason: "Nudity" }) },
+    });
+    const [anna = ""] = await seed(service, [seedPerson(2)]);
+
+    await expect(service.keepCandidate(anna, candidate("a"))).rejects.toMatchObject({
+      code: "unsafe_photo",
+    });
+    await expect(
+      service.keepCandidate(anna, candidate("b", { licence: { name: "CC BY-NC 2.0", url: null } }))
+    ).rejects.toMatchObject({ code: "licence" });
+    await expect(
+      service.keepCandidate(anna, candidate("c", { imageUrl: "https://evil.example/c.jpg" }))
+    ).rejects.toMatchObject({ code: "invalid_photo" });
+  });
+
+  it("still offers one site's candidates when another fails, naming the failing one", async () => {
+    const { service } = await testService({
+      photoSources: [
+        fakePhotoSource("Wikimedia Commons", [candidate("a")]),
+        fakePhotoSource("Flickr", [], { failing: true }),
+      ],
+    });
+    const [anna = ""] = await seed(service, [seedPerson(2)]);
+
+    const { candidates, failures } = await service.photoCandidates(anna);
+
+    expect(candidates.map((c) => c.sourceId)).toEqual(["a"]);
+    expect(failures).toEqual(["Flickr"]);
+  });
+
+  it("lists people needing photos, fewest first", async () => {
+    const { service } = await testService();
+    const [anna = "", bea = ""] = await seed(service, [
+      seedPerson(2, { name: "Anna" }),
+      seedPerson(4, {
+        name: "Bea",
+        photos: [1, 2, 3].map((i) => ({ url: `https://photos.test/bea-${i}.jpg`, credit: "B" })),
+      }),
+    ]);
+
+    const list = await service.peopleNeedingPhotos();
+
+    expect(list.map((p) => p.personId)).toContain(anna);
+    expect(list.map((p) => p.personId)).not.toContain(bea);
+    expect(list.find((p) => p.personId === anna)?.livePhotos).toBe(1);
+  });
+});
