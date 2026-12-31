@@ -3,6 +3,15 @@ import type { ChangelogEntry } from "../types";
 /** Changes to shared code that every app got. */
 export const sharedEntries: ChangelogEntry[] = [
   {
+    id: "change-password",
+    date: "2026-12-31",
+    kind: "new",
+    title: "Change or reset your password",
+    description:
+      "If you sign in with a password, you can change it from the user menu, and sign out your other devices while you're at it. Forgot it? The sign-in page now emails you a link to choose a new one.",
+    apps: "all",
+  },
+  {
     id: "fewer-update-toasts",
     date: "2026-12-27",
     kind: "improved",

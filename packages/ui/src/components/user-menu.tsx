@@ -1,9 +1,14 @@
 "use client";
 
-import { ClockCounterClockwiseIcon, GearSixIcon, InfinityIcon } from "@phosphor-icons/react";
+import {
+  ClockCounterClockwiseIcon,
+  GearSixIcon,
+  InfinityIcon,
+  KeyIcon,
+} from "@phosphor-icons/react";
 import * as Popover from "@radix-ui/react-popover";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Theme } from "../lib/theme";
 import { cn } from "../lib/utils";
 import { HomeCurrencySelect, type HomeCurrencySetting } from "./home-currency-select";
@@ -34,6 +39,39 @@ interface UserMenuProps {
    * link lets the app's intercepting route open the changelog modal.
    */
   plainChangelogLink?: boolean;
+  /**
+   * The Change password row's link, or null for an account without a password (Google only):
+   * then there's no row. Loaded when the menu opens, so a page pays nothing for it.
+   */
+  loadPasswordHref?: () => Promise<string | null>;
+}
+
+const ROW =
+  "flex w-full items-center gap-2 rounded-control px-4 py-2.5 text-left text-sm text-(--text) hover:bg-(--surface-150)";
+
+/** The Change password row, once its link has loaded; nothing without a password or offline. */
+function PasswordRow({
+  load,
+  onClick,
+}: { load: () => Promise<string | null>; onClick: () => void }) {
+  const [href, setHref] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    load().then(
+      (h) => live && setHref(h),
+      () => {}
+    );
+    return () => {
+      live = false;
+    };
+  }, [load]);
+  if (!href) return null;
+  return (
+    <a href={href} onClick={onClick} className={ROW}>
+      <KeyIcon size={18} weight="bold" />
+      Change password
+    </a>
+  );
 }
 
 export function UserMenu({
@@ -46,6 +84,7 @@ export function UserMenu({
   loadHomeCurrency,
   onHomeCurrencyChange,
   plainChangelogLink = false,
+  loadPasswordHref,
 }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const letter = name?.[0] ?? email.split("@")[0]?.[0] ?? "?";
@@ -110,6 +149,9 @@ export function UserMenu({
               <GearSixIcon size={18} weight="bold" />
               Settings
             </a>
+          )}
+          {loadPasswordHref && (
+            <PasswordRow load={loadPasswordHref} onClick={() => setOpen(false)} />
           )}
           <a
             href={INDEXER_URL}

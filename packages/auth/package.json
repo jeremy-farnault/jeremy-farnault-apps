@@ -15,6 +15,18 @@
       "types": "./src/access.ts",
       "import": "./src/access.ts"
     },
+    "./password-actions": {
+      "types": "./src/password-actions.ts",
+      "import": "./src/password-actions.ts"
+    },
+    "./password-link": {
+      "types": "./src/password-link.ts",
+      "import": "./src/password-link.ts"
+    },
+    "./password-rules": {
+      "types": "./src/password-rules.ts",
+      "import": "./src/password-rules.ts"
+    },
     "./access-actions": {
       "types": "./src/access-actions.ts",
       "import": "./src/access-actions.ts"

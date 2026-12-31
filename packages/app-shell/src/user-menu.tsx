@@ -1,9 +1,12 @@
 "use client";
 
 import { signOut, useSession } from "@jf/auth/client";
+import { passwordHref } from "@jf/auth/password-link";
 import { getHomeCurrencySetting, setHomeCurrency, setTheme } from "@jf/auth/settings-actions";
 import { UserMenu } from "@jf/ui";
 import { clearLocalData } from "./local-data";
+
+const AUTH_URL = process.env.NEXT_PUBLIC_AUTH_URL ?? "http://localhost:3003";
 
 /** The header's user menu, wired to the session and the shared settings. */
 export function UserMenuConnected() {
@@ -41,8 +44,7 @@ export function UserMenuFor({
     if (local === "cancel") return;
     if (local === "clear") await clearLocalData();
     await signOut();
-    const authUrl = process.env.NEXT_PUBLIC_AUTH_URL ?? "http://localhost:3003";
-    window.location.href = `${authUrl}/login`;
+    window.location.href = `${AUTH_URL}/login`;
   }
 
   return (
@@ -54,6 +56,7 @@ export function UserMenuFor({
       onThemeChange={setTheme}
       loadHomeCurrency={getHomeCurrencySetting}
       onHomeCurrencyChange={setHomeCurrency}
+      loadPasswordHref={passwordHref}
     />
   );
 }

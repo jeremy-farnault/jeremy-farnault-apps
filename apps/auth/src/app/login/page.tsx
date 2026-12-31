@@ -73,8 +73,15 @@ function LoginForm() {
         placeholder="Password"
         value={password}
         onChange={setPassword}
+        autoComplete="current-password"
         required
       />
+      <Link
+        href="/forgot-password"
+        className="-mt-1 self-end text-xs text-(--text-secondary) underline"
+      >
+        Forgot password?
+      </Link>
       <button
         type="submit"
         disabled={loading}

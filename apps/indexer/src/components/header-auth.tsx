@@ -1,6 +1,7 @@
 "use client";
 
 import { signOut, useSession } from "@jf/auth/client";
+import { passwordHref } from "@jf/auth/password-link";
 import { getHomeCurrencySetting, setHomeCurrency, setTheme } from "@jf/auth/settings-actions";
 import { Button, UserMenu } from "@jf/ui";
 
@@ -30,6 +31,7 @@ export function HeaderAuth() {
         onThemeChange={setTheme}
         loadHomeCurrency={getHomeCurrencySetting}
         onHomeCurrencyChange={setHomeCurrency}
+        loadPasswordHref={passwordHref}
         plainChangelogLink
       />
     );

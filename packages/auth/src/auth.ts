@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
 import { sendEmail } from "./email";
 import { trustedOriginPatterns } from "./origins";
+import { RESET_LINK_SECONDS, sendPasswordReset } from "./password";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -24,6 +25,12 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+    // Forgot password: a link by email, only to accounts with a password (sendPasswordReset),
+    // single use, 30 minutes. A reset signs out every device: whoever had the old password
+    // loses the account.
+    sendResetPassword: ({ user, url }) => sendPasswordReset({ user, url }),
+    resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
+    revokeSessionsOnPasswordReset: true,
     sendVerificationEmail: async ({ user, url }: { user: { email: string }; url: string }) => {
       await sendEmail({
         to: user.email,
@@ -37,6 +44,8 @@ export const auth = betterAuth({
     max: 10,
     customRules: {
       "/sign-up/email": { window: 3600, max: 5 },
+      "/request-password-reset": { window: 3600, max: 5 },
+      "/change-password": { window: 3600, max: 10 },
     },
   },
   session: {
