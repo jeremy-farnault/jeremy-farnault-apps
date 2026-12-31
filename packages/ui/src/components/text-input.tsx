@@ -13,6 +13,8 @@ interface TextInputProps {
   autoFocus?: boolean;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onBlur?: () => void;
+  /** For password managers: "current-password", "new-password", "email"… */
+  autoComplete?: string;
 }
 
 export function TextInput({
@@ -28,6 +30,7 @@ export function TextInput({
   autoFocus,
   onKeyDown,
   onBlur,
+  autoComplete,
 }: TextInputProps) {
   return (
     <input
@@ -43,6 +46,7 @@ export function TextInput({
       disabled={disabled}
       required={required}
       name={name}
+      autoComplete={autoComplete}
       className={cn(
         "h-11 w-full rounded-control bg-(--lift-150) lift-edge px-3 text-sm",
         "border-none outline-none ring-0 focus:outline-none focus:ring-0",
