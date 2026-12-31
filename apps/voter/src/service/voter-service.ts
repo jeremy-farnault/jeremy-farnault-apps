@@ -45,6 +45,7 @@ const {
   pool,
   report,
   setting,
+  turnedDownCandidate,
   sharedTop,
   skip,
   uploadBan,
@@ -1834,20 +1835,30 @@ export function createVoterService({
         .from(person)
         .where(eq(person.id, personId));
       if (!found) throw new VoterError("unknown_person", "No such person");
-      const [results, have] = await Promise.all([
+      const [results, have, turnedDown] = await Promise.all([
         Promise.allSettled(photoSources.map((s) => s.candidates(found))),
         db
           .select({ url: photo.url, originalUrl: photo.originalUrl, source: photo.source })
           .from(photo)
           .where(eq(photo.personId, personId)),
+        db
+          .select({ source: turnedDownCandidate.source, sourceId: turnedDownCandidate.sourceId })
+          .from(turnedDownCandidate)
+          .where(eq(turnedDownCandidate.personId, personId)),
       ]);
+      // Every photo Voter has of them, removed ones included, so a removed photo isn't offered back.
       const known = new Set(have.flatMap((p) => [p.url, p.originalUrl, p.source]).filter(Boolean));
+      const refused = new Set(turnedDown.map((t) => `${t.source}:${t.sourceId}`));
       const failures = photoSources.flatMap((s, i) =>
         results[i]?.status === "rejected" ? [s.name] : []
       );
       const all = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
       const fresh = all.filter(
-        (c) => allowedLicence(c.licence.name) && !known.has(c.url) && !known.has(c.pageUrl)
+        (c) =>
+          allowedLicence(c.licence.name) &&
+          !known.has(c.url) &&
+          !known.has(c.pageUrl) &&
+          !refused.has(`${c.source}:${c.sourceId}`)
       );
       return { candidates: rankCandidates(fresh, clock.now()).slice(0, 24), failures };
     },
@@ -1898,6 +1909,14 @@ export function createVoterService({
         .returning({ id: photo.id, url: photo.url });
       boards.clear();
       return saved;
+    },
+
+    /** Turns a photo candidate down: it's never offered for this person again. */
+    async turnDownCandidate(personId: string, source: string, sourceId: string) {
+      await db
+        .insert(turnedDownCandidate)
+        .values({ personId, source, sourceId, createdAt: clock.now() })
+        .onConflictDoNothing();
     },
 
     async voteCount(voterId: string) {

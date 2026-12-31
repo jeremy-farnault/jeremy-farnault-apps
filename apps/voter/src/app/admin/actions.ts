@@ -86,3 +86,22 @@ export async function keepCandidateAction(
   if (result.ok) revalidatePath(`/admin/photos/${personId}`);
   return result;
 }
+
+/** Turns a photo candidate down for the person, so the picker never offers it again. */
+export async function turnDownCandidateAction(
+  personId: string,
+  source: string,
+  sourceId: string
+): Promise<AdminResult> {
+  return asAdmin(() => voterService().turnDownCandidate(personId, source, sourceId));
+}
+
+/** Removes one of the person's photos from the photo picker. */
+export async function removePickedPhotoAction(
+  personId: string,
+  photoId: string
+): Promise<AdminResult> {
+  const result = await asAdmin(() => voterService().removePhoto(photoId));
+  if (result.ok) revalidatePath(`/admin/photos/${personId}`);
+  return result;
+}

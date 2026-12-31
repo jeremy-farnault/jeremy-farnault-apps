@@ -1,4 +1,5 @@
 import { PhotoPickerGrid } from "@/components/photo-picker-grid";
+import { PickedPhotos } from "@/components/picked-photos";
 import { isAdmin } from "@/lib/auth-guards";
 import { voterService } from "@/service";
 import { VoterError } from "@/service/errors";
@@ -11,7 +12,7 @@ export const maxDuration = 60;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The photo picker for one person: their free photos from the photo sites, best first. */
+/** The photo picker for one person: their free photos from the photo sites, best first. Tap a photo to keep it, × to never see it again. */
 export default async function PickPhotosPage({
   params,
 }: {
@@ -40,9 +41,11 @@ export default async function PickPhotosPage({
         <h1 className="text-2xl font-semibold">Photos of {page.name}</h1>
         <p className="text-sm text-(--text-muted)">
           {page.photos.length} live photo{page.photos.length === 1 ? "" : "s"}. Free licences only
-          (CC BY, CC BY-SA, CC0, public domain), best first.
+          (CC BY, CC BY-SA, CC0, public domain), best first. Tap a photo to keep it, × to never see
+          it again.
         </p>
       </header>
+      <PickedPhotos personId={personId} photos={page.photos} />
       {found.failures.length > 0 && (
         <p className="rounded-control voter-well px-4 py-3 text-sm">
           {found.failures.join(" and ")} didn't answer (down or busy). Reload in a minute to try

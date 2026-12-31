@@ -1,8 +1,8 @@
 "use client";
 
-import { keepCandidateAction } from "@/app/admin/actions";
+import { keepCandidateAction, turnDownCandidateAction } from "@/app/admin/actions";
 import type { PhotoCandidate } from "@/service/adapters";
-import { CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon, XIcon } from "@phosphor-icons/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -15,6 +15,7 @@ export function PhotoPickerGrid({
   candidates: PhotoCandidate[];
 }) {
   const [kept, setKept] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -33,12 +34,32 @@ export function PhotoPickerGrid({
     });
   };
 
+  const turnDown = (c: PhotoCandidate) => {
+    setHidden((h) => new Set(h).add(c.sourceId));
+    startTransition(async () => {
+      const result = await turnDownCandidateAction(personId, c.source, c.sourceId);
+      if (!result.ok) {
+        toast.error(result.message);
+        setHidden((h) => {
+          const next = new Set(h);
+          next.delete(c.sourceId);
+          return next;
+        });
+      }
+    });
+  };
+
+  const shown = candidates.filter((c) => !hidden.has(c.sourceId));
+  if (shown.length === 0) {
+    return <p className="py-10 text-center text-(--text-subtle)">No more candidates.</p>;
+  }
+
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {candidates.map((c) => {
+      {shown.map((c) => {
         const isKept = kept.has(c.sourceId);
         return (
-          <li key={`${c.source}-${c.sourceId}`} className="flex flex-col gap-1.5">
+          <li key={`${c.source}-${c.sourceId}`} className="relative flex flex-col gap-1.5">
             <button
               type="button"
               onClick={() => keep(c)}
@@ -62,6 +83,18 @@ export function PhotoPickerGrid({
                 {c.takenAt ? ` · ${c.takenAt.slice(0, 4)}` : ""}
               </span>
             </button>
+            {!isKept && (
+              <button
+                type="button"
+                onClick={() => turnDown(c)}
+                disabled={busy === c.sourceId}
+                aria-label={`Not this one: ${c.title}`}
+                title="Not this one"
+                className="absolute top-2 right-2 flex size-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/75"
+              >
+                <XIcon size={16} weight="bold" />
+              </button>
+            )}
             <a
               href={c.pageUrl}
               target="_blank"

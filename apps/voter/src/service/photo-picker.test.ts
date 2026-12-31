@@ -112,3 +112,32 @@ describe("Photo picker", () => {
     expect(list.find((p) => p.personId === anna)?.livePhotos).toBe(1);
   });
 });
+
+describe("Turning photos down", () => {
+  it("keeps a turned-down candidate out for that person only", async () => {
+    const source = fakePhotoSource("Wikimedia Commons", [candidate("a"), candidate("b")]);
+    const { service } = await testService({ photoSources: [source] });
+    const [anna = "", bea = ""] = await seed(service, [seedPerson(2), seedPerson(4)]);
+
+    await service.turnDownCandidate(anna, "commons", "a");
+    await service.turnDownCandidate(anna, "commons", "a");
+
+    const ids = async (id: string) =>
+      (await service.photoCandidates(id)).candidates.map((c) => c.sourceId).sort();
+    expect(await ids(anna)).toEqual(["b"]);
+    expect(await ids(bea)).toEqual(["a", "b"]);
+  });
+
+  it("doesn't offer back a kept photo the admin later removed", async () => {
+    const kept = candidate("kept");
+    const { service } = await testService({
+      photoSources: [fakePhotoSource("Wikimedia Commons", [kept])],
+    });
+    const [anna = ""] = await seed(service, [seedPerson(2)]);
+    const saved = await service.keepCandidate(anna, kept);
+
+    await service.removePhoto(saved?.id ?? "");
+
+    expect((await service.photoCandidates(anna)).candidates).toEqual([]);
+  });
+});
