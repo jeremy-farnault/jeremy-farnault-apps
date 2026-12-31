@@ -55,6 +55,9 @@ export default async function AdminPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">Photos</h2>
         <CopyPhotos uncopied={uncopied} pending={pendingPhotos} />
+        <Link href="/admin/people" className="text-sm font-medium underline">
+          Add famous people from Wikidata →
+        </Link>
         <h3 className="mt-2 font-semibold">Need better photos</h3>
         {needingPhotos.length === 0 ? (
           <p className="text-sm text-(--text-subtle)">Everyone has enough of Voter's own photos.</p>

@@ -25,6 +25,8 @@ import { INITIAL_RATING, type Rating, rateVote } from "../rating/glicko2";
 import type {
   Clock,
   CropBox,
+  FamousPerson,
+  FamousQuery,
   ImageAdapter,
   PhotoCandidate,
   PhotoCandidateSource,
@@ -239,6 +241,11 @@ export interface YourTop {
   /** Best first, at most 10; empty while fewer than YOUR_TOP_MIN_PEOPLE people have votes. */
   people: { rank: number; personId: string; name: string; photoUrl: string | null }[];
 }
+
+/** The most people the admin adds from the famous list in one go. */
+export const ADD_PEOPLE_MAX = 25;
+/** How long a famous-people list from Wikidata is kept (ms). */
+const FAMOUS_LIST_MS = 60 * 60 * 1000;
 
 /** A person with fewer live photos than this shows in the admin's photo picker list. */
 export const PHOTOS_WANTED = 3;
@@ -594,6 +601,8 @@ export function createVoterService({
     trendsReady: boolean;
     options: { countries: string[]; occupations: string[] };
   }
+  // Famous-people lists from Wikidata, by filters: slow to build, so kept an hour.
+  const famousLists = new Map<string, { at: number; people: FamousPerson[] }>();
   const boards = new Map<string, { at: number; board: Promise<Board> }>();
 
   /** A pool's board, from the cache while it's fresh. Reading it never writes. */
@@ -1919,6 +1928,94 @@ export function createVoterService({
         .insert(turnedDownCandidate)
         .values({ personId, source, sourceId, createdAt: clock.now() })
         .onConflictDoNothing();
+    },
+
+    /**
+     * Famous people Voter doesn't have yet (in any status), for the admin to add: adults only,
+     * best known first. Lists are kept an hour, since Wikidata takes a while to build one.
+     */
+    async famousPeople(query: Omit<FamousQuery, "limit">) {
+      const key = JSON.stringify([query.gender, query.occupation, query.country ?? null]);
+      const cached = famousLists.get(key);
+      let list: FamousPerson[];
+      if (cached && cached.at > clock.now().getTime() - FAMOUS_LIST_MS) list = cached.people;
+      else {
+        list = await wikidata.famousPeople({ ...query, limit: 150 });
+        famousLists.set(key, { at: clock.now().getTime(), people: list });
+      }
+      const ids = list.map((p) => p.wikidataId);
+      const have =
+        ids.length === 0
+          ? []
+          : await db
+              .select({ wikidataId: person.wikidataId })
+              .from(person)
+              .where(inArray(person.wikidataId, ids));
+      const known = new Set(have.map((h) => h.wikidataId));
+      return list
+        .filter((p) => !known.has(p.wikidataId))
+        .filter((p) => p.birthDate !== null && isAdult(p.birthDate, clock.now()))
+        .slice(0, 60);
+    },
+
+    /**
+     * Adds people from the famous list, approved, in their pools, with no photo yet: they stay
+     * out of matchups until the admin keeps one in the photo picker. Each is checked again
+     * on Wikidata (a human, shown to be an adult, not already in Voter).
+     */
+    async addFamousPeople(wikidataIds: string[]) {
+      const unique = [...new Set(wikidataIds)];
+      if (unique.length > ADD_PEOPLE_MAX) {
+        throw new VoterError("rate_limited", `Add at most ${ADD_PEOPLE_MAX} people at a time`);
+      }
+      const have = new Set(
+        unique.length === 0
+          ? []
+          : (
+              await db
+                .select({ wikidataId: person.wikidataId })
+                .from(person)
+                .where(inArray(person.wikidataId, unique))
+            ).map((h) => h.wikidataId)
+      );
+      const skipped: { wikidataId: string; name: string | null; reason: string }[] = [];
+      const fresh: SeedPerson[] = [];
+      for (const id of unique) {
+        if (have.has(id)) {
+          skipped.push({ wikidataId: id, name: null, reason: "already in Voter" });
+          continue;
+        }
+        const found = await wikidata.getPerson(id);
+        const reason = !found
+          ? "not on Wikidata"
+          : !found.isHuman
+            ? "not a person"
+            : !found.birthDate
+              ? "no birth date"
+              : !isAdult(found.birthDate, clock.now())
+                ? "under 18"
+                : null;
+        if (!found || reason) {
+          skipped.push({ wikidataId: id, name: found?.name ?? null, reason: reason ?? "" });
+          continue;
+        }
+        fresh.push({
+          wikidataId: found.wikidataId,
+          name: found.name,
+          gender: found.gender,
+          countries: found.countries,
+          occupations: found.occupations,
+          birthDate: found.birthDate,
+          deathDate: found.deathDate,
+          photos: [],
+        });
+      }
+      const saved = await this.seedPeople(fresh);
+      const names = new Map(fresh.map((f) => [f.wikidataId, f.name]));
+      return {
+        added: saved.map((s) => ({ personId: s.personId, name: names.get(s.wikidataId) ?? "" })),
+        skipped,
+      };
     },
 
     async voteCount(voterId: string) {

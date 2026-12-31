@@ -1,4 +1,10 @@
-import type { WikidataAdapter, WikidataMatch, WikidataPerson } from "@/service/adapters";
+import type {
+  FamousPerson,
+  FamousQuery,
+  WikidataAdapter,
+  WikidataMatch,
+  WikidataPerson,
+} from "@/service/adapters";
 
 const API = "https://www.wikidata.org/w/api.php";
 // Wikimedia asks API clients to identify themselves.
@@ -57,7 +63,60 @@ function label(entity: Entity | undefined): string | null {
 }
 
 /** The live Wikidata API: search by name, then one person's claims with their labels. */
+const SPARQL = "https://query.wikidata.org/sparql";
+const GENDER = { female: "Q6581072", male: "Q6581097" } as const;
+const QID = /^Q\d+$/;
+/** Fewer Wikipedia languages than this, and someone is rarely known outside their country. */
+const MIN_SITELINKS = 40;
+
+/** The SPARQL for a list of famous people. Ids are checked, never pasted in unchecked. */
+export function famousPeopleQuery({ gender, occupation, country, limit }: FamousQuery): string {
+  if (!QID.test(occupation) || (country !== undefined && !QID.test(country))) {
+    throw new Error("Occupation and country must be Wikidata ids");
+  }
+  const rows = Math.max(1, Math.min(200, Math.floor(limit)));
+  // Starting from the sitelink count (a range the engine can scan) keeps the query fast.
+  return `SELECT ?p ?pLabel ?pDescription ?links ?birth WHERE {
+  ?p wikibase:sitelinks ?links. hint:Prior hint:rangeSafe true. FILTER(?links >= ${MIN_SITELINKS})
+  ?p wdt:P106 wd:${occupation}; wdt:P21 wd:${GENDER[gender]};${country ? ` wdt:P27 wd:${country};` : ""} wdt:P31 wd:Q5; wdt:P569 ?birth.
+  FILTER(?birth >= "1950-01-01"^^xsd:dateTime)
+  FILTER NOT EXISTS { ?p wdt:P570 [] }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+} ORDER BY DESC(?links) LIMIT ${rows}`;
+}
+
+interface Binding {
+  [name: string]: { value: string } | undefined;
+}
+
 export const wikidataApi: WikidataAdapter = {
+  async famousPeople(query) {
+    const url = new URL(SPARQL);
+    url.searchParams.set("query", famousPeopleQuery(query));
+    const response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/sparql-results+json" },
+    });
+    if (!response.ok) throw new Error(`Wikidata answered ${response.status}`);
+    const body = (await response.json()) as { results: { bindings: Binding[] } };
+    const seen = new Set<string>();
+    const people: FamousPerson[] = [];
+    for (const b of body.results.bindings) {
+      const wikidataId = b.p?.value.split("/").pop() ?? "";
+      const name = b.pLabel?.value ?? "";
+      // An entry with no English name comes back labelled with its id.
+      if (!QID.test(wikidataId) || seen.has(wikidataId) || !name || name === wikidataId) continue;
+      seen.add(wikidataId);
+      people.push({
+        wikidataId,
+        name,
+        description: b.pDescription?.value ?? null,
+        sitelinks: Number(b.links?.value ?? 0),
+        birthDate: b.birth?.value.slice(0, 10) ?? null,
+      });
+    }
+    return people;
+  },
+
   async search(query) {
     const result = await call<{
       search?: { id: string; label?: string; description?: string }[];

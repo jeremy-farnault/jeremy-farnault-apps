@@ -11,6 +11,26 @@ export interface Clock {
 export interface WikidataAdapter {
   search(query: string): Promise<WikidataMatch[]>;
   getPerson(wikidataId: string): Promise<WikidataPerson | null>;
+  /** Living people born 1950 or later matching the filters, best known first. */
+  famousPeople(query: FamousQuery): Promise<FamousPerson[]>;
+}
+
+/** Filters for a list of famous people: Wikidata ids (Q…) for the occupation and country. */
+export interface FamousQuery {
+  gender: "female" | "male";
+  occupation: string;
+  country?: string | undefined;
+  limit: number;
+}
+
+/** Someone on Wikidata, with how many Wikipedia languages cover them (their fame). */
+export interface FamousPerson {
+  wikidataId: string;
+  name: string;
+  description: string | null;
+  sitelinks: number;
+  /** ISO date; null when Wikidata doesn't know. */
+  birthDate: string | null;
 }
 
 export interface WikidataMatch {

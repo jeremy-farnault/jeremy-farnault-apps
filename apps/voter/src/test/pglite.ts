@@ -6,6 +6,8 @@ import * as schema from "../db/schema";
 import type {
   Clock,
   CropBox,
+  FamousPerson,
+  FamousQuery,
   ImageAdapter,
   PhotoCandidate,
   PhotoCandidateSource,
@@ -98,8 +100,17 @@ export function fakeClock(start = new Date("2026-12-22T12:00:00Z")): Clock & {
 }
 
 /** Wikidata that knows only the given people. */
-export function fakeWikidata(people: WikidataPerson[] = []): WikidataAdapter {
+export function fakeWikidata(
+  people: WikidataPerson[] = [],
+  famous: FamousPerson[] = []
+): WikidataAdapter & { famousQueries: FamousQuery[] } {
+  const famousQueries: FamousQuery[] = [];
   return {
+    famousQueries,
+    famousPeople: async (query) => {
+      famousQueries.push(query);
+      return famous.slice(0, query.limit);
+    },
     search: async (query) =>
       people
         .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))

@@ -106,3 +106,25 @@ export async function removePickedPhotoAction(
   if (result.ok) revalidatePath(`/admin/photos/${personId}`);
   return result;
 }
+
+export type AddPeopleResult =
+  | {
+      ok: true;
+      added: { personId: string; name: string }[];
+      skipped: { wikidataId: string; name: string | null; reason: string }[];
+    }
+  | { ok: false; message: string };
+
+/** Adds ticked people from the famous list: approved, waiting in the photo picker. */
+export async function addFamousPeopleAction(wikidataIds: string[]): Promise<AddPeopleResult> {
+  if (!(await isAdmin())) return { ok: false, message: "Admins only" };
+  try {
+    const result = await voterService().addFamousPeople(wikidataIds);
+    revalidatePath("/admin");
+    revalidatePath("/admin/people");
+    return { ok: true, ...result };
+  } catch (error) {
+    if (error instanceof VoterError) return { ok: false, message: error.message };
+    throw error;
+  }
+}
