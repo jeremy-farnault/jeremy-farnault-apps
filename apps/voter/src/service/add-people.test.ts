@@ -64,8 +64,11 @@ describe("Adding famous people", () => {
     expect(await pools(added[1]?.personId ?? "")).toEqual(["male", "mixed"]);
     const page = await service.getPerson(added[0]?.personId ?? "");
     expect(page?.photos).toEqual([]);
-    // They wait in the photo picker list, out of matchups.
-    expect((await service.peopleNeedingPhotos()).map((p) => p.name)).toEqual(["Ana", "Ben"]);
+    // They show in the admin's photo list with no photo, out of matchups.
+    expect(await service.peoplePhotoCounts()).toEqual([
+      { personId: added[0]?.personId, name: "Ana", livePhotos: 0 },
+      { personId: added[1]?.personId, name: "Ben", livePhotos: 0 },
+    ]);
     expect(await service.nextMatchup("mixed", "device")).toBeNull();
   });
 

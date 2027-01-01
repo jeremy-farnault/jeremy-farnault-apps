@@ -1,0 +1,1 @@
+DROP TABLE "turned_down_candidate" CASCADE;

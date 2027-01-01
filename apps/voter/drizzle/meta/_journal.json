@@ -92,6 +92,13 @@
       "when": 1798731742733,
       "tag": "0012_turned_down_candidates",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798802905065,
+      "tag": "0013_drop_turned_down_candidates",
+      "breakpoints": true
     }
   ]
 }

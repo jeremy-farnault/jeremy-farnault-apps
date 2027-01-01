@@ -3,13 +3,13 @@
 import { CARD_RATIO } from "@/lib/crop";
 import type { CropBox } from "@/service/adapters";
 import { Button } from "@jf/ui";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /**
  * The photo with its 3:4 card crop: drag the box to move it, use the slider to resize it,
- * then keep the photo with that crop.
+ * then save the photo with that crop.
  */
 export function CropEditor({
   src,
@@ -18,8 +18,10 @@ export function CropEditor({
   imageHeight,
   initial,
   busy,
+  keepLabel = "Keep with this crop",
   onKeep,
   onClose,
+  children,
 }: {
   src: string;
   title: string;
@@ -27,8 +29,11 @@ export function CropEditor({
   imageHeight: number;
   initial: CropBox;
   busy: boolean;
+  keepLabel?: string;
   onKeep: (crop: CropBox) => void;
   onClose: () => void;
+  /** Extra fields shown under the photo, such as its credit. */
+  children?: ReactNode;
 }) {
   const [crop, setCrop] = useState(initial);
   const frame = useRef<HTMLDivElement>(null);
@@ -88,13 +93,7 @@ export function CropEditor({
           className="relative mx-auto max-h-[60vh] touch-none select-none overflow-hidden"
           style={{ aspectRatio: `${imageWidth} / ${imageHeight}` }}
         >
-          <img
-            src={src}
-            alt={title}
-            crossOrigin="anonymous"
-            draggable={false}
-            className="h-full w-full object-cover"
-          />
+          <img src={src} alt={title} draggable={false} className="h-full w-full object-cover" />
           <div
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -121,12 +120,13 @@ export function CropEditor({
             className="flex-1"
           />
         </label>
+        {children}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button onClick={() => onKeep(crop)} disabled={busy}>
-            {busy ? "Keeping…" : "Keep with this crop"}
+            {busy ? "Saving…" : keepLabel}
           </Button>
         </div>
       </div>

@@ -2,9 +2,9 @@
 
 import { isAdmin } from "@/lib/auth-guards";
 import { type PersonEdits, voterService } from "@/service";
-import type { CropBox, PhotoCandidate } from "@/service/adapters";
 import { VoterError } from "@/service/errors";
 import type { PoolRule } from "@/service/pools";
+import { IMAGE_TYPES } from "@jf/ui/image-limits";
 import { revalidatePath } from "next/cache";
 
 export type AdminResult = { ok: true } | { ok: false; message: string };
@@ -75,26 +75,37 @@ export async function copyPhotosAction(): Promise<CopyResult> {
   return { ok: true, copied, failed: failed.length, firstReason: failed[0]?.reason ?? null };
 }
 
-/** Keeps a photo candidate as a live photo of the person (see the photo picker). */
-export async function keepCandidateAction(
-  personId: string,
-  candidate: PhotoCandidate,
-  crop?: CropBox
-): Promise<AdminResult> {
+/**
+ * Adds the admin's photo of a person, cut to the crop they chose; with `replaces`, it takes
+ * that photo's place.
+ */
+export async function adminAddPhotoAction(formData: FormData): Promise<AdminResult> {
+  const personId = String(formData.get("personId") ?? "");
+  const file = formData.get("photo");
+  if (!(file instanceof File) || !(file.type in IMAGE_TYPES)) {
+    return { ok: false, message: "Choose a JPEG, PNG or WebP photo" };
+  }
+  let crop: { x: number; y: number; width: number; height: number } | undefined;
+  try {
+    const parsed = JSON.parse(String(formData.get("crop") ?? "null"));
+    if (parsed && typeof parsed === "object") crop = parsed;
+  } catch {
+    crop = undefined;
+  }
+  const replaces = String(formData.get("replaces") ?? "") || undefined;
   const result = await asAdmin(async () => {
-    await voterService().keepCandidate(personId, candidate, crop);
+    await voterService().adminAddPhoto({
+      personId,
+      image: new Uint8Array(await file.arrayBuffer()),
+      contentType: file.type,
+      credit: String(formData.get("credit") ?? ""),
+      source: String(formData.get("source") ?? "") || null,
+      crop,
+      replaces,
+    });
   });
   if (result.ok) revalidatePath(`/admin/photos/${personId}`);
   return result;
-}
-
-/** Turns a photo candidate down for the person, so the picker never offers it again. */
-export async function turnDownCandidateAction(
-  personId: string,
-  source: string,
-  sourceId: string
-): Promise<AdminResult> {
-  return asAdmin(() => voterService().turnDownCandidate(personId, source, sourceId));
 }
 
 /** Removes one of the person's photos from the photo picker. */

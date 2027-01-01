@@ -75,35 +75,6 @@ export interface RemoteImageAdapter {
 
 export const systemClock: Clock = { now: () => new Date() };
 
-/** A freely licensed photo of a person, found on a photo site, not yet in Voter. */
-export interface PhotoCandidate {
-  /** Which site it's from, e.g. "commons" or "flickr". */
-  source: string;
-  /** The site's own id for it, unique per source. */
-  sourceId: string;
-  /** The original image: how Voter recognises a photo it already has. */
-  url: string;
-  /** A large version (about 1280 px) to crop the card photo from. */
-  imageUrl: string;
-  /** A small version (about 500 px) for the picker grid. */
-  previewUrl: string;
-  width: number;
-  height: number;
-  /** ISO date it was taken, when the site knows. */
-  takenAt: string | null;
-  title: string;
-  author: string;
-  licence: { name: string; url: string | null };
-  /** The photo's page on its site, credited and kept for takedowns. */
-  pageUrl: string;
-}
-
-/** Finds a person's photos on one photo site. Throws when the site is down or busy. */
-export interface PhotoCandidateSource {
-  name: string;
-  candidates(person: { wikidataId: string; name: string }): Promise<PhotoCandidate[]>;
-}
-
 /** Fractions of the image (0 to 1): where a card is cut from it. */
 export interface CropBox {
   x: number;

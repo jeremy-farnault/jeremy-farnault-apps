@@ -18,7 +18,6 @@ import {
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { normaliseCrop } from "../lib/crop";
-import { allowedLicence, rankCandidates } from "../lib/photo-rank";
 import { isWikimediaPhoto, photoUrl } from "../lib/photo-url";
 import { YOUR_TOP_MIN_PEOPLE } from "../lib/your-top";
 import { INITIAL_RATING, type Rating, rateVote } from "../rating/glicko2";
@@ -28,8 +27,6 @@ import type {
   FamousPerson,
   FamousQuery,
   ImageAdapter,
-  PhotoCandidate,
-  PhotoCandidateSource,
   PhotoStore,
   RemoteImageAdapter,
   SafetyCheckAdapter,
@@ -48,7 +45,6 @@ const {
   pool,
   report,
   setting,
-  turnedDownCandidate,
   sharedTop,
   skip,
   uploadBan,
@@ -67,9 +63,7 @@ export interface VoterServiceDeps {
   photoStore: PhotoStore;
   /** Downloads Wikimedia photos, so Voter serves its own copies. */
   remoteImages: RemoteImageAdapter;
-  /** Photo sites the admin's photo picker searches, asked in parallel. */
-  photoSources: PhotoCandidateSource[];
-  /** Cuts and resizes picked photos to card size. */
+  /** Cuts and resizes the admin's photos to card size. */
   images: ImageAdapter;
   /** Defaults to Math.random; tests may pin it. */
   random?: () => number;
@@ -247,20 +241,6 @@ export const ADD_PEOPLE_MAX = 25;
 /** How long a famous-people list from Wikidata is kept (ms). */
 const FAMOUS_LIST_MS = 60 * 60 * 1000;
 
-/** A person with fewer live photos than this shows in the admin's photo picker list. */
-export const PHOTOS_WANTED = 3;
-
-/** Image hosts the photo picker may fetch from. */
-const PHOTO_SITE_HOSTS = new Set(["upload.wikimedia.org", "live.staticflickr.com"]);
-export function isPhotoSiteImage(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.protocol === "https:" && PHOTO_SITE_HOSTS.has(u.hostname);
-  } catch {
-    return false;
-  }
-}
-
 /** Votes needed between two people before their head-to-head shows on a person page. */
 export const MIN_MATCHUP_VOTES = 2;
 
@@ -336,7 +316,6 @@ export function createVoterService({
   safetyCheck,
   photoStore,
   remoteImages,
-  photoSources,
   images,
   random = Math.random,
   leaderboardCacheSeconds = 0,
@@ -1808,126 +1787,75 @@ export function createVoterService({
     },
 
     /**
-     * People whose photos need work, fewest live photos first: those with fewer than
-     * PHOTOS_WANTED, or whose photos are all still on Wikimedia.
+     * Every approved person with their live photos' count, fewest first: the admin's photo
+     * list.
      */
-    async peopleNeedingPhotos() {
+    async peoplePhotoCounts() {
       const rows = await db
-        .select({ personId: person.id, name: person.name, url: photo.url })
+        .select({
+          personId: person.id,
+          name: person.name,
+          livePhotos: sql<number>`count(${photo.id})::int`,
+        })
         .from(person)
         .leftJoin(photo, and(eq(photo.personId, person.id), eq(photo.status, "live")))
-        .where(eq(person.status, "approved"));
-      const byPerson = new Map<string, { personId: string; name: string; urls: string[] }>();
-      for (const r of rows) {
-        const entry_ = byPerson.get(r.personId) ?? { personId: r.personId, name: r.name, urls: [] };
-        if (r.url) entry_.urls.push(r.url);
-        byPerson.set(r.personId, entry_);
-      }
-      return [...byPerson.values()]
-        .map((p) => ({
-          personId: p.personId,
-          name: p.name,
-          livePhotos: p.urls.length,
-          onlyOnWikimedia: p.urls.length > 0 && p.urls.every(isWikimediaPhoto),
-        }))
-        .filter((p) => p.livePhotos < PHOTOS_WANTED || p.onlyOnWikimedia)
-        .sort((a, b) => a.livePhotos - b.livePhotos || a.name.localeCompare(b.name));
+        .where(eq(person.status, "approved"))
+        .groupBy(person.id, person.name);
+      return rows.sort((a, b) => a.livePhotos - b.livePhotos || a.name.localeCompare(b.name));
     },
 
     /**
-     * A person's photo candidates from every photo site, freely licensed only, minus photos
-     * Voter already has, best first. A site that fails is named in `failures`; the others'
-     * candidates still come back.
+     * The admin adds a photo of a person: cut to card size (from the crop box when given),
+     * safety-checked, stored, live at once, with no per-person limit. With `replaces`, that
+     * photo is removed once the new one is saved.
      */
-    async photoCandidates(personId: string) {
-      const [found] = await db
-        .select({ name: person.name, wikidataId: person.wikidataId })
-        .from(person)
-        .where(eq(person.id, personId));
-      if (!found) throw new VoterError("unknown_person", "No such person");
-      const [results, have, turnedDown] = await Promise.all([
-        Promise.allSettled(photoSources.map((s) => s.candidates(found))),
-        db
-          .select({ url: photo.url, originalUrl: photo.originalUrl, source: photo.source })
-          .from(photo)
-          .where(eq(photo.personId, personId)),
-        db
-          .select({ source: turnedDownCandidate.source, sourceId: turnedDownCandidate.sourceId })
-          .from(turnedDownCandidate)
-          .where(eq(turnedDownCandidate.personId, personId)),
-      ]);
-      // Every photo Voter has of them, removed ones included, so a removed photo isn't offered back.
-      const known = new Set(have.flatMap((p) => [p.url, p.originalUrl, p.source]).filter(Boolean));
-      const refused = new Set(turnedDown.map((t) => `${t.source}:${t.sourceId}`));
-      const failures = photoSources.flatMap((s, i) =>
-        results[i]?.status === "rejected" ? [s.name] : []
-      );
-      const all = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-      const fresh = all.filter(
-        (c) =>
-          allowedLicence(c.licence.name) &&
-          !known.has(c.url) &&
-          !known.has(c.pageUrl) &&
-          !refused.has(`${c.source}:${c.sourceId}`)
-      );
-      return { candidates: rankCandidates(fresh, clock.now()).slice(0, 24), failures };
-    },
-
-    /**
-     * Keeps a candidate as a live photo: fetched, cut to card size (from the crop box when
-     * given), safety-checked, stored in Voter's storage, credited with its author, licence
-     * and page. Checks the licence and the image's site again, since the browser sends it.
-     */
-    async keepCandidate(personId: string, candidate: PhotoCandidate, crop?: CropBox) {
+    async adminAddPhoto({
+      personId,
+      image,
+      contentType,
+      credit,
+      source = null,
+      crop,
+      replaces,
+    }: {
+      personId: string;
+      image: Uint8Array;
+      contentType: string;
+      credit: string;
+      source?: string | null;
+      crop?: CropBox | undefined;
+      replaces?: string | undefined;
+    }) {
       const [found] = await db
         .select({ id: person.id })
         .from(person)
         .where(and(eq(person.id, personId), eq(person.status, "approved")));
       if (!found) throw new VoterError("unknown_person", "No such person");
-      if (!allowedLicence(candidate.licence.name)) {
-        throw new VoterError("licence", "That photo's licence doesn't allow reuse");
+      if (replaces) {
+        const [old] = await db
+          .select({ id: photo.id })
+          .from(photo)
+          .where(and(eq(photo.id, replaces), eq(photo.personId, personId)));
+        if (!old) throw new VoterError("unknown_report", "No such photo");
       }
-      if (!isPhotoSiteImage(candidate.imageUrl)) {
-        throw new VoterError("invalid_photo", "That photo isn't from a known photo site");
-      }
-      const [dup] = await db
-        .select({ id: photo.id })
-        .from(photo)
-        .where(
-          and(
-            eq(photo.personId, personId),
-            or(eq(photo.originalUrl, candidate.url), eq(photo.source, candidate.pageUrl))
-          )
-        );
-      if (dup) throw new VoterError("duplicate", "Voter already has that photo");
-
-      const fetched = await remoteImages.fetch(candidate.imageUrl);
       // The crop comes from the browser: kept inside the photo, or dropped if it's nonsense.
-      const card = await images.toCard(fetched.image, (crop && normaliseCrop(crop)) ?? undefined);
+      const card = await images.toCard(image, (crop && normaliseCrop(crop)) ?? undefined);
       const verdict = await safetyCheck.check(card.image);
       if (!verdict.ok) throw new VoterError("unsafe_photo", verdict.reason);
-      const url = await photoStore.put(card.image, card.contentType, candidate.source);
+      const url = await photoStore.put(card.image, card.contentType, "admin");
       const [saved] = await db
         .insert(photo)
         .values({
           personId,
           url,
-          credit: `${candidate.author}, ${candidate.licence.name}`,
-          source: candidate.pageUrl,
-          originalUrl: candidate.url,
+          credit: credit.trim(),
+          source: source?.trim() || null,
           createdAt: clock.now(),
         })
         .returning({ id: photo.id, url: photo.url });
+      if (replaces) await this.removePhoto(replaces);
       boards.clear();
       return saved;
-    },
-
-    /** Turns a photo candidate down: it's never offered for this person again. */
-    async turnDownCandidate(personId: string, source: string, sourceId: string) {
-      await db
-        .insert(turnedDownCandidate)
-        .values({ personId, source, sourceId, createdAt: clock.now() })
-        .onConflictDoNothing();
     },
 
     /**

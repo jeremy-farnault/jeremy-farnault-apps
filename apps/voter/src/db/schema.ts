@@ -220,21 +220,6 @@ export const uploadBan = pgTable("upload_ban", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-/** Photo candidates the admin turned down for a person: never offered for them again. */
-export const turnedDownCandidate = pgTable(
-  "turned_down_candidate",
-  {
-    personId: uuid("person_id")
-      .notNull()
-      .references(() => person.id, { onDelete: "cascade" }),
-    // The photo site, and its own id for the photo.
-    source: text("source").notNull(),
-    sourceId: text("source_id").notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (table) => [primaryKey({ columns: [table.personId, table.source, table.sourceId] })]
-);
-
 /** Settings the admin changes at runtime, by key. */
 export const setting = pgTable("setting", {
   key: text("key").primaryKey(),
