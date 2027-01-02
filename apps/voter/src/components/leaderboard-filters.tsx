@@ -9,17 +9,12 @@ import { BottomSheet } from "./bottom-sheet";
 const ALL = "";
 
 /**
- * Country, occupation and living-only behind one 'Filter' button showing how many are on.
+ * Country and living-only behind one 'Filter' button showing how many are on (job groups are
+ * chips on the page). An old link's raw occupation still counts, so Clear removes it.
  * Kept in the URL, so a filtered board can still be shared. Native selects, since the shared
  * Select opens in a portal that would sit behind the sheet (and phones show their own picker).
  */
-export function LeaderboardFilters({
-  countries,
-  occupations,
-}: {
-  countries: string[];
-  occupations: string[];
-}) {
+export function LeaderboardFilters({ countries }: { countries: string[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -56,36 +51,23 @@ export function LeaderboardFilters({
         )}
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Filter the ranking">
-        <label className="flex flex-col gap-1.5 text-sm text-(--text-muted)">
-          Country
-          <select
-            value={country}
-            onChange={(e) => set("country", e.target.value)}
-            className={select}
-          >
-            <option value={ALL}>All countries</option>
-            {countries.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm text-(--text-muted)">
-          Occupation
-          <select
-            value={occupation}
-            onChange={(e) => set("occupation", e.target.value)}
-            className={select}
-          >
-            <option value={ALL}>All occupations</option>
-            {occupations.map((o) => (
-              <option key={o} value={o}>
-                {o.charAt(0).toUpperCase() + o.slice(1)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {countries.length > 0 && (
+          <label className="flex flex-col gap-1.5 text-sm text-(--text-muted)">
+            Country
+            <select
+              value={country}
+              onChange={(e) => set("country", e.target.value)}
+              className={select}
+            >
+              <option value={ALL}>All countries</option>
+              {countries.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Switch
           label="Living only"
           checked={living}
@@ -95,8 +77,13 @@ export function LeaderboardFilters({
           <button
             type="button"
             onClick={() => {
-              const pool = params.get("pool");
-              router.push(pool ? `${pathname}?pool=${encodeURIComponent(pool)}` : pathname);
+              // The pool and job group stay: they're chosen on the page, not here.
+              const next = new URLSearchParams();
+              for (const key of ["pool", "job"]) {
+                const value = params.get(key);
+                if (value) next.set(key, value);
+              }
+              router.push(next.size > 0 ? `${pathname}?${next.toString()}` : pathname);
             }}
             className="self-start text-sm font-medium text-(--primary) hover:underline"
           >

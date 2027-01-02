@@ -84,13 +84,51 @@ describe("Filters", () => {
     ]);
   });
 
-  it("lists the countries and occupations to filter by", async () => {
+  it("lists the job groups people are in, and only countries with a few people", async () => {
     const { service } = await setup();
+    await seed(service, [
+      seedPerson(5, { countries: ["France"], occupations: ["fashion model"] }),
+      seedPerson(6, { countries: ["Japan"], occupations: ["politician"] }),
+    ]);
 
     await expect(service.filterOptions("mixed")).resolves.toEqual({
-      countries: ["Australia", "France"],
-      occupations: ["actor", "athlete", "singer"],
+      // France has three people; Australia two, Japan one.
+      countries: ["France"],
+      jobs: ["actor", "singer", "model", "athlete"],
     });
+  });
+
+  it("filters by job group, over the same ranking", async () => {
+    const { service } = await setup();
+
+    // Person 2 is an actor and a singer: in both tops.
+    expect(names(await service.leaderboard("mixed", { job: "actor" }))).toEqual([
+      "1. Person 1",
+      "2. Person 2",
+    ]);
+    expect(names(await service.leaderboard("mixed", { job: "singer" }))).toEqual([
+      "1. Person 2",
+      "2. Person 3",
+    ]);
+    expect(
+      names(await service.leaderboard("mixed", { job: "athlete", country: "Australia" }))
+    ).toEqual(["1. Person 4"]);
+    const all = await service.leaderboard("mixed");
+    const actors = await service.leaderboard("mixed", { job: "actor" });
+    expect(actors.map((r) => r.rating)).toEqual(all.slice(0, 2).map((r) => r.rating));
+  });
+
+  it("groups Wikidata's specific occupations with the rest", async () => {
+    const { service, db, ids } = await setup();
+    const [p7 = ""] = await seed(service, [
+      seedPerson(7, { countries: ["France"], occupations: ["television actress"] }),
+    ]);
+    // On the board once they have a vote.
+    await castTestVote(service, db, "mixed", p7, ids[3] ?? "");
+
+    const actors = await service.leaderboard("mixed", { job: "actor" });
+
+    expect(actors.map((r) => r.name)).toContain("Person 7");
   });
 
   it("can match living people only", async () => {

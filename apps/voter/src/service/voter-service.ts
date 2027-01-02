@@ -18,6 +18,7 @@ import {
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { normaliseCrop } from "../lib/crop";
+import { JOB_GROUPS, type JobGroup, jobGroupsOf } from "../lib/job-groups";
 import { isWikimediaPhoto, photoUrl } from "../lib/photo-url";
 import { YOUR_TOP_MIN_PEOPLE } from "../lib/your-top";
 import { INITIAL_RATING, type Rating, rateVote } from "../rating/glicko2";
@@ -174,6 +175,9 @@ export interface PersonPage {
 /** Narrows a leaderboard; positions are re-numbered within what's left. */
 export interface LeaderboardFilters {
   country?: string;
+  /** A job group: see JOB_GROUPS. */
+  job?: JobGroup;
+  /** A raw Wikidata occupation: kept so old links still open. */
   occupation?: string;
   /** true: only people with no death date. */
   living?: boolean;
@@ -234,6 +238,15 @@ export interface YourTop {
   votes: number;
   /** Best first, at most 10; empty while fewer than YOUR_TOP_MIN_PEOPLE people have votes. */
   people: { rank: number; personId: string; name: string; photoUrl: string | null }[];
+}
+
+/** A country needs this many people in a pool to show in the leaderboard's filter. */
+const COUNTRY_MIN_PEOPLE = 3;
+
+function countBy(values: string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return counts;
 }
 
 /** The most people the admin adds from the famous list in one go. */
@@ -578,7 +591,7 @@ export function createVoterService({
     before: Record<string, number>;
     /** There's a snapshot at least a week old, so trends mean something. */
     trendsReady: boolean;
-    options: { countries: string[]; occupations: string[] };
+    options: { countries: string[]; jobs: JobGroup[] };
   }
   // Famous-people lists from Wikidata, by filters: slow to build, so kept an hour.
   const famousLists = new Map<string, { at: number; people: FamousPerson[] }>();
@@ -640,8 +653,15 @@ export function createVoterService({
       before: snapshots[0]?.positions ?? {},
       trendsReady: snapshots[0] !== undefined && snapshots[0].takenAt <= weekAgo,
       options: {
-        countries: sorted(everyone.flatMap((p) => p.countries)),
-        occupations: sorted(everyone.flatMap((p) => p.occupations)),
+        // Only countries with a few people: a top of one isn't a top.
+        countries: sorted(
+          [...countBy(everyone.flatMap((p) => [...new Set(p.countries)]))]
+            .filter(([, n]) => n >= COUNTRY_MIN_PEOPLE)
+            .map(([c]) => c)
+        ),
+        jobs: JOB_GROUPS.map((g) => g.slug).filter((slug) =>
+          everyone.some((p) => jobGroupsOf(p.occupations).includes(slug))
+        ),
       },
     };
   }
@@ -1474,6 +1494,7 @@ export function createVoterService({
     ): Promise<LeaderboardRow[]> {
       const { ranked, covers, before } = await board(poolSlug);
       const rows = ranked
+        .filter((r) => !filters.job || jobGroupsOf(r.occupations).includes(filters.job))
         .filter((r) =>
           matchesRule(
             { ...r, gender: null },
