@@ -1,6 +1,7 @@
 "use server";
 
 import { isAdmin } from "@/lib/auth-guards";
+import { type JobGroup, isJobGroup } from "@/lib/job-groups";
 import { type PersonEdits, voterService } from "@/service";
 import { VoterError } from "@/service/errors";
 import type { PoolRule } from "@/service/pools";
@@ -137,5 +138,34 @@ export async function addFamousPeopleAction(wikidataIds: string[]): Promise<AddP
   } catch (error) {
     if (error instanceof VoterError) return { ok: false, message: error.message };
     throw error;
+  }
+}
+
+export type BulkBatchResult =
+  | { ok: true; found: number; added: number; withPhoto: number; skipped: number }
+  | { ok: false; message: string };
+
+/** Runs one batch of the bulk add: one gender and one job group. */
+export async function bulkAddBatchAction(
+  gender: "female" | "male",
+  job: JobGroup,
+  limit: number
+): Promise<BulkBatchResult> {
+  if (!(await isAdmin())) return { ok: false, message: "Admins only" };
+  if (!isJobGroup(job) || (gender !== "female" && gender !== "male")) {
+    return { ok: false, message: "Unknown batch" };
+  }
+  try {
+    const result = await voterService().bulkAddBatch({ gender, job, limit });
+    revalidatePath("/admin");
+    return {
+      ok: true,
+      found: result.found,
+      added: result.added.length,
+      withPhoto: result.added.filter((a) => a.hasPhoto).length,
+      skipped: result.skipped.length,
+    };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "It failed" };
   }
 }

@@ -58,3 +58,8 @@ export function jobGroupsOf(occupations: string[]): JobGroup[] {
     (g.slug === "athlete" ? sporting : lower).some((o) => g.labels.test(o))
   ).map((g) => g.slug);
 }
+
+/** The Wikidata occupation ids a job group's famous-people query asks for. */
+export function jobGroupOccupations(slug: JobGroup): readonly string[] {
+  return JOB_GROUPS.find((g) => g.slug === slug)?.occupationIds ?? [];
+}

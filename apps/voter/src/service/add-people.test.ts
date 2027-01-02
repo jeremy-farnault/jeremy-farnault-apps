@@ -31,11 +31,11 @@ describe("Adding famous people", () => {
     await seed(service, [seedPerson(1)]);
     await db.insert(person).values({ wikidataId: "Q903", name: "Rejected", status: "rejected" });
 
-    const list = await service.famousPeople({ gender: "female", occupation: "Q33999" });
+    const list = await service.famousPeople({ gender: "female", job: "actor" });
 
     expect(list.map((p) => p.wikidataId)).toEqual(["Q900"]);
     // Asked once, then kept.
-    await service.famousPeople({ gender: "female", occupation: "Q33999" });
+    await service.famousPeople({ gender: "female", job: "actor" });
     expect(wikidata.famousQueries).toHaveLength(1);
   });
 
@@ -110,15 +110,15 @@ describe("Adding famous people", () => {
   it("builds the Wikidata query from checked ids only", () => {
     const query = famousPeopleQuery({
       gender: "male",
-      occupation: "Q33999",
+      occupations: ["Q33999", "Q10800557"],
       country: "Q142",
       limit: 50,
     });
-    expect(query).toContain("wdt:P106 wd:Q33999");
+    expect(query).toContain("VALUES ?occ { wd:Q33999 wd:Q10800557 }");
     expect(query).toContain("wdt:P27 wd:Q142");
     expect(query).toContain("LIMIT 50");
     expect(() =>
-      famousPeopleQuery({ gender: "male", occupation: "Q1 } DELETE {", limit: 5 })
+      famousPeopleQuery({ gender: "male", occupations: ["Q1 } DELETE {"], limit: 5 })
     ).toThrow();
   });
 });

@@ -18,6 +18,7 @@ const PROPERTY = {
   occupation: "P106",
   birth: "P569",
   death: "P570",
+  image: "P18",
 } as const;
 
 interface Claim {
@@ -35,10 +36,20 @@ async function call<T>(params: Record<string, string>): Promise<T> {
   for (const [k, v] of Object.entries({ ...params, format: "json", origin: "*" })) {
     url.searchParams.set(k, v);
   }
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
-  if (!response.ok) throw new Error(`Wikidata answered ${response.status}`);
-  return (await response.json()) as T;
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    const wait = BACKOFF_MS[attempt];
+    // Wikimedia throttles bursts: wait and ask again.
+    if (response.status === 429 && wait !== undefined) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      continue;
+    }
+    if (!response.ok) throw new Error(`Wikidata answered ${response.status}`);
+    return (await response.json()) as T;
+  }
 }
+
+const BACKOFF_MS = [2000, 5000];
 
 function entityIds(entity: Entity, property: string): string[] {
   return (entity.claims?.[property] ?? []).flatMap((claim) => {
@@ -70,18 +81,23 @@ const QID = /^Q\d+$/;
 const MIN_SITELINKS = 40;
 
 /** The SPARQL for a list of famous people. Ids are checked, never pasted in unchecked. */
-export function famousPeopleQuery({ gender, occupation, country, limit }: FamousQuery): string {
-  if (!QID.test(occupation) || (country !== undefined && !QID.test(country))) {
-    throw new Error("Occupation and country must be Wikidata ids");
+export function famousPeopleQuery({ gender, occupations, country, limit }: FamousQuery): string {
+  if (
+    occupations.length === 0 ||
+    !occupations.every((o) => QID.test(o)) ||
+    (country !== undefined && !QID.test(country))
+  ) {
+    throw new Error("Occupations and country must be Wikidata ids");
   }
   const rows = Math.max(1, Math.min(200, Math.floor(limit)));
   // Starting from the sitelink count (a range the engine can scan) keeps the query fast.
-  return `SELECT ?p ?pLabel ?pDescription ?links ?birth WHERE {
+  return `SELECT DISTINCT ?p ?pLabel ?pDescription ?links ?birth WHERE {
   ?p wikibase:sitelinks ?links. hint:Prior hint:rangeSafe true. FILTER(?links >= ${MIN_SITELINKS})
-  ?p wdt:P106 wd:${occupation}; wdt:P21 wd:${GENDER[gender]};${country ? ` wdt:P27 wd:${country};` : ""} wdt:P31 wd:Q5; wdt:P569 ?birth.
+  VALUES ?occ { ${occupations.map((o) => `wd:${o}`).join(" ")} }
+  ?p wdt:P106 ?occ; wdt:P21 wd:${GENDER[gender]};${country ? ` wdt:P27 wd:${country};` : ""} wdt:P31 wd:Q5; wdt:P569 ?birth.
   FILTER(?birth >= "1950-01-01"^^xsd:dateTime)
   FILTER NOT EXISTS { ?p wdt:P570 [] }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 } ORDER BY DESC(?links) LIMIT ${rows}`;
 }
 
@@ -131,43 +147,55 @@ export const wikidataApi: WikidataAdapter = {
   },
 
   async getPerson(wikidataId) {
-    if (!/^Q\d+$/.test(wikidataId)) return null;
-    const { entities } = await call<{ entities: Record<string, Entity> }>({
-      action: "wbgetentities",
-      ids: wikidataId,
-      props: "labels|claims",
-      languages: "en|mul",
-    });
-    const entity = entities[wikidataId];
-    if (!entity || entity.missing !== undefined) return null;
+    return (await wikidataApi.getPeople([wikidataId]))[0] ?? null;
+  },
 
-    const gender = entityIds(entity, PROPERTY.gender);
-    const countries = entityIds(entity, PROPERTY.citizenship);
-    const occupations = entityIds(entity, PROPERTY.occupation);
-    const referenced = [...new Set([...gender, ...countries, ...occupations])];
+  async getPeople(wikidataIds) {
+    const ids = [...new Set(wikidataIds.filter((id) => QID.test(id)))];
     // wbgetentities takes at most 50 ids per call.
-    const labels: Record<string, Entity> = {};
-    for (let i = 0; i < referenced.length; i += 50) {
-      const batch = await call<{ entities: Record<string, Entity> }>({
-        action: "wbgetentities",
-        ids: referenced.slice(i, i + 50).join("|"),
-        props: "labels",
-        languages: "en|mul",
-      });
-      Object.assign(labels, batch.entities);
-    }
-    const names = (ids: string[]) => ids.flatMap((id) => label(labels[id]) ?? []);
-
-    const person: WikidataPerson = {
-      wikidataId,
-      name: label(entity) ?? wikidataId,
-      isHuman: entityIds(entity, PROPERTY.instanceOf).includes(HUMAN),
-      gender: names(gender)[0]?.toLowerCase() ?? null,
-      countries: names(countries),
-      occupations: names(occupations),
-      birthDate: isoDate(entity, PROPERTY.birth),
-      deathDate: isoDate(entity, PROPERTY.death),
+    const fetchEntities = async (list: string[], props: string) => {
+      const found: Record<string, Entity> = {};
+      for (let i = 0; i < list.length; i += 50) {
+        const batch = await call<{ entities: Record<string, Entity> }>({
+          action: "wbgetentities",
+          ids: list.slice(i, i + 50).join("|"),
+          props,
+          languages: "en|mul",
+        });
+        Object.assign(found, batch.entities);
+      }
+      return found;
     };
-    return person;
+    const entities = await fetchEntities(ids, "labels|claims");
+    const people = ids.flatMap((id) => {
+      const entity = entities[id];
+      return entity && entity.missing === undefined ? [{ id, entity }] : [];
+    });
+    // The genders, countries and occupations they refer to, named in one go.
+    const referenced = [
+      ...new Set(
+        people.flatMap(({ entity }) => [
+          ...entityIds(entity, PROPERTY.gender),
+          ...entityIds(entity, PROPERTY.citizenship),
+          ...entityIds(entity, PROPERTY.occupation),
+        ])
+      ),
+    ];
+    const labels = await fetchEntities(referenced, "labels");
+    const names = (list: string[]) => list.flatMap((id) => label(labels[id]) ?? []);
+    return people.map(({ id, entity }): WikidataPerson => {
+      const image = entity.claims?.[PROPERTY.image]?.[0]?.mainsnak?.datavalue?.value;
+      return {
+        wikidataId: id,
+        name: label(entity) ?? id,
+        isHuman: entityIds(entity, PROPERTY.instanceOf).includes(HUMAN),
+        gender: names(entityIds(entity, PROPERTY.gender))[0]?.toLowerCase() ?? null,
+        countries: names(entityIds(entity, PROPERTY.citizenship)),
+        occupations: names(entityIds(entity, PROPERTY.occupation)),
+        birthDate: isoDate(entity, PROPERTY.birth),
+        deathDate: isoDate(entity, PROPERTY.death),
+        image: typeof image === "string" ? image : null,
+      };
+    });
   },
 };

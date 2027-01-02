@@ -18,12 +18,13 @@ import {
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "../db/schema";
 import { normaliseCrop } from "../lib/crop";
-import { JOB_GROUPS, type JobGroup, jobGroupsOf } from "../lib/job-groups";
+import { JOB_GROUPS, type JobGroup, jobGroupOccupations, jobGroupsOf } from "../lib/job-groups";
 import { isWikimediaPhoto, photoUrl } from "../lib/photo-url";
 import { YOUR_TOP_MIN_PEOPLE } from "../lib/your-top";
 import { INITIAL_RATING, type Rating, rateVote } from "../rating/glicko2";
 import type {
   Clock,
+  CommonsAdapter,
   CropBox,
   FamousPerson,
   FamousQuery,
@@ -32,6 +33,7 @@ import type {
   RemoteImageAdapter,
   SafetyCheckAdapter,
   WikidataAdapter,
+  WikidataPerson,
 } from "./adapters";
 import { VoterError } from "./errors";
 import { pairKey, photoWeight, pickPair, weightedPick } from "./matchmaking";
@@ -64,6 +66,8 @@ export interface VoterServiceDeps {
   photoStore: PhotoStore;
   /** Downloads Wikimedia photos, so Voter serves its own copies. */
   remoteImages: RemoteImageAdapter;
+  /** Reads photo credits from Wikimedia Commons, for people added from Wikidata. */
+  commons: CommonsAdapter;
   /** Cuts and resizes the admin's photos to card size. */
   images: ImageAdapter;
   /** Defaults to Math.random; tests may pin it. */
@@ -249,6 +253,9 @@ function countBy(values: string[]): Map<string, number> {
   return counts;
 }
 
+/** The most people one bulk-add batch adds. */
+export const BULK_BATCH_MAX = 200;
+
 /** The most people the admin adds from the famous list in one go. */
 export const ADD_PEOPLE_MAX = 25;
 /** How long a famous-people list from Wikidata is kept (ms). */
@@ -329,6 +336,7 @@ export function createVoterService({
   safetyCheck,
   photoStore,
   remoteImages,
+  commons,
   images,
   random = Math.random,
   leaderboardCacheSeconds = 0,
@@ -593,6 +601,79 @@ export function createVoterService({
     trendsReady: boolean;
     options: { countries: string[]; jobs: JobGroup[] };
   }
+  /**
+   * Adds Wikidata people Voter doesn't have: humans shown to be adults, approved, in their
+   * pools, each with their main Wikidata photo (credited from Commons) pending until copied.
+   * Everyone else is skipped, with the reason.
+   */
+  async function addFromWikidata(wikidataIds: string[]) {
+    const have = new Set(
+      wikidataIds.length === 0
+        ? []
+        : (
+            await db
+              .select({ wikidataId: person.wikidataId })
+              .from(person)
+              .where(inArray(person.wikidataId, wikidataIds))
+          ).map((h) => h.wikidataId)
+    );
+    const skipped: { wikidataId: string; name: string | null; reason: string }[] = [];
+    const wanted = wikidataIds.filter((id) => {
+      if (have.has(id)) skipped.push({ wikidataId: id, name: null, reason: "already in Voter" });
+      return !have.has(id);
+    });
+    const found = new Map((await wikidata.getPeople(wanted)).map((p) => [p.wikidataId, p]));
+    const people: WikidataPerson[] = [];
+    for (const id of wanted) {
+      const p = found.get(id);
+      const reason = !p
+        ? "not on Wikidata"
+        : !p.isHuman
+          ? "not a person"
+          : !p.birthDate
+            ? "no birth date"
+            : !isAdult(p.birthDate, clock.now())
+              ? "under 18"
+              : null;
+      if (!p || reason)
+        skipped.push({ wikidataId: id, name: p?.name ?? null, reason: reason ?? "" });
+      else people.push(p);
+    }
+    const files = people.flatMap((p) => (p.image ? [p.image] : []));
+    const photos = files.length > 0 ? await commons.photos(files) : new Map();
+    const fresh: SeedPerson[] = people.map((p) => {
+      const found_ = p.image ? photos.get(p.image) : undefined;
+      return {
+        wikidataId: p.wikidataId,
+        name: p.name,
+        gender: p.gender,
+        countries: p.countries,
+        occupations: p.occupations,
+        birthDate: p.birthDate,
+        deathDate: p.deathDate,
+        photos: found_
+          ? [
+              {
+                url: found_.url,
+                credit: `${found_.author}, ${found_.licence}`,
+                source: found_.pageUrl,
+              },
+            ]
+          : [],
+      };
+    });
+    const saved = await service.seedPeople(fresh, { copyNow: false });
+    const names = new Map(fresh.map((f) => [f.wikidataId, f]));
+    return {
+      added: saved.map((s) => ({
+        personId: s.personId,
+        name: names.get(s.wikidataId)?.name ?? "",
+        hasPhoto: (names.get(s.wikidataId)?.photos.length ?? 0) > 0,
+      })),
+      skipped,
+    };
+  }
+
   // Famous-people lists from Wikidata, by filters: slow to build, so kept an hour.
   const famousLists = new Map<string, { at: number; people: FamousPerson[] }>();
   const boards = new Map<string, { at: number; board: Promise<Board> }>();
@@ -800,7 +881,7 @@ export function createVoterService({
     `);
   }
 
-  return {
+  const service = {
     /** Whether Voter's database answers. */
     async health() {
       await db.execute(sql`select 1`);
@@ -811,7 +892,11 @@ export function createVoterService({
      * Adds people the admin picked, approved and with live photos. Running it again with the
      * same people adds only the new photos. Returns each person's id.
      */
-    async seedPeople(people: SeedPerson[]) {
+    /**
+     * Seeds people, approved. With `copyNow: false`, their Wikimedia photos wait as pending
+     * for "Copy photos" instead of being copied here: a large batch would be throttled.
+     */
+    async seedPeople(people: SeedPerson[], { copyNow = true }: { copyNow?: boolean } = {}) {
       await ensurePools();
       const ids: { wikidataId: string; personId: string }[] = [];
       for (const p of people) {
@@ -849,6 +934,15 @@ export function createVoterService({
             reason: string | null;
           }[] = [];
           for (const ph of fresh) {
+            if (isWikimediaPhoto(ph.url) && !copyNow) {
+              copied.push({
+                url: ph.url,
+                originalUrl: null,
+                status: "pending" as const,
+                reason: "Waiting to be copied",
+              });
+              continue;
+            }
             if (!isWikimediaPhoto(ph.url)) {
               copied.push({
                 url: ph.url,
@@ -1883,13 +1977,22 @@ export function createVoterService({
      * Famous people Voter doesn't have yet (in any status), for the admin to add: adults only,
      * best known first. Lists are kept an hour, since Wikidata takes a while to build one.
      */
-    async famousPeople(query: Omit<FamousQuery, "limit">) {
-      const key = JSON.stringify([query.gender, query.occupation, query.country ?? null]);
+    async famousPeople(query: {
+      gender: "female" | "male";
+      job: JobGroup;
+      country?: string | undefined;
+    }) {
+      const key = JSON.stringify([query.gender, query.job, query.country ?? null]);
       const cached = famousLists.get(key);
       let list: FamousPerson[];
       if (cached && cached.at > clock.now().getTime() - FAMOUS_LIST_MS) list = cached.people;
       else {
-        list = await wikidata.famousPeople({ ...query, limit: 150 });
+        list = await wikidata.famousPeople({
+          gender: query.gender,
+          occupations: jobGroupOccupations(query.job),
+          country: query.country,
+          limit: 150,
+        });
         famousLists.set(key, { at: clock.now().getTime(), people: list });
       }
       const ids = list.map((p) => p.wikidataId);
@@ -1908,63 +2011,38 @@ export function createVoterService({
     },
 
     /**
-     * Adds people from the famous list, approved, in their pools, with no photo yet: they stay
-     * out of matchups until the admin keeps one in the photo picker. Each is checked again
-     * on Wikidata (a human, shown to be an adult, not already in Voter).
+     * Adds people from the famous list: checked again on Wikidata, approved, in their pools,
+     * each with their Wikidata photo waiting to be copied.
      */
     async addFamousPeople(wikidataIds: string[]) {
       const unique = [...new Set(wikidataIds)];
       if (unique.length > ADD_PEOPLE_MAX) {
         throw new VoterError("rate_limited", `Add at most ${ADD_PEOPLE_MAX} people at a time`);
       }
-      const have = new Set(
-        unique.length === 0
-          ? []
-          : (
-              await db
-                .select({ wikidataId: person.wikidataId })
-                .from(person)
-                .where(inArray(person.wikidataId, unique))
-            ).map((h) => h.wikidataId)
-      );
-      const skipped: { wikidataId: string; name: string | null; reason: string }[] = [];
-      const fresh: SeedPerson[] = [];
-      for (const id of unique) {
-        if (have.has(id)) {
-          skipped.push({ wikidataId: id, name: null, reason: "already in Voter" });
-          continue;
-        }
-        const found = await wikidata.getPerson(id);
-        const reason = !found
-          ? "not on Wikidata"
-          : !found.isHuman
-            ? "not a person"
-            : !found.birthDate
-              ? "no birth date"
-              : !isAdult(found.birthDate, clock.now())
-                ? "under 18"
-                : null;
-        if (!found || reason) {
-          skipped.push({ wikidataId: id, name: found?.name ?? null, reason: reason ?? "" });
-          continue;
-        }
-        fresh.push({
-          wikidataId: found.wikidataId,
-          name: found.name,
-          gender: found.gender,
-          countries: found.countries,
-          occupations: found.occupations,
-          birthDate: found.birthDate,
-          deathDate: found.deathDate,
-          photos: [],
-        });
-      }
-      const saved = await this.seedPeople(fresh);
-      const names = new Map(fresh.map((f) => [f.wikidataId, f.name]));
-      return {
-        added: saved.map((s) => ({ personId: s.personId, name: names.get(s.wikidataId) ?? "" })),
-        skipped,
-      };
+      return addFromWikidata(unique);
+    },
+
+    /**
+     * One batch of the bulk add: the best-known people of one gender and job group that Voter
+     * doesn't have, added like the famous list's. Running it again adds nobody new.
+     */
+    async bulkAddBatch({
+      gender,
+      job,
+      limit,
+    }: {
+      gender: "female" | "male";
+      job: JobGroup;
+      limit: number;
+    }) {
+      const size = Math.max(1, Math.min(BULK_BATCH_MAX, Math.floor(limit)));
+      const famous = await wikidata.famousPeople({
+        gender,
+        occupations: jobGroupOccupations(job),
+        limit: size,
+      });
+      const result = await addFromWikidata(famous.map((f) => f.wikidataId));
+      return { found: famous.length, ...result };
     },
 
     async voteCount(voterId: string) {
@@ -1990,6 +2068,7 @@ export function createVoterService({
       return found ?? null;
     },
   };
+  return service;
 }
 
 export type VoterService = ReturnType<typeof createVoterService>;

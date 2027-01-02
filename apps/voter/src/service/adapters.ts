@@ -11,6 +11,8 @@ export interface Clock {
 export interface WikidataAdapter {
   search(query: string): Promise<WikidataMatch[]>;
   getPerson(wikidataId: string): Promise<WikidataPerson | null>;
+  /** Several people at once (unknown ids left out), in far fewer requests than one each. */
+  getPeople(wikidataIds: string[]): Promise<WikidataPerson[]>;
   /** Living people born 1950 or later matching the filters, best known first. */
   famousPeople(query: FamousQuery): Promise<FamousPerson[]>;
 }
@@ -18,7 +20,8 @@ export interface WikidataAdapter {
 /** Filters for a list of famous people: Wikidata ids (Q…) for the occupation and country. */
 export interface FamousQuery {
   gender: "female" | "male";
-  occupation: string;
+  /** Anyone with one of these occupations. */
+  occupations: readonly string[];
   country?: string | undefined;
   limit: number;
 }
@@ -52,6 +55,8 @@ export interface WikidataPerson {
   /** ISO dates; null when Wikidata doesn't know. */
   birthDate: string | null;
   deathDate: string | null;
+  /** Their main image's file name on Commons, when Wikidata lists one. */
+  image?: string | null;
 }
 
 /** The automated nudity and CSAM check every photo passes before going live. */
@@ -86,4 +91,22 @@ export interface CropBox {
 /** Turns a photo into a card photo: cut to the card's portrait shape and resized. */
 export interface ImageAdapter {
   toCard(image: Uint8Array, crop?: CropBox): Promise<{ image: Uint8Array; contentType: string }>;
+}
+
+/** A photo on Wikimedia Commons, with what its credit needs. */
+export interface CommonsPhoto {
+  /** The file name, as Wikidata gives it. */
+  file: string;
+  /** The original image, which Voter copies to its own storage. */
+  url: string;
+  /** The file's page on Commons. */
+  pageUrl: string;
+  author: string;
+  licence: string;
+}
+
+/** Reads photo details from Wikimedia Commons. */
+export interface CommonsAdapter {
+  /** The files' details, by file name; files Commons doesn't have are left out. */
+  photos(files: string[]): Promise<Map<string, CommonsPhoto>>;
 }

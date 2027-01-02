@@ -5,6 +5,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "../db/schema";
 import type {
   Clock,
+  CommonsAdapter,
+  CommonsPhoto,
   CropBox,
   FamousPerson,
   FamousQuery,
@@ -105,6 +107,7 @@ export function fakeWikidata(
   const famousQueries: FamousQuery[] = [];
   return {
     famousQueries,
+    getPeople: async (ids) => ids.flatMap((id) => people.find((p) => p.wikidataId === id) ?? []),
     famousPeople: async (query) => {
       famousQueries.push(query);
       return famous.slice(0, query.limit);
@@ -175,6 +178,7 @@ export async function testService(overrides: Partial<Omit<VoterServiceDeps, "db"
     safetyCheck: overrides.safetyCheck ?? passingSafetyCheck,
     photoStore: overrides.photoStore ?? fakePhotoStore(),
     remoteImages: overrides.remoteImages ?? fakeRemoteImages(),
+    commons: overrides.commons ?? fakeCommons(),
     images: overrides.images ?? fakeImages(),
     ...(overrides.random && { random: overrides.random }),
     ...(overrides.leaderboardCacheSeconds !== undefined && {
@@ -192,6 +196,15 @@ export function fakeImages(): ImageAdapter & { crops: (CropBox | undefined)[] } 
     async toCard(image, crop) {
       crops.push(crop);
       return { image: new Uint8Array([...image, 9]), contentType: "image/jpeg" };
+    },
+  };
+}
+
+/** Commons with fixed photos by file name; any other file isn't found. */
+export function fakeCommons(photos: CommonsPhoto[] = []): CommonsAdapter {
+  return {
+    async photos(files) {
+      return new Map(photos.filter((p) => files.includes(p.file)).map((p) => [p.file, p]));
     },
   };
 }

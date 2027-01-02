@@ -1,6 +1,8 @@
+import { BulkAdd } from "@/components/bulk-add";
 import { FamousPeopleList } from "@/components/famous-people-list";
 import { isAdmin } from "@/lib/auth-guards";
-import { COUNTRIES, OCCUPATIONS, isCountry, isOccupation } from "@/lib/famous-filters";
+import { COUNTRIES, isCountry } from "@/lib/famous-filters";
+import { JOB_GROUPS, isJobGroup } from "@/lib/job-groups";
 import { voterService } from "@/service";
 import { Button } from "@jf/ui";
 import Link from "next/link";
@@ -21,14 +23,14 @@ export default async function AddPeoplePage({
   if (!(await isAdmin())) notFound();
   const params = await searchParams;
   const gender = params.gender === "male" ? "male" : "female";
-  const occupation = isOccupation(params.occupation ?? "") ? (params.occupation as string) : null;
+  const job = params.job && isJobGroup(params.job) ? params.job : null;
   const country = isCountry(params.country ?? "") ? params.country : undefined;
 
   let list: Awaited<ReturnType<ReturnType<typeof voterService>["famousPeople"]>> | null = null;
   let failed = false;
-  if (occupation) {
+  if (job) {
     try {
-      list = await voterService().famousPeople({ gender, occupation, country });
+      list = await voterService().famousPeople({ gender, job, country });
     } catch {
       failed = true;
     }
@@ -43,23 +45,21 @@ export default async function AddPeoplePage({
         <h1 className="text-2xl font-semibold">Add people</h1>
         <p className="text-sm text-(--text-muted)">
           Living people born 1950 or later, best known first (how many Wikipedia languages cover
-          them). People already in Voter, and minors, are left out.
+          them). People already in Voter, and minors, are left out. Each one added gets their
+          Wikidata photo, live once copied.
         </p>
       </header>
+      <BulkAdd />
+      <h2 className="font-semibold">Or pick people</h2>
       <form className="flex flex-wrap items-end gap-2" action="/admin/people">
         <select name="gender" defaultValue={gender} className={field} aria-label="Gender">
           <option value="female">Women</option>
           <option value="male">Men</option>
         </select>
-        <select
-          name="occupation"
-          defaultValue={occupation ?? "Q33999"}
-          className={field}
-          aria-label="Occupation"
-        >
-          {OCCUPATIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
+        <select name="job" defaultValue={job ?? "actor"} className={field} aria-label="Job">
+          {JOB_GROUPS.map((g) => (
+            <option key={g.slug} value={g.slug}>
+              {g.label}
             </option>
           ))}
         </select>
