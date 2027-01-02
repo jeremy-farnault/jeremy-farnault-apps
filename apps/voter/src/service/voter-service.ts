@@ -1392,16 +1392,40 @@ export function createVoterService({
      * A pending photo goes live once copied; a live photo whose copy fails stays live as it
      * is. Safe to run again: photos already copied are skipped.
      */
-    async copyPhotos(): Promise<{ copied: number; failed: { photoId: string; reason: string }[] }> {
+    async copyPhotos({
+      max = Number.POSITIVE_INFINITY,
+      budgetMs = Number.POSITIVE_INFINITY,
+      skip = [],
+    }: {
+      /** At most this many photos this run. */
+      max?: number;
+      /** Stop starting new copies after this long (ms), so a request ends in time. */
+      budgetMs?: number;
+      /** Photos that already failed in this loop: not tried again until the next loop. */
+      skip?: string[];
+    } = {}): Promise<{
+      copied: number;
+      failed: { photoId: string; reason: string }[];
+      /** Photos still to copy after this run, leaving out the skipped ones. */
+      left: number;
+    }> {
+      const skipped = new Set(skip);
       const candidates = (
         await db
           .select({ id: photo.id, url: photo.url, status: photo.status })
           .from(photo)
           .where(inArray(photo.status, ["live", "pending"]))
-      ).filter((p) => isWikimediaPhoto(p.url));
+      )
+        .filter((p) => isWikimediaPhoto(p.url) && !skipped.has(p.id))
+        // Pending first: those people can't be voted on until their photo is copied.
+        .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
+      const started = clock.now().getTime();
       let copied = 0;
+      let tried = 0;
       const failed: { photoId: string; reason: string }[] = [];
       for (const p of candidates) {
+        if (tried >= max || clock.now().getTime() - started >= budgetMs) break;
+        tried += 1;
         try {
           const url = await copyPhoto(p.url);
           await db
@@ -1417,9 +1441,9 @@ export function createVoterService({
           }
         }
       }
-      // Leaderboards show cover photos: rebuild them with the new addresses.
+      // Leaderboards show cover photos, and newly live people: rebuild them.
       if (copied > 0) boards.clear();
-      return { copied, failed };
+      return { copied, failed, left: candidates.length - copied - failed.length };
     },
 
     /** Photos waiting to go live, with why, for the admin. */

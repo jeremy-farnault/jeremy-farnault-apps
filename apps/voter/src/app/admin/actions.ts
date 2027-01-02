@@ -65,15 +65,34 @@ export async function createPoolAction(input: {
 }
 
 export type CopyResult =
-  | { ok: true; copied: number; failed: number; firstReason: string | null }
+  | {
+      ok: true;
+      copied: number;
+      /** Photos that failed this run, to skip for the rest of the loop. */
+      failed: string[];
+      /** Photos still to copy, leaving out the skipped ones. */
+      left: number;
+      firstReason: string | null;
+    }
   | { ok: false; message: string };
 
-/** Copies the photos still served by Wikimedia to Voter's own storage. */
-export async function copyPhotosAction(): Promise<CopyResult> {
+/** One run of copying the photos still served by Wikimedia to Voter's own storage. */
+export async function copyPhotosAction(skip: string[] = []): Promise<CopyResult> {
   if (!(await isAdmin())) return { ok: false, message: "Admins only" };
-  const { copied, failed } = await voterService().copyPhotos();
+  // Each run stops starting copies after 40 seconds, inside the page's 60-second limit.
+  const { copied, failed, left } = await voterService().copyPhotos({
+    max: 200,
+    budgetMs: 40_000,
+    skip,
+  });
   revalidatePath("/admin");
-  return { ok: true, copied, failed: failed.length, firstReason: failed[0]?.reason ?? null };
+  return {
+    ok: true,
+    copied,
+    failed: failed.map((f) => f.photoId),
+    left,
+    firstReason: failed[0]?.reason ?? null,
+  };
 }
 
 /**
